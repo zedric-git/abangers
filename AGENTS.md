@@ -275,6 +275,11 @@ https://github.com/users/zedric-git/projects/3
   dashes, arrows, `₱`, full-width digits, emoji.
 - **Branch flow: `feature/*` → `dev` → `main`.** See "Branching strategy"
   below for the full rules and sprint schedule.
+- **Bookings change `listings.available_rooms` in the database.** Inserting
+  into `bookings` (`0019`) runs a `security definer` trigger that decrements
+  `available_rooms` and sets `availability_status` to `fully_occupied` at `0`
+  (and refuses with `42501` if `0` rooms remain). Never update `listings`
+  from renter app code.
 
 ## Plan before you build
 
