@@ -36,7 +36,6 @@ export const MAX_MESSAGE_LENGTH = 500;
 
 /** The longest decline reason: 0017's decline_reason_only_when_declined CHECK. */
 export const MAX_DECLINE_REASON_LENGTH = 500;
-export const DECLINE_REASON_MAX_LENGTH = 500;
 
 /**
  * A time of day: HH:MM, or HH:MM:SS, which is how Postgres sends a time
@@ -91,17 +90,22 @@ export const visitRequestSchema = z
 export type VisitRequestInput = z.infer<typeof visitRequestSchema>;
 
 export const declineVisitSchema = z.object({
+  visitId: z.uuid({ message: "Invalid visit request" }),
   reason: z
     .string()
     .trim()
-    .min(
-      3,
-      "Please provide a reason for declining the visit (min 3 characters).",
-    )
     .max(
-      DECLINE_REASON_MAX_LENGTH,
-      `Decline reason cannot exceed ${DECLINE_REASON_MAX_LENGTH} characters.`,
-    ),
+      MAX_DECLINE_REASON_LENGTH,
+      `Decline reason cannot exceed ${MAX_DECLINE_REASON_LENGTH} characters.`,
+    )
+    .nullish()
+    .transform((reason) => reason || null),
 });
 
 export type DeclineVisitInput = z.infer<typeof declineVisitSchema>;
+
+export const completeVisitSchema = z.object({
+  visitId: z.uuid({ message: "Invalid visit request" }),
+});
+
+export type CompleteVisitInput = z.infer<typeof completeVisitSchema>;
