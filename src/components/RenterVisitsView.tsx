@@ -7,6 +7,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CalendarCheck,
+  ChevronRight,
   Clock,
   Loader2,
   MapPin,
@@ -28,10 +29,11 @@ import { hasVisitStarted } from "@/lib/visit-status";
 import type { RenterVisitRequest } from "@/types/visit-request";
 
 const VISIT_TABS = [
-  { id: "confirmed", label: "Confirmed Visits" },
-  { id: "pending", label: "Pending Requests" },
-  { id: "declined", label: "Declined" },
+  { id: "all", label: "All Visits" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "pending", label: "Pending" },
   { id: "completed", label: "Completed" },
+  { id: "declined", label: "Declined" },
   { id: "cancelled", label: "Cancelled" },
 ] as const;
 
@@ -71,7 +73,7 @@ export default function RenterVisitsView({
   const router = useRouter();
   const visits = initialVisits;
 
-  const [activeTab, setActiveTab] = useState<VisitTab>("confirmed");
+  const [activeTab, setActiveTab] = useState<VisitTab>("all");
   const [cancellingVisit, setCancellingVisit] =
     useState<RenterVisitRequest | null>(null);
   const [saving, setSaving] = useState(false);
@@ -112,7 +114,10 @@ export default function RenterVisitsView({
     }
   };
 
-  const filtered = visits.filter((v) => v.status === activeTab);
+  const currentTabObj =
+    VISIT_TABS.find((t) => t.id === activeTab) ?? VISIT_TABS[0];
+  const filtered =
+    activeTab === "all" ? visits : visits.filter((v) => v.status === activeTab);
 
   return (
     <div className="w-full space-y-6">
@@ -155,25 +160,50 @@ export default function RenterVisitsView({
         </div>
       )}
 
-      {/* 5 Tabs */}
-      <div className="flex flex-wrap border-b border-zinc-200 dark:border-zinc-800">
-        {VISIT_TABS.map((tab) => {
-          const count = visits.filter((v) => v.status === tab.id).length;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors sm:text-sm ${
-                activeTab === tab.id
-                  ? "border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
-                  : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
-            >
-              {tab.label} ({count})
-            </button>
-          );
-        })}
+      {/* Status Filter Tabs (Pills matching Landlord UI) */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+            FILTER BY STATUS
+          </span>
+          <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+            Viewing: {currentTabObj.label} ({filtered.length})
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+          {VISIT_TABS.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            const count =
+              tab.id === "all"
+                ? visits.length
+                : visits.filter((v) => v.status === tab.id).length;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition-all ${
+                  isSelected
+                    ? "bg-purple-600 text-white shadow-xs"
+                    : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
+                    isSelected
+                      ? "bg-white text-purple-700 shadow-2xs"
+                      : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Cards List */}
@@ -200,27 +230,43 @@ export default function RenterVisitsView({
             return (
               <div
                 key={item.id}
-                className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xs transition-all hover:border-purple-200 dark:border-zinc-800 dark:bg-zinc-900"
+                className="group relative rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xs transition-all hover:border-purple-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-purple-700/60"
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+                      <Link
+                        href={`/dashboard/renter/listings/${item.listingId}`}
+                        className="text-base font-bold text-zinc-900 transition-colors group-hover:text-purple-600 before:absolute before:inset-0 before:z-0 dark:text-zinc-50 dark:group-hover:text-purple-400"
+                      >
                         {item.listingTitle}
-                      </h3>
+                      </Link>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           item.status === "confirmed"
-                            ? "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                            ? "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20 dark:bg-purple-950/60 dark:text-purple-300"
                             : item.status === "pending"
-                              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                              ? "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300"
                               : item.status === "completed"
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300"
                                 : item.status === "declined"
-                                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                                  : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                                  ? "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300"
+                                  : "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-400"
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            item.status === "confirmed"
+                              ? "bg-purple-600"
+                              : item.status === "pending"
+                                ? "bg-amber-500"
+                                : item.status === "completed"
+                                  ? "bg-emerald-500"
+                                  : item.status === "declined"
+                                    ? "bg-rose-500"
+                                    : "bg-zinc-400"
+                          }`}
+                        />
                         {item.status.toUpperCase()}
                       </span>
                     </div>
@@ -261,10 +307,10 @@ export default function RenterVisitsView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 self-end lg:self-center">
+                  <div className="relative z-10 flex flex-wrap items-center gap-2 self-start sm:self-auto lg:self-center">
                     <Link
                       href="/dashboard/renter/messages"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-3.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                     >
                       <MessageSquare className="h-3.5 w-3.5 text-purple-500" />
                       Message Landlord
@@ -274,17 +320,21 @@ export default function RenterVisitsView({
                       <button
                         type="button"
                         onClick={() => setCancellingVisit(item)}
-                        className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400"
+                        className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/50 dark:bg-zinc-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         Cancel Visit
                       </button>
                     )}
+
+                    <div className="hidden pl-1 sm:block">
+                      <ChevronRight className="h-5 w-5 text-zinc-300 transition-all group-hover:translate-x-0.5 group-hover:text-purple-600 dark:text-zinc-600 dark:group-hover:text-purple-400" />
+                    </div>
                   </div>
                 </div>
 
                 {item.message && (
-                  <div className="mt-4 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
+                  <div className="relative z-10 mt-4 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
                     <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                       Your Note:
                     </span>{" "}
@@ -293,7 +343,7 @@ export default function RenterVisitsView({
                 )}
 
                 {item.status === "declined" && item.declineReason && (
-                  <div className="mt-3 rounded-xl border border-rose-200/60 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
+                  <div className="relative z-10 mt-3 rounded-xl border border-rose-200/60 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
                     <span className="font-bold">Decline Reason:</span>{" "}
                     {item.declineReason}
                   </div>
@@ -307,11 +357,21 @@ export default function RenterVisitsView({
               <CalendarCheck className="h-6 w-6" />
             </div>
             <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
-              No appointments in this tab
+              {activeTab === "all"
+                ? "No visit appointments yet"
+                : `No ${currentTabObj.label.toLowerCase()} appointments`}
             </h3>
             <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
               Find a place you like and book a visit anytime.
             </p>
+            <div className="mt-5">
+              <Link
+                href="/dashboard/renter"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 dark:bg-purple-600 dark:hover:bg-purple-500"
+              >
+                Find a Place
+              </Link>
+            </div>
           </div>
         )}
       </div>
