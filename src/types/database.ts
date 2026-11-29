@@ -341,7 +341,7 @@ export type Database = {
           sender_id: string;
         };
         Insert: {
-          content?: string;
+          content: string;
           conversation_id: string;
           created_at?: string;
           id?: string;
@@ -494,10 +494,7 @@ export type Database = {
     };
     Functions: {
       send_first_message: {
-        Args: {
-          p_content?: string;
-          p_listing_id: string;
-        };
+        Args: { p_content?: string; p_listing_id: string };
         Returns: {
           content: string;
           conversation_id: string;
