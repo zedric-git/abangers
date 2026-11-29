@@ -1,843 +1,994 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Send,
-  CalendarCheck,
   Info,
   Pin,
-  ChevronDown,
-  MoreHorizontal,
-  Paperclip,
-  Image as ImageIcon,
-  Smile,
   CheckCheck,
   X,
-  CheckSquare,
+  AlertCircle,
+  RotateCcw,
+  Building,
+  AlertTriangle,
   Trash2,
-  Archive,
-  Check,
 } from "lucide-react";
+import type { ConversationItem, MessageItem } from "@/types/messages";
+import {
+  sendMessageAction,
+  markMessagesAsReadAction,
+} from "@/lib/messages/actions";
+import {
+  loadStoredPinnedIds,
+  saveStoredPinnedIds,
+  loadStoredDeletedIds,
+  saveStoredDeletedIds,
+} from "@/lib/messages/persistence";
+import { createClient } from "@/lib/supabase/client";
 
-interface MessageItem {
-  id: number;
-  sender: "landlord" | "renter";
-  text: string;
-  time: string;
+interface LandlordMessagesViewProps {
+  initialConversations: ConversationItem[];
+  initialActiveConversationId?: string;
+  notice?: string | null;
+  currentUserId: string;
+  loadError?: boolean;
 }
 
-interface Conversation {
-  id: string;
-  renterName: string;
-  avatar: string;
-  avatarColor: string;
-  online: boolean;
-  roleLabel: string;
-  phone: string;
-  category: "visit" | "inquiry" | "renter";
-  categoryBadge: string;
-  propertyTitle: string;
-  monthlyRent: string;
-  visitSlot?: string;
-  unreadCount: number;
-  lastTime: string;
-  messages: MessageItem[];
+function formatMessageTime(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
 }
 
-const initialConversations: Conversation[] = [
-  {
-    id: "CONV-1",
-    renterName: "Maria Clara Santos",
-    avatar: "MS",
-    avatarColor: "bg-purple-600",
-    online: true,
-    roleLabel: "3rd Year BS Nursing â€¢ UST",
-    phone: "+63 917 842 1109",
-    category: "visit",
-    categoryBadge: "Visit Request",
-    propertyTitle: "Sampaloc Scholar Suites â€¢ Rm 204",
-    monthlyRent: "â‚±4,200 / mo",
-    visitSlot: "Oct 20, 2026 â€¢ 2:00 PM â€“ 2:30 PM",
-    unreadCount: 2,
-    lastTime: "10m ago",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Good afternoon po! I saw your listing for Sampaloc Scholar Suites near UST.",
-        time: "1:45 PM",
-      },
-      {
-        id: 2,
-        sender: "renter",
-        text: "I submitted a visit request for Tuesday (Oct 20) at 2:00 PM. Are parents allowed inside during the room inspection?",
-        time: "1:46 PM",
-      },
-      {
-        id: 3,
-        sender: "landlord",
-        text: "Hello Maria! Yes, parents or guardians are very welcome during the visit. Just bring 1 valid ID for the lobby guard.",
-        time: "2:00 PM",
-      },
-      {
-        id: 4,
-        sender: "renter",
-        text: "Thank you po! Also, is high-speed Wi-Fi and drinking water already included in the â‚±4,200 monthly rate?",
-        time: "2:12 PM",
-      },
-      {
-        id: 5,
-        sender: "renter",
-        text: "Hoping you can approve the visit slot so my mom can file her leave. Thanks po!",
-        time: "2:14 PM",
-      },
-    ],
-  },
-  {
-    id: "CONV-2",
-    renterName: "Joshua Dela Cruz",
-    avatar: "JD",
-    avatarColor: "bg-blue-600",
-    online: true,
-    roleLabel: "Software Engineer",
-    phone: "+63 918 339 4021",
-    category: "inquiry",
-    categoryBadge: "Property Inquiry",
-    propertyTitle: "Katipunan Prime Studio â€¢ Unit 3B",
-    monthlyRent: "â‚±8,500 / mo",
-    visitSlot: "Oct 21, 2026 â€¢ 10:30 AM",
-    unreadCount: 1,
-    lastTime: "1h ago",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Hi! I'm interested in the Katipunan Prime Studio Unit 3B.",
-        time: "11:20 AM",
-      },
-      {
-        id: 2,
-        sender: "renter",
-        text: "Does the building have a dedicated motorcycle parking slot? And can I install my own router if needed?",
-        time: "11:22 AM",
-      },
-    ],
-  },
-  {
-    id: "CONV-3",
-    renterName: "Carlo Aquino Bautista",
-    avatar: "CB",
-    avatarColor: "bg-blue-600",
-    online: false,
-    roleLabel: "Current Renter â€¢ Unit 2A",
-    phone: "+63 918 662 3104",
-    category: "renter",
-    categoryBadge: "Current Renter",
-    propertyTitle: "Katipunan Prime Studio â€¢ Unit 2A",
-    monthlyRent: "â‚±8,500 / mo",
-    unreadCount: 0,
-    lastTime: "3h ago",
-    messages: [
-      {
-        id: 1,
-        sender: "landlord",
-        text: "Hi Carlo, friendly reminder that your October rent of â‚±8,500 was due on Oct 5.",
-        time: "Yesterday",
-      },
-      {
-        id: 2,
-        sender: "renter",
-        text: "Pasensya na po! My scholarship stipend was delayed by the bank. I will send the â‚±8,500 via GCash tonight before 8 PM.",
-        time: "3 hours ago",
-      },
-    ],
-  },
-  {
-    id: "CONV-4",
-    renterName: "Kevin Tan",
-    avatar: "KT",
-    avatarColor: "bg-amber-600",
-    online: false,
-    roleLabel: "CPA Reviewee",
-    phone: "+63 927 551 0923",
-    category: "visit",
-    categoryBadge: "Confirmed Visit",
-    propertyTitle: "Sampaloc Scholar Suites â€¢ Rm 301",
-    monthlyRent: "â‚±6,000 / mo",
-    visitSlot: "Oct 19, 2026 â€¢ 10:00 AM",
-    unreadCount: 0,
-    lastTime: "Yesterday",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Hi! Just confirming our visit appointment tomorrow at 10:00 AM.",
-        time: "Yesterday",
-      },
-      {
-        id: 2,
-        sender: "landlord",
-        text: "Confirmed, Kevin! Look for Kuya Ben at the reception desk when you arrive.",
-        time: "Yesterday",
-      },
-    ],
-  },
-  {
-    id: "CONV-5",
-    renterName: "Camille Prats Mendoza",
-    avatar: "CM",
-    avatarColor: "bg-purple-600",
-    online: true,
-    roleLabel: "Current Renter â€¢ Rm 201",
-    phone: "+63 917 204 8819",
-    category: "renter",
-    categoryBadge: "Current Renter",
-    propertyTitle: "Sampaloc Scholar Suites â€¢ Rm 201",
-    monthlyRent: "â‚±4,200 / mo (Paid)",
-    unreadCount: 0,
-    lastTime: "Oct 03",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Sent my October rent via GCash! Ref #9028144.",
-        time: "Oct 03",
-      },
-      {
-        id: 2,
-        sender: "landlord",
-        text: "Payment received and recorded. Thank you, Camille!",
-        time: "Oct 03",
-      },
-    ],
-  },
-];
+function formatRelativeTime(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+    if (diffSec < 60) return "Just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+    return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
 
-export default function LandlordMessagesView() {
+function getAvatarInitials(name: string): string {
+  return (
+    name
+      .split(" ")
+      .map((w) => w[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "R"
+  );
+}
+
+export default function LandlordMessagesView({
+  initialConversations,
+  initialActiveConversationId,
+  notice: initialNotice = null,
+  currentUserId,
+  loadError = false,
+}: LandlordMessagesViewProps) {
+  const router = useRouter();
   const [conversations, setConversations] =
-    useState<Conversation[]>(initialConversations);
-  const [activeConvId, setActiveConvId] = useState<string>("CONV-1");
-  const [filterCategory, setFilterCategory] = useState<string>("all");
+    useState<ConversationItem[]>(initialConversations);
+  const [activeConvId, setActiveConvId] = useState<string | null>(
+    initialActiveConversationId || null,
+  );
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [inputText, setInputText] = useState("");
-
-  // 3-dots Menu & Actions: Select, Delete, Archive
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectedConvIds, setSelectedConvIds] = useState<string[]>([]);
-  const [archivedConvIds, setArchivedConvIds] = useState<string[]>([]);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Info panel and Pinned bar states
+  const [isSending, setIsSending] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isPinnedExpanded, setIsPinnedExpanded] = useState(false);
 
-  // Close 3-dots menu on outside click
+  const [pinnedConvIds, setPinnedConvIds] = useState<string[]>([]);
+  const [deletedConvIds, setDeletedConvIds] = useState<string[]>([]);
+
+  // Load client UI preferences in an effect after first render to prevent SSR hydration mismatch
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const timer = setTimeout(() => {
+      setPinnedConvIds(loadStoredPinnedIds(currentUserId));
+      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [currentUserId]);
 
-  const activeConv = conversations.find((c) => c.id === activeConvId) ||
-    conversations[0] || {
-      id: "none",
-      renterName: "No Conversation",
-      avatar: "â€”",
-      avatarColor: "bg-zinc-400",
-      online: false,
-      roleLabel: "No messages",
-      phone: "â€”",
-      category: "inquiry",
-      categoryBadge: "Empty",
-      propertyTitle: "No listing selected",
-      monthlyRent: "â‚±0",
-      unreadCount: 0,
-      lastTime: "",
-      messages: [],
-    };
+  // Right-click context menu
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    convId: string;
+  } | null>(null);
 
-  const totalUnread = conversations
-    .filter((c) => !archivedConvIds.includes(c.id))
-    .reduce((acc, c) => acc + c.unreadCount, 0);
+  // Delete confirmation modal
+  const [deleteModalConv, setDeleteModalConv] =
+    useState<ConversationItem | null>(null);
 
-  const filteredConversations = conversations.filter((c) => {
-    // If visit archived category
-    if (filterCategory === "archived") {
-      return archivedConvIds.includes(c.id);
-    }
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const activeConvIdRef = useRef<string | null>(activeConvId);
+  const conversationsRef = useRef(conversations);
 
-    // Default: hide archived
-    if (archivedConvIds.includes(c.id)) return false;
+  useEffect(() => {
+    activeConvIdRef.current = activeConvId;
+  }, [activeConvId]);
 
-    const matchesCategory =
-      filterCategory === "all"
-        ? true
-        : filterCategory === "unread"
-          ? c.unreadCount > 0
-          : c.category === filterCategory;
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      c.renterName.toLowerCase().includes(q) ||
-      c.propertyTitle.toLowerCase().includes(q);
-
-    return matchesCategory && matchesSearch;
+  // Adjust state when server revalidates props (https://react.dev/learn/you-might-not-need-an-effect)
+  const [prevProps, setPrevProps] = useState({
+    conversations: initialConversations,
+    activeId: initialActiveConversationId,
   });
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim()) return;
+  if (
+    prevProps.conversations !== initialConversations ||
+    prevProps.activeId !== initialActiveConversationId
+  ) {
+    setPrevProps({
+      conversations: initialConversations,
+      activeId: initialActiveConversationId,
+    });
+    setConversations(initialConversations);
+    if (initialActiveConversationId) {
+      setActiveConvId(initialActiveConversationId);
+    } else if (initialConversations.length > 0 && !activeConvId) {
+      setActiveConvId(initialConversations[0].id);
+    }
+  }
 
-    const newMessage: MessageItem = {
-      id: Date.now(),
-      sender: "landlord",
-      text: inputText.trim(),
-      time: "Just now",
+  // Supabase Realtime subscription for incoming messages
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`landlord-realtime-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        (payload) => {
+          const newRow = payload.new as {
+            id: string;
+            conversation_id: string;
+            sender_id: string;
+            content: string;
+            read_at: string | null;
+            created_at: string;
+          };
+
+          const isMe = newRow.sender_id === currentUserId;
+          const newMsg: MessageItem = {
+            id: newRow.id,
+            senderId: newRow.sender_id,
+            isMe,
+            content: newRow.content,
+            readAt: newRow.read_at,
+            createdAt: newRow.created_at,
+          };
+
+          const exists = conversationsRef.current.some(
+            (c) => c.id === newRow.conversation_id,
+          );
+          if (!exists) {
+            // A renter's first message to this landlord created a new thread; refresh page
+            router.refresh();
+            return;
+          }
+
+          setConversations((prev) => {
+            return prev.map((c) => {
+              if (c.id === newRow.conversation_id) {
+                if (c.messages.some((m) => m.id === newMsg.id)) {
+                  return c;
+                }
+                const updated = [...c.messages, newMsg];
+                const isActive = activeConvIdRef.current === c.id;
+                return {
+                  ...c,
+                  lastMessage: newMsg.content,
+                  lastMessageTime: newMsg.createdAt,
+                  updatedAt: newMsg.createdAt,
+                  unreadCount:
+                    isMe || isActive ? c.unreadCount : c.unreadCount + 1,
+                  messages: updated,
+                };
+              }
+              return c;
+            });
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId, router]);
+
+  // Active conversation state
+  const activeConv = conversations.find((c) => c.id === activeConvId);
+
+  // Notice is only shown if not dismissed AND if we don't have a matching active conversation
+  const displayNotice =
+    activeConv && notice?.includes("not be found") ? null : notice;
+
+  // Close context menu on any outside click
+  useEffect(() => {
+    const handleClose = () => setContextMenu(null);
+    window.addEventListener("click", handleClose);
+    return () => window.removeEventListener("click", handleClose);
+  }, []);
+
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [conversations, activeConvId]);
+
+  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+
+  // Context menu handlers
+  const handleContextMenu = (e: React.MouseEvent, convId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({
+      x: Math.min(e.clientX, window.innerWidth - 180),
+      y: Math.min(e.clientY, window.innerHeight - 120),
+      convId,
+    });
+  };
+
+  const handleTogglePin = (convId: string) => {
+    setPinnedConvIds((prev) => {
+      const next = prev.includes(convId)
+        ? prev.filter((id) => id !== convId)
+        : [...prev, convId];
+      saveStoredPinnedIds(currentUserId, next);
+      return next;
+    });
+    setContextMenu(null);
+  };
+
+  const handleDeleteClick = (conv: ConversationItem) => {
+    setDeleteModalConv(conv);
+    setContextMenu(null);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteModalConv) return;
+    const convId = deleteModalConv.id;
+    setDeletedConvIds((prev) => {
+      const next = prev.includes(convId) ? prev : [...prev, convId];
+      saveStoredDeletedIds(currentUserId, next);
+      return next;
+    });
+    if (activeConvId === convId) {
+      const remaining = conversations.filter(
+        (c) => c.id !== convId && !deletedConvIds.includes(c.id),
+      );
+      setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
+    }
+    setDeleteModalConv(null);
+  };
+
+  // Handle conversation selection
+  const handleSelectConv = (id: string) => {
+    setActiveConvId(id);
+    window.history.replaceState(
+      null,
+      "",
+      `/dashboard/landlord/messages?conversation=${id}`,
+    );
+
+    const targetConv = conversations.find((c) => c.id === id);
+    if (targetConv && targetConv.unreadCount > 0) {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                unreadCount: 0,
+                messages: c.messages.map((m) =>
+                  !m.isMe ? { ...m, readAt: new Date().toISOString() } : m,
+                ),
+              }
+            : c,
+        ),
+      );
+      markMessagesAsReadAction(id).catch(console.error);
+    }
+  };
+
+  // Message submission handler (Text only)
+  const handleSendMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const text = inputText.trim();
+    if (!text || isSending || !activeConvId) return;
+
+    setIsSending(true);
+    setInputText("");
+
+    const tempId = `temp-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+
+    const optimisticMsg: MessageItem = {
+      id: tempId,
+      senderId: currentUserId,
+      isMe: true,
+      content: text,
+      readAt: null,
+      createdAt: nowIso,
     };
 
     setConversations((prev) =>
-      prev.map((c) =>
-        c.id === activeConvId
-          ? {
-              ...c,
-              messages: [...c.messages, newMessage],
-              unreadCount: 0,
-              lastTime: "Just now",
+      prev.map((c) => {
+        if (c.id === activeConvId) {
+          return {
+            ...c,
+            lastMessage: text,
+            lastMessageTime: nowIso,
+            updatedAt: nowIso,
+            messages: [...c.messages, optimisticMsg],
+          };
+        }
+        return c;
+      }),
+    );
+
+    try {
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: text,
+      });
+
+      if (!result.ok) {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId ? { ...m, failed: true } : m,
+                ),
+              };
             }
-          : c,
-      ),
-    );
+            return c;
+          }),
+        );
+        setNotice(result.message);
+        return;
+      }
 
-    setInputText("");
-  };
-
-  const handleSelectConv = (id: string) => {
-    if (isSelectionMode) {
-      setSelectedConvIds((prev) =>
-        prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
-      );
-      return;
-    }
-
-    setActiveConvId(id);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c)),
-    );
-  };
-
-  // Action: Select Messages
-  const handleToggleSelectMessages = () => {
-    setIsSelectionMode(!isSelectionMode);
-    setSelectedConvIds([]);
-    setIsMenuOpen(false);
-  };
-
-  // Action: Delete Messages
-  const handleDeleteMessages = () => {
-    if (isSelectionMode && selectedConvIds.length > 0) {
+      const { message: realMsg } = result.data;
       setConversations((prev) =>
-        prev.filter((c) => !selectedConvIds.includes(c.id)),
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === tempId
+                  ? {
+                      id: realMsg.id,
+                      senderId: realMsg.sender_id,
+                      isMe: true,
+                      content: realMsg.content,
+                      readAt: realMsg.read_at,
+                      createdAt: realMsg.created_at,
+                    }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
       );
-      setSelectedConvIds([]);
-      setIsSelectionMode(false);
-    } else {
-      setConversations((prev) => prev.filter((c) => c.id !== activeConvId));
+    } catch (err) {
+      console.error("Send message error:", err);
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === tempId ? { ...m, failed: true } : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      setNotice("We couldn't send your message. Please try again.");
+    } finally {
+      setIsSending(false);
     }
-    setIsMenuOpen(false);
   };
 
-  // Action: Archive Messages
-  const handleArchiveMessages = () => {
-    if (isSelectionMode && selectedConvIds.length > 0) {
-      setArchivedConvIds((prev) => [...prev, ...selectedConvIds]);
-      setSelectedConvIds([]);
-      setIsSelectionMode(false);
-    } else {
-      setArchivedConvIds((prev) => [...prev, activeConvId]);
+  // Retry sending a failed message
+  const handleRetryMessage = async (msg: MessageItem) => {
+    if (!activeConvId || isSending) return;
+    setIsSending(true);
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id === activeConvId) {
+          return {
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === msg.id ? { ...m, failed: false } : m,
+            ),
+          };
+        }
+        return c;
+      }),
+    );
+
+    try {
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: msg.content,
+      });
+
+      if (!result.ok) {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === msg.id ? { ...m, failed: true } : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+        setNotice(result.message);
+        return;
+      }
+
+      const { message: realMsg } = result.data;
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === msg.id
+                  ? {
+                      id: realMsg.id,
+                      senderId: realMsg.sender_id,
+                      isMe: true,
+                      content: realMsg.content,
+                      readAt: realMsg.read_at,
+                      createdAt: realMsg.created_at,
+                    }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+    } catch (err) {
+      console.error("Retry failed:", err);
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === msg.id ? { ...m, failed: true } : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      setNotice("We couldn't send your message. Please try again.");
+    } finally {
+      setIsSending(false);
     }
-    setIsMenuOpen(false);
   };
+
+  // Filter conversations
+  const visibleConversations = conversations
+    .filter((c) => !deletedConvIds.includes(c.id))
+    .filter((c) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      const matchName = c.otherParty.name.toLowerCase().includes(q);
+      const matchListing =
+        c.listing?.title.toLowerCase().includes(q) ||
+        c.listing?.city?.toLowerCase().includes(q);
+      return matchName || matchListing;
+    })
+    .sort((a, b) => {
+      const aPinned = pinnedConvIds.includes(a.id) ? 1 : 0;
+      const bPinned = pinnedConvIds.includes(b.id) ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
 
   return (
-    // Fills the whole main screen directly (no top breadcrumbs)
-    <div className="flex h-full min-h-[500px] w-full flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Side: Chats Directory */}
-        <div className="flex w-full flex-col border-r border-zinc-200 md:w-80 lg:w-96 dark:border-zinc-800">
-          {/* Chats Header: Title + 3-dots Menu Button */}
-          <div className="space-y-3 border-b border-zinc-100 p-3.5 dark:border-zinc-800/80">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-                  Chats
-                </h2>
-                {totalUnread > 0 && (
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">
-                    {totalUnread}
-                  </span>
-                )}
-              </div>
-
-              {/* 3-Dots Action Button & Dropdown Menu */}
-              <div className="relative" ref={menuRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  title="Chat Options"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                    isMenuOpen
-                      ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                  }`}
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-
-                {/* Dropdown Menu: Select messages, Delete messages, Archive messages */}
-                {isMenuOpen && (
-                  <div className="dark:border-zinc-750 dark:bg-zinc-850 absolute top-9.5 right-0 z-50 w-48 overflow-hidden rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-xl backdrop-blur-md">
-                    <button
-                      type="button"
-                      onClick={handleToggleSelectMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-purple-950/30 dark:hover:text-purple-300"
-                    >
-                      <CheckSquare className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      <span>
-                        {isSelectionMode ? "Exit Selection" : "Select messages"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleDeleteMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      <span>Delete messages</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleArchiveMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-purple-950/30 dark:hover:text-purple-300"
-                    >
-                      <Archive className="h-4 w-4 text-amber-500" />
-                      <span>Archive messages</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Selection Mode Action Bar if active */}
-            {isSelectionMode && (
-              <div className="flex items-center justify-between rounded-xl bg-purple-50 px-3 py-2 text-xs font-bold text-purple-900 dark:bg-purple-950/40 dark:text-purple-200">
-                <span>{selectedConvIds.length} selected</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDeleteMessages}
-                    disabled={selectedConvIds.length === 0}
-                    className="text-rose-600 hover:underline disabled:opacity-40"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleArchiveMessages}
-                    disabled={selectedConvIds.length === 0}
-                    className="text-purple-700 hover:underline disabled:opacity-40 dark:text-purple-300"
-                  >
-                    Archive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSelectionMode(false);
-                      setSelectedConvIds([]);
-                    }}
-                    className="text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Pill Search Input: "Search Messenger" */}
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Messenger"
-                className="dark:focus:bg-zinc-850 h-9 w-full rounded-full border-0 bg-zinc-100 pr-3.5 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-              />
-            </div>
-
-            {/* Category Filter Tabs */}
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {[
-                { id: "all", label: "All" },
-                { id: "unread", label: "Unread" },
-                { id: "visit", label: "Visits" },
-                { id: "inquiry", label: "Inquiries" },
-                { id: "renter", label: "Renters" },
-                ...(archivedConvIds.length > 0
-                  ? [
-                      {
-                        id: "archived",
-                        label: `Archived (${archivedConvIds.length})`,
-                      },
-                    ]
-                  : []),
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilterCategory(f.id)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                    filterCategory === f.id
-                      ? "bg-purple-600 text-white"
-                      : "dark:hover:bg-zinc-750 bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+    <div className="flex h-[calc(100vh-8rem)] w-full overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+      {/* ── Left Column: Conversation List ──────────────────────────── */}
+      <div
+        className={`flex w-full flex-col border-r border-zinc-200 bg-zinc-50/50 md:w-80 md:shrink-0 lg:w-96 dark:border-zinc-800 dark:bg-zinc-900/50 ${
+          activeConvId ? "hidden md:flex" : "flex"
+        }`}
+      >
+        {/* Header & Search */}
+        <div className="space-y-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                Messages
+              </h2>
+              {totalUnread > 0 && (
+                <span className="flex h-5 items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">
+                  {totalUnread}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Conversations Scrollable List */}
-          <div className="custom-scrollbar flex-1 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800/60">
-            {filteredConversations.length === 0 ? (
-              <div className="p-6 text-center text-xs text-zinc-400">
-                No conversations found.
-              </div>
-            ) : (
-              filteredConversations.map((c) => {
-                const isSelected = c.id === activeConvId;
-                const isChecked = selectedConvIds.includes(c.id);
-                const lastMsg = c.messages[c.messages.length - 1];
-                return (
-                  <div
-                    key={c.id}
-                    onClick={() => handleSelectConv(c.id)}
-                    className={`flex cursor-pointer items-start gap-3 p-3 transition-colors ${
-                      isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30"
-                        : "dark:hover:bg-zinc-850/60 hover:bg-zinc-50"
-                    }`}
-                  >
-                    {/* Checkbox in selection mode */}
-                    {isSelectionMode && (
-                      <div className="pt-2">
-                        <div
-                          className={`flex h-4 w-4 items-center justify-center rounded border ${
-                            isChecked
-                              ? "border-purple-600 bg-purple-600 text-white"
-                              : "border-zinc-300 dark:border-zinc-700"
-                          }`}
-                        >
-                          {isChecked && (
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="relative shrink-0">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold text-white shadow-2xs ${c.avatarColor}`}
-                      >
-                        {c.avatar}
-                      </div>
-                      {c.online && (
-                        <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-zinc-900" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4
-                          className={`truncate text-xs ${
-                            isSelected
-                              ? "font-bold text-purple-950 dark:text-purple-200"
-                              : "font-semibold text-zinc-900 dark:text-zinc-100"
-                          }`}
-                        >
-                          {c.renterName}
-                        </h4>
-                        <span className="text-[10px] text-zinc-400">
-                          {c.lastTime}
-                        </span>
-                      </div>
-
-                      <div className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {c.propertyTitle}
-                      </div>
-
-                      <p className="mt-0.5 line-clamp-1 text-xs text-zinc-600 dark:text-zinc-300">
-                        {lastMsg ? lastMsg.text : "No messages yet"}
-                      </p>
-                    </div>
-
-                    {c.unreadCount > 0 && (
-                      <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white">
-                        {c.unreadCount}
-                      </span>
-                    )}
-                  </div>
-                );
-              })
-            )}
+          <div className="relative">
+            <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search conversations..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 w-full rounded-xl border border-zinc-200 bg-white pr-3 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+            />
           </div>
         </div>
 
-        {/* Right Side: Active Chat Conversation Area */}
-        <div className="hidden flex-1 flex-col md:flex">
-          {/* Active Chat Header (Phone & Video removed, only Info icon kept) */}
-          <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-            {/* Left Header: Avatar, Name, Status (Active now) */}
-            <div className="flex items-center gap-3">
-              <div className="relative shrink-0">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white ${activeConv.avatarColor}`}
-                >
-                  {activeConv.avatar}
-                </div>
-                {activeConv.online && (
-                  <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-zinc-900" />
-                )}
-              </div>
-
+        {/* Conversation Items */}
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {loadError ? (
+            <div
+              role="alert"
+              className="m-2 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  {activeConv.renterName}
-                </h3>
-                <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>Active now</span>
-                  <span className="text-zinc-300 dark:text-zinc-600">â€¢</span>
-                  <span>{activeConv.roleLabel}</span>
-                </div>
+                <p className="font-semibold">
+                  Couldn&apos;t load conversations
+                </p>
+                <p className="mt-0.5 text-rose-600 dark:text-rose-400">
+                  Please refresh the page to try again.
+                </p>
               </div>
             </div>
+          ) : visibleConversations.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-xs font-medium text-zinc-400">
+                {searchQuery
+                  ? "No matching conversations."
+                  : "No messages yet. When renters inquire about your listings, their messages will appear here."}
+              </p>
+            </div>
+          ) : (
+            visibleConversations.map((conv) => {
+              const isSelected = conv.id === activeConvId;
+              const isPinned = pinnedConvIds.includes(conv.id);
 
-            {/* Right Header: Info Icon Only */}
-            <div className="flex items-center gap-1">
+              return (
+                <div
+                  key={conv.id}
+                  onClick={() => handleSelectConv(conv.id)}
+                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                  className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
+                    isSelected
+                      ? "bg-purple-50 dark:bg-purple-950/30"
+                      : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
+                  }`}
+                >
+                  {/* Avatar */}
+                  <div className="relative shrink-0">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
+                      {getAvatarInitials(conv.otherParty.name)}
+                    </div>
+                    {conv.unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
+                        {conv.unreadCount}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                          {conv.otherParty.name}
+                        </span>
+                        {isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
+                        )}
+                      </div>
+                      {conv.lastMessageTime && (
+                        <span
+                          suppressHydrationWarning
+                          className="shrink-0 text-[10px] text-zinc-400"
+                        >
+                          {formatRelativeTime(conv.lastMessageTime)}
+                        </span>
+                      )}
+                    </div>
+
+                    {conv.listing && (
+                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                        <Building className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{conv.listing.title}</span>
+                      </p>
+                    )}
+
+                    <p
+                      className={`truncate text-xs ${
+                        conv.unreadCount > 0
+                          ? "font-bold text-zinc-900 dark:text-zinc-100"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {conv.lastMessage || "No messages yet"}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* ── Right Column: Chat Thread ────────────────────────────────── */}
+      <div
+        className={`flex flex-1 flex-col bg-white dark:bg-zinc-900 ${
+          !activeConvId ? "hidden md:flex" : "flex"
+        }`}
+      >
+        {activeConv ? (
+          /* Active Thread */
+          <div className="flex flex-1 flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveConvId(null)}
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 md:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+                  {getAvatarInitials(activeConv.otherParty.name)}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {activeConv.otherParty.name}
+                  </h3>
+                  {activeConv.listing ? (
+                    <p className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                      {activeConv.listing.title}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-medium text-zinc-400">
+                      Listing no longer available
+                    </p>
+                  )}
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setIsInfoOpen(!isInfoOpen)}
-                title="Conversation Information"
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                className={`rounded-lg p-2 transition-colors ${
                   isInfoOpen
-                    ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                    : "text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40"
+                    ? "bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
+                    : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 }`}
+                title="Conversation details"
               >
                 <Info className="h-5 w-5" />
               </button>
             </div>
-          </div>
 
-          {/* Sub-Header: Pinned Banner */}
-          <div className="dark:bg-zinc-850/70 border-b border-zinc-200 bg-zinc-50 px-5 py-2 transition-colors dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsPinnedExpanded(!isPinnedExpanded)}
-              className="flex w-full items-center justify-between text-left text-xs"
-            >
-              <div className="flex items-center gap-2 overflow-hidden text-zinc-700 dark:text-zinc-300">
-                <Pin className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {activeConv.propertyTitle}
-                </span>
-                <span className="text-zinc-400">â€¢</span>
-                <span className="truncate text-zinc-500 dark:text-zinc-400">
-                  {activeConv.visitSlot || activeConv.monthlyRent}
-                </span>
-              </div>
-              <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 ${
-                  isPinnedExpanded ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {/* Expandable Pinned Details */}
-            {isPinnedExpanded && (
-              <div className="dark:border-zinc-750 mt-2.5 rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-2xs dark:bg-zinc-800">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                      {activeConv.propertyTitle}
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Rate: {activeConv.monthlyRent} â€¢ Contact:{" "}
-                      {activeConv.phone}
-                    </div>
-                  </div>
-                  {activeConv.visitSlot && (
-                    <div className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
-                      <CalendarCheck className="h-3.5 w-3.5" />
-                      <span>{activeConv.visitSlot}</span>
-                    </div>
-                  )}
+            {/* Notice Banner */}
+            {displayNotice && (
+              <div className="flex items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{displayNotice}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="hover:opacity-75"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             )}
-          </div>
 
-          {/* Chat Stream & Optional Info Drawer */}
-          <div className="relative flex flex-1 overflow-hidden">
-            {/* Messages Stream */}
-            <div className="custom-scrollbar flex-1 space-y-3.5 overflow-y-auto p-5">
-              {activeConv.messages.map((m) => {
-                const isMe = m.sender === "landlord";
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
-                  >
-                    <div
-                      className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-2xs ${
-                        isMe
-                          ? "rounded-br-xs bg-[#6C5CE7] text-white"
-                          : "rounded-bl-xs bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
-                      }`}
+            {/* Chat Body & Messages */}
+            <div className="flex flex-1 overflow-hidden">
+              <div className="flex flex-1 flex-col space-y-4 overflow-y-auto p-4">
+                {activeConv.messages.length === 0 ? (
+                  <div className="m-auto text-center text-xs text-zinc-400">
+                    No messages in this conversation yet.
+                  </div>
+                ) : (
+                  activeConv.messages.map((m) => {
+                    const isMe = m.isMe;
+
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex flex-col ${
+                          isMe ? "items-end" : "items-start"
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed break-words shadow-2xs sm:max-w-[70%] ${
+                            isMe
+                              ? "rounded-br-xs bg-purple-600 text-white"
+                              : "rounded-bl-xs bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                          } ${
+                            m.failed
+                              ? "border border-rose-300 opacity-70 dark:border-rose-800"
+                              : ""
+                          }`}
+                        >
+                          <div>{m.content}</div>
+                        </div>
+
+                        {/* Timestamp & Delivery State */}
+                        <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-zinc-400">
+                          <span suppressHydrationWarning>
+                            {formatMessageTime(m.createdAt)}
+                          </span>
+                          {isMe && !m.failed && (
+                            <CheckCheck
+                              className={`h-3 w-3 ${
+                                m.readAt
+                                  ? "text-purple-600 dark:text-purple-400"
+                                  : "text-zinc-400"
+                              }`}
+                            />
+                          )}
+                          {m.failed && (
+                            <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                              <span>Not sent</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRetryMessage(m)}
+                                className="inline-flex items-center gap-0.5 hover:underline"
+                              >
+                                <RotateCcw className="h-2.5 w-2.5" />
+                                Retry
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Right Info Drawer */}
+              {isInfoOpen && (
+                <div className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
+                    <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
+                      Details
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setIsInfoOpen(false)}
+                      className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                     >
-                      {m.text}
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="text-center">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-600 text-base font-bold text-white shadow-xs">
+                      {getAvatarInitials(activeConv.otherParty.name)}
                     </div>
-                    <div className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-400">
-                      <span>{m.time}</span>
-                      {isMe && (
-                        <CheckCheck className="h-3 w-3 text-purple-500" />
-                      )}
-                    </div>
+                    <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                      {activeConv.otherParty.name}
+                    </h5>
+                    <p className="text-xs text-zinc-400">Renter</p>
                   </div>
-                );
-              })}
-            </div>
 
-            {/* Right Side Info Drawer (Toggled by Info icon) */}
-            {isInfoOpen && (
-              <div className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
-                  <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
-                    Conversation Details
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => setIsInfoOpen(false)}
-                    className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="text-center">
-                  <div
-                    className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full text-base font-bold text-white shadow-xs ${activeConv.avatarColor}`}
-                  >
-                    {activeConv.avatar}
-                  </div>
-                  <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {activeConv.renterName}
-                  </h5>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {activeConv.roleLabel}
-                  </p>
-                </div>
-
-                <div className="dark:bg-zinc-850 space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800">
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Associated Property
-                  </div>
-                  <div className="text-zinc-600 dark:text-zinc-300">
-                    {activeConv.propertyTitle}
-                  </div>
-                  <div className="font-bold text-purple-700 dark:text-purple-400">
-                    {activeConv.monthlyRent}
-                  </div>
-                  {activeConv.visitSlot && (
-                    <div className="pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      ðŸ“… Scheduled: {activeConv.visitSlot}
+                  {activeConv.listing && (
+                    <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-800/40">
+                      <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                        Listing Info
+                      </p>
+                      <h6 className="mt-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        {activeConv.listing.title}
+                      </h6>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {activeConv.listing.address}
+                      </p>
+                      <p className="mt-1 text-xs font-bold text-purple-600 dark:text-purple-400">
+                        ₱{activeConv.listing.monthlyRent.toLocaleString()}/month
+                      </p>
                     </div>
                   )}
-                </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Contact Phone
-                  </div>
-                  <div className="text-zinc-600 dark:text-zinc-300">
-                    {activeConv.phone}
+                  <div className="space-y-1 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePin(activeConv.id)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      <Pin className="h-4 w-4" />
+                      {pinnedConvIds.includes(activeConv.id)
+                        ? "Unpin Conversation"
+                        : "Pin to Top"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteClick(activeConv)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete Chat
+                    </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Message Input Footer (Messenger Style) */}
-          <form
-            onSubmit={handleSendMessage}
-            className="flex items-center gap-2 border-t border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            {/* Attachment Icons */}
-            <div className="flex items-center gap-1 text-zinc-400">
-              <button
-                type="button"
-                title="Attach file"
-                className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              >
-                <Paperclip className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                title="Send photo"
-                className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              >
-                <ImageIcon className="h-4 w-4" />
-              </button>
+              )}
             </div>
 
-            {/* Message Text Input */}
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Aa"
-              className="dark:focus:bg-zinc-850 h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-            />
-
-            {/* Emoji & Send Buttons */}
-            <button
-              type="button"
-              title="Emoji"
-              className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-            >
-              <Smile className="h-4 w-4" />
-            </button>
-
-            <button
-              type="submit"
-              disabled={!inputText.trim()}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
-        </div>
+            {/* Input Form */}
+            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+              <form
+                onSubmit={handleSendMessage}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Type your message..."
+                  disabled={isSending}
+                  className="h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputText.trim() || isSending}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          /* Empty State */
+          <div className="m-auto p-8 text-center">
+            {loadError ? (
+              <div
+                role="alert"
+                className="mx-auto max-w-sm rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+              >
+                <AlertCircle className="mx-auto mb-2 h-6 w-6 text-rose-600 dark:text-rose-400" />
+                <p className="font-semibold">
+                  Couldn&apos;t load conversations
+                </p>
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  Please refresh the page to try again.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
+                  <Building className="h-7 w-7" />
+                </div>
+                <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Select a Conversation
+                </h3>
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Choose a chat from the left to view messages.
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* ── Context Menu ────────────────────────────────────────────── */}
+      {contextMenu && (
+        <div
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          className="fixed z-50 w-44 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <button
+            type="button"
+            onClick={() => handleTogglePin(contextMenu.convId)}
+            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            <Pin className="h-3.5 w-3.5" />
+            {pinnedConvIds.includes(contextMenu.convId)
+              ? "Unpin"
+              : "Pin to top"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const conv = conversations.find(
+                (c) => c.id === contextMenu.convId,
+              );
+              if (conv) handleDeleteClick(conv);
+            }}
+            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete chat
+          </button>
+        </div>
+      )}
+
+      {/* ── Delete Confirmation Modal ─────────────────────────────────── */}
+      {deleteModalConv && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
+              Delete Chat
+            </h3>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Are you sure you want to delete this chat with{" "}
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {deleteModalConv.otherParty.name}
+              </span>
+              ? This will remove the conversation from your inbox on this
+              browser.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteModalConv(null)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
