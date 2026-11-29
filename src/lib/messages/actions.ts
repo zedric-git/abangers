@@ -68,8 +68,8 @@ export async function sendMessageAction(
     const { data, error } = await supabase.rpc("send_first_message", {
       p_listing_id: listingId,
       p_content: content,
-      p_image_url: imageUrl ?? null,
-      p_file_name: fileName ?? null,
+      p_image_url: imageUrl ?? undefined,
+      p_file_name: fileName ?? undefined,
     });
 
     if (error || !data) {
