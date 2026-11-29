@@ -5,8 +5,8 @@
 -- requests for them, so everyone on the team can log in and see
 -- real-looking data right away.
 --
--- NEEDS MIGRATIONS 0017, 0018 AND 0019 (visit requests and bookings,
--- #107, #321, #127) on the project.
+-- NEEDS MIGRATIONS 0017, 0018, 0019 AND 0020 (visit requests,
+-- availability and bookings, #107, #321, #104, #127) on the project.
 --
 -- HOW TO RUN
 --   npm run db:seed              (runs this file against the linked project,
@@ -27,8 +27,8 @@
 -- IDEMPOTENT: safe to run as many times as you like. Running it again
 -- does NOT create duplicates — it brings the seed accounts and listings
 -- back to exactly what's written below (resetting passwords, names,
--- roles, landlord profiles, verifications, listing details and visit
--- requests). Anything NOT in this file (e.g. accounts you created by
+-- roles, landlord profiles, verifications, listing details, visit
+-- hours and visit requests). Anything NOT in this file (e.g. accounts you created by
 -- signing up in the app) is left alone.
 --
 -- TEST ACCOUNTS — every account uses the same password: Abangers123!
@@ -509,7 +509,39 @@ on conflict (id) do update
       decline_reason = excluded.decline_reason;
 
 
--- ── 6. Bookings ─────────────────────────────────────────────────────
+-- ── 6. Visit availability ───────────────────────────────────────────
+-- landlord1 and landlord2 get open hours every day of the week
+-- (09:00-17:00) so section 5's moving visit dates and #108/#109 tests
+-- always fall inside their schedule.
+--
+-- landlord3's hours are cleared on every run so #106's "no hours yet"
+-- empty state (and first-time insert) can always be tested again.
+delete from public.landlord_visit_availability as lva
+using auth.users as u
+where lva.landlord_id = u.id
+  and u.email = 'landlord3@abangers.test';
+
+insert into public.landlord_visit_availability (
+  landlord_id, available_days, start_time, end_time
+)
+select
+  u.id,
+  v.available_days,
+  v.start_time::time,
+  v.end_time::time
+from (
+  values
+    ('landlord1@abangers.test', array[1, 2, 3, 4, 5, 6, 7]::smallint[], '09:00', '17:00'),
+    ('landlord2@abangers.test', array[1, 2, 3, 4, 5, 6, 7]::smallint[], '09:00', '17:00')
+) as v (landlord_email, available_days, start_time, end_time)
+join auth.users as u on u.email = v.landlord_email
+on conflict (landlord_id) do update
+  set available_days = excluded.available_days,
+      start_time     = excluded.start_time,
+      end_time       = excluded.end_time;
+
+
+-- ── 7. Bookings ─────────────────────────────────────────────────────
 -- Two confirmed seed bookings for Renter Management (#284, #285) and DB
 -- tests (rls-bookings.db.test.ts):
 --   renter1  IT Park Studio Rooms (landlord1)
