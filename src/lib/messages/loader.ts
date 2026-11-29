@@ -1,0 +1,110 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+import type { ConversationItem, MessageItem } from "@/types/messages";
+
+export type LoadConversationsResult =
+  | { ok: true; conversations: ConversationItem[] }
+  | { ok: false; conversations: [] };
+
+const LISTING_FK = "listings!conversations_listing_id_fkey";
+const LANDLORD_FK = "profiles!conversations_landlord_id_fkey";
+const RENTER_FK = "profiles!conversations_renter_id_fkey";
+
+/**
+ * Loads all conversations and their messages for a given user (#116),
+ * ordered by updated_at desc.
+ *
+ * Scoped to either renter_id or landlord_id depending on the user's role.
+ * Returns { ok: false, conversations: [] } on query failure so the page
+ * can display a friendly load error instead of an empty inbox.
+ */
+export async function loadConversations(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  role: "renter" | "landlord",
+): Promise<LoadConversationsResult> {
+  const otherPartyFk = role === "renter" ? LANDLORD_FK : RENTER_FK;
+  const filterColumn = role === "renter" ? "renter_id" : "landlord_id";
+
+  const { data, error } = await supabase
+    .from("conversations")
+    .select(
+      `
+      id,
+      listing_id,
+      created_at,
+      updated_at,
+      listing:${LISTING_FK}(id, title, address, city, monthly_rent, cover_image, images),
+      otherParty:${otherPartyFk}(id, full_name, contact_number),
+      messages(id, sender_id, content, read_at, created_at)
+    `,
+    )
+    .eq(filterColumn, userId)
+    .order("updated_at", { ascending: false });
+
+  if (error) {
+    console.error(`Failed to load ${role} conversations:`, error);
+    return { ok: false, conversations: [] };
+  }
+
+  const conversations: ConversationItem[] = (data || []).map((row) => {
+    const rawMessages = row.messages || [];
+
+    const sortedMessages: MessageItem[] = rawMessages
+      .slice()
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      )
+      .map((m) => ({
+        id: m.id,
+        senderId: m.sender_id,
+        isMe: m.sender_id === userId,
+        content: m.content,
+        readAt: m.read_at,
+        createdAt: m.created_at,
+      }));
+
+    const lastMsg = sortedMessages[sortedMessages.length - 1];
+    const unreadCount = sortedMessages.filter(
+      (m) => !m.isMe && !m.readAt,
+    ).length;
+
+    const listing = row.listing
+      ? {
+          id: row.listing.id,
+          title: row.listing.title,
+          address: row.listing.address,
+          city: row.listing.city,
+          monthlyRent: row.listing.monthly_rent,
+          coverPhoto:
+            row.listing.cover_image || row.listing.images?.[0] || null,
+        }
+      : null;
+
+    const otherParty = {
+      id: row.otherParty?.id ?? "",
+      name:
+        row.otherParty?.full_name?.trim() ||
+        (role === "renter" ? "Landlord" : "Renter"),
+      role: (role === "renter" ? "landlord" : "renter") as
+        "landlord" | "renter",
+      phoneNumber: row.otherParty?.contact_number ?? null,
+      avatarUrl: null,
+    };
+
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      listing,
+      otherParty,
+      unreadCount,
+      lastMessage: lastMsg?.content ?? null,
+      lastMessageTime: lastMsg?.createdAt ?? null,
+      updatedAt: row.updated_at,
+      messages: sortedMessages,
+    };
+  });
+
+  return { ok: true, conversations };
+}

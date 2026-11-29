@@ -615,6 +615,20 @@ on conflict (id) do update
       landlord_id = excluded.landlord_id,
       updated_at  = excluded.updated_at;
 
+-- Any other messages in the seed conversations are deleted first so re-running
+-- seed resets the thread to its pristine state.
+delete from public.messages
+where conversation_id in (
+  'e1b2c3d4-0000-4000-8000-000000000001',
+  'e1b2c3d4-0000-4000-8000-000000000002'
+)
+and id not in (
+  'f1b2c3d4-0000-4000-8000-000000000001',
+  'f1b2c3d4-0000-4000-8000-000000000002',
+  'f1b2c3d4-0000-4000-8000-000000000003',
+  'f1b2c3d4-0000-4000-8000-000000000004'
+);
+
 -- Seed messages: one read message and one unread message per conversation.
 insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at)
 select

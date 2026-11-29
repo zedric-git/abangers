@@ -4,7 +4,7 @@
 -- listings and visits (S3-05, #22). A conversation represents a thread
 -- between one renter and one landlord scoped to a specific listing.
 -- Messages represent individual text entries in that thread.
--- Plan: https://github.com/zedric-git/abangers/issues/22#issuecomment-7225891234
+-- Plan: https://github.com/zedric-git/abangers/issues/22#issuecomment-7223783630
 --
 -- WHAT IT DOES
 --   1. Creates public.conversations and public.messages.
@@ -18,6 +18,7 @@
 --      participants can send messages; only the recipient can update read_at.
 --   7. Explicit grants: column-level update on messages (read_at) only; no
 --      update on conversations.
+--   8. Realtime: registers conversations and messages tables on supabase_realtime publication.
 --
 -- SAFE TO RE-RUN: "if not exists" for tables and indexes, "create or replace"
 -- for functions, drop policy/trigger "if exists" before creating.
@@ -39,13 +40,11 @@ create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations (id) on delete cascade,
   sender_id uuid not null references public.profiles (id) on delete cascade,
-  content text not null default '',
-  image_url text,
-  file_name text,
+  content text not null,
   read_at timestamptz,
   created_at timestamptz not null default now(),
 
-  constraint message_has_content check (char_length(btrim(content)) > 0 or image_url is not null),
+  constraint message_has_content check (char_length(btrim(content)) > 0),
   constraint message_content_length check (char_length(content) <= 2000)
 );
 
@@ -78,12 +77,18 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_landlord_id uuid;
 begin
-  new.landlord_id := (
-    select listings.landlord_id
-    from public.listings
-    where listings.id = new.listing_id
-  );
+  select landlord_id into v_landlord_id
+  from public.listings
+  where id = new.listing_id;
+
+  if v_landlord_id is null then
+    raise exception 'Listing not found' using errcode = '23503';
+  end if;
+
+  new.landlord_id = v_landlord_id;
   return new;
 end;
 $$;
@@ -120,9 +125,7 @@ create trigger messages_set_conversation_updated_at
 -- invoker so conversations and messages RLS policies apply.
 create or replace function public.send_first_message(
   p_listing_id uuid,
-  p_content text default '',
-  p_image_url text default null,
-  p_file_name text default null
+  p_content text default ''
 )
 returns public.messages
 language plpgsql
@@ -154,8 +157,8 @@ begin
     returning id into v_conversation_id;
   end if;
 
-  insert into public.messages (conversation_id, sender_id, content, image_url, file_name)
-  values (v_conversation_id, auth.uid(), coalesce(p_content, ''), p_image_url, p_file_name)
+  insert into public.messages (conversation_id, sender_id, content)
+  values (v_conversation_id, auth.uid(), coalesce(p_content, ''))
   returning * into v_message;
 
   return v_message;
@@ -174,10 +177,11 @@ create policy "participants can view their conversations"
   on public.conversations for select
   to authenticated
   using (
-    auth.uid() = renter_id or auth.uid() = landlord_id
+    renter_id = auth.uid()
+    or landlord_id = auth.uid()
   );
 
--- Conversations: Insert allowed only for renters starting a chat for themselves.
+-- Conversations: Insert allowed only for renters starting a chat with themselves as renter.
 drop policy if exists "renters can create conversations"
   on public.conversations;
 create policy "renters can create conversations"
@@ -192,9 +196,7 @@ create policy "renters can create conversations"
     )
   );
 
--- Conversations: No update or delete allowed.
-
--- Messages: Select allowed only for participants in the conversation.
+-- Messages: Select allowed only for participants of the conversation.
 drop policy if exists "participants can view messages in their conversations"
   on public.messages;
 create policy "participants can view messages in their conversations"
@@ -255,36 +257,10 @@ revoke all on public.messages from anon, authenticated;
 grant select, insert on public.messages to authenticated;
 grant update (read_at) on public.messages to authenticated;
 
-grant execute on function public.send_first_message(uuid, text, text, text) to authenticated;
+grant execute on function public.send_first_message(uuid, text) to authenticated;
 
 
--- ── 7. Storage Bucket for Chat Attachments ───────────────────────────────────
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values (
-  'chat-photos',
-  'chat-photos',
-  true,
-  20971520, -- 20 MB
-  null -- Allows all files: photos, PDF, Word, Excel, PowerPoint, text, etc.
-)
-on conflict (id) do update set
-  public = excluded.public,
-  file_size_limit = excluded.file_size_limit,
-  allowed_mime_types = null;
-
-drop policy if exists "Chat photos are publicly accessible" on storage.objects;
-create policy "Chat photos are publicly accessible"
-  on storage.objects for select
-  using (bucket_id = 'chat-photos');
-
-drop policy if exists "Authenticated users can upload chat photos" on storage.objects;
-create policy "Authenticated users can upload chat photos"
-  on storage.objects for insert
-  to authenticated
-  with check (bucket_id = 'chat-photos');
-
-
--- ── 8. Realtime Publication ──────────────────────────────────────────────────
+-- ── 7. Realtime Publication ──────────────────────────────────────────────────
 do $$
 begin
   if not exists (

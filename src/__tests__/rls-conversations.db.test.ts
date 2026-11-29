@@ -220,11 +220,14 @@ describe("conversations & messages: updating", () => {
   it("recipient can update read_at on message", async () => {
     try {
       const now = new Date().toISOString();
-      const { error } = await renterA.client
+      const { data, error } = await renterA.client
         .from(MESSAGES_TABLE)
         .update({ read_at: now })
-        .eq("id", SEED_MESSAGE_2);
+        .eq("id", SEED_MESSAGE_2)
+        .select();
       expect(error).toBeNull();
+      expect(data).toHaveLength(1);
+      expect(data?.[0]?.read_at).toBe(now);
     } finally {
       // Restore seed state (read_at: null)
       await renterA.client

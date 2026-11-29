@@ -78,48 +78,4 @@ describe("sendMessageSchema", () => {
     });
     expect(badList.success).toBe(false);
   });
-
-  it("accepts message with photo attachment and text", () => {
-    const result = sendMessageSchema.safeParse({
-      conversationId: VALID_UUID,
-      content: "Here is the receipt",
-      imageUrl: "https://example.com/receipt.jpg",
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.imageUrl).toBe("https://example.com/receipt.jpg");
-    }
-  });
-
-  it("accepts message with photo attachment and empty text", () => {
-    const result = sendMessageSchema.safeParse({
-      conversationId: VALID_UUID,
-      content: "",
-      imageUrl: "https://example.com/photo.png",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("accepts message with document attachment (e.g. PDF, Word, PPT)", () => {
-    const result = sendMessageSchema.safeParse({
-      conversationId: VALID_UUID,
-      content: "Please review the lease agreement",
-      imageUrl: "https://example.com/lease.pdf",
-      fileName: "Lease_Agreement.pdf",
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.fileName).toBe("Lease_Agreement.pdf");
-      expect(result.data.imageUrl).toBe("https://example.com/lease.pdf");
-    }
-  });
-
-  it("rejects message when both content and imageUrl are empty", () => {
-    const result = sendMessageSchema.safeParse({
-      conversationId: VALID_UUID,
-      content: "   ",
-      imageUrl: null,
-    });
-    expect(result.success).toBe(false);
-  });
 });

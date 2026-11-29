@@ -3,8 +3,6 @@ export interface MessageItem {
   senderId: string;
   isMe: boolean;
   content: string;
-  imageUrl?: string | null;
-  fileName?: string | null;
   readAt: string | null;
   createdAt: string;
   failed?: boolean;
@@ -30,7 +28,7 @@ export interface ConversationOtherParty {
 export interface ConversationItem {
   id: string;
   listingId: string;
-  listing: ConversationListing | null; // null if listing was archived or deleted
+  listing: ConversationListing | null; // null if listing was deleted or archived
   otherParty: ConversationOtherParty;
   unreadCount: number;
   lastMessage: string | null;
