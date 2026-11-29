@@ -573,3 +573,74 @@ on conflict (id) do update
   set renter_id  = excluded.renter_id,
       listing_id = excluded.listing_id,
       status     = excluded.status;
+
+
+-- ── 8. Conversations & Messages (S3-05, #22) ─────────────────────────
+-- Seed conversations and messages for in-platform messaging (#115, #116)
+-- and DB tests (rls-conversations.db.test.ts):
+--   Conversation 1: renter1 <-> landlord1 on Santos Boarding House (...0001)
+--   Conversation 2: renter2 <-> landlord2 on Dela Cruz Dorm (...0004)
+--
+-- Any other conversations by seed renters are deleted first so re-running
+-- stays idempotent. Deleting a conversation cascade-deletes its messages.
+delete from public.conversations as c
+using auth.users as u
+where c.renter_id = u.id
+  and u.email in ('renter1@abangers.test', 'renter2@abangers.test')
+  and c.id not in (
+    'e1b2c3d4-0000-4000-8000-000000000001',
+    'e1b2c3d4-0000-4000-8000-000000000002'
+  );
+
+insert into public.conversations (id, listing_id, renter_id, landlord_id, created_at, updated_at)
+select
+  v.id::uuid,
+  v.listing_id::uuid,
+  r.id,
+  l.id,
+  now() - interval '2 hours',
+  now() - interval '10 minutes'
+from (
+  values
+    ('e1b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter1@abangers.test', 'landlord1@abangers.test'),
+    ('e1b2c3d4-0000-4000-8000-000000000002', 'a1b2c3d4-0000-4000-8000-000000000004',
+     'renter2@abangers.test', 'landlord2@abangers.test')
+) as v (id, listing_id, renter_email, landlord_email)
+join auth.users as r on r.email = v.renter_email
+join auth.users as l on l.email = v.landlord_email
+on conflict (id) do update
+  set listing_id  = excluded.listing_id,
+      renter_id   = excluded.renter_id,
+      landlord_id = excluded.landlord_id,
+      updated_at  = excluded.updated_at;
+
+-- Seed messages: one read message and one unread message per conversation.
+insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at)
+select
+  v.id::uuid,
+  v.conversation_id::uuid,
+  u.id,
+  v.content,
+  case when v.is_read then now() - interval '1 hour' else null end,
+  v.created_at
+from (
+  values
+    ('f1b2c3d4-0000-4000-8000-000000000001', 'e1b2c3d4-0000-4000-8000-000000000001',
+     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours'),
+    ('f1b2c3d4-0000-4000-8000-000000000002', 'e1b2c3d4-0000-4000-8000-000000000001',
+     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes'),
+
+    ('f1b2c3d4-0000-4000-8000-000000000003', 'e1b2c3d4-0000-4000-8000-000000000002',
+     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour'),
+    ('f1b2c3d4-0000-4000-8000-000000000004', 'e1b2c3d4-0000-4000-8000-000000000002',
+     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes')
+) as v (id, conversation_id, sender_email, content, is_read, created_at)
+join auth.users as u on u.email = v.sender_email
+on conflict (id) do update
+  set conversation_id = excluded.conversation_id,
+      sender_id       = excluded.sender_id,
+      content         = excluded.content,
+      read_at         = excluded.read_at,
+      created_at      = excluded.created_at;
+

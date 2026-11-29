@@ -255,7 +255,7 @@ export default function RenterFavoritesList({
                           <span>View</span>
                         </Link>
                         <Link
-                          href="/dashboard/renter/messages"
+                          href={`/dashboard/renter/messages?listing=${listing.id}`}
                           className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />

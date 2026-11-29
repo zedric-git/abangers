@@ -118,6 +118,7 @@ export default async function RenterListingDetailPage({
 
       {/* Breadcrumb, the way back, and Chat Landlord */}
       <RenterListingDetailHeader
+        listingId={listing.id}
         title={listing.title}
         from={from}
         landlordContact={listing.contact_info}
