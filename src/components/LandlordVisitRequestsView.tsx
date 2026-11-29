@@ -41,6 +41,7 @@ import {
   MAX_DECLINE_REASON_LENGTH,
   declineVisitSchema,
 } from "@/lib/validations/visit-request";
+import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 import type { LandlordVisitRequest } from "@/types/visit-request";
 import { VisitAvailabilityForm } from "./VisitAvailabilityForm";
 
@@ -59,6 +60,10 @@ interface LandlordVisitRequestsViewProps {
   initialRequests: LandlordVisitRequest[];
   /** When true, renders an error alert banner instead of empty state. */
   loadError?: boolean;
+  /** Saved visiting hours from landlord_visit_availability, or null if not set. */
+  initialAvailability?: LandlordVisitAvailability | null;
+  /** When true, renders a load error state inside the availability form. */
+  availabilityLoadError?: boolean;
 }
 
 const AVATAR_COLORS = [
@@ -108,6 +113,8 @@ function formatTime12h(time: string): string {
 export default function LandlordVisitRequestsView({
   initialRequests,
   loadError = false,
+  initialAvailability = null,
+  availabilityLoadError = false,
 }: LandlordVisitRequestsViewProps) {
   const router = useRouter();
   const requests = initialRequests;
@@ -331,7 +338,10 @@ export default function LandlordVisitRequestsView({
       </div>
 
       {showAvailability ? (
-        <VisitAvailabilityForm />
+        <VisitAvailabilityForm
+          initialAvailability={initialAvailability}
+          loadError={availabilityLoadError}
+        />
       ) : (
         <>
           {actionError && (
