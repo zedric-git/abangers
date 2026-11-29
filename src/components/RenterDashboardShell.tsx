@@ -19,11 +19,13 @@ import { logOut } from "@/lib/auth/log-out";
 interface RenterDashboardShellProps {
   children: React.ReactNode;
   unreadMessagesCount: number;
+  unreadNotificationsCount?: number;
 }
 
 export default function RenterDashboardShell({
   children,
   unreadMessagesCount,
+  unreadNotificationsCount,
 }: RenterDashboardShellProps) {
   const pathname = usePathname();
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
@@ -68,7 +70,10 @@ export default function RenterDashboardShell({
       label: "Notifications",
       href: "/dashboard/renter/notifications",
       icon: Bell,
-      badge: 2,
+      badge:
+        unreadNotificationsCount && unreadNotificationsCount > 0
+          ? unreadNotificationsCount
+          : undefined,
       position: "bottom",
       description: "Recent updates and alerts",
     },

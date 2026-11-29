@@ -658,3 +658,83 @@ on conflict (id) do update
       read_at         = excluded.read_at,
       created_at      = excluded.created_at;
 
+
+-- ── 9. Notifications (S3-06, #24) ───────────────────────────────────
+-- Seed notifications for in-platform notifications (#119, #120, #121)
+-- and DB tests (rls-notifications.db.test.ts):
+--   renter1: 1 unread visit confirmation, 1 read message notification
+--   landlord1: 1 unread visit request, 1 unread message notification
+--   renter2: 1 read visit decline notification
+--   landlord2: 1 read visit cancellation notification
+--
+-- Any other notifications by seed users are deleted first so re-running
+-- stays idempotent.
+delete from public.notifications as n
+using auth.users as u
+where n.user_id = u.id
+  and u.email in (
+    'renter1@abangers.test',
+    'renter2@abangers.test',
+    'landlord1@abangers.test',
+    'landlord2@abangers.test'
+  )
+  and n.id not in (
+    '11b2c3d4-0000-4000-8000-000000000001',
+    '11b2c3d4-0000-4000-8000-000000000002',
+    '11b2c3d4-0000-4000-8000-000000000003',
+    '11b2c3d4-0000-4000-8000-000000000004',
+    '11b2c3d4-0000-4000-8000-000000000005',
+    '11b2c3d4-0000-4000-8000-000000000006'
+  );
+
+insert into public.notifications (
+  id,
+  user_id,
+  type,
+  title,
+  message,
+  link,
+  read,
+  created_at
+)
+select
+  v.id::uuid,
+  u.id,
+  v.type,
+  v.title,
+  v.message,
+  v.link,
+  v.read,
+  v.created_at
+from (
+  values
+    ('11b2c3d4-0000-4000-8000-000000000001', 'renter1@abangers.test', 'visit_request_confirmed',
+     'Visit Request Confirmed', 'Your visit request for Santos Boarding House on 2026-10-23 has been confirmed.',
+     '/dashboard/renter/visits', false, now() - interval '1 hour'),
+    ('11b2c3d4-0000-4000-8000-000000000002', 'renter1@abangers.test', 'message_new',
+     'New Message', 'Landlord Rodrigo: Hello! Yes, high-speed Wi-Fi is included in all rooms.',
+     '/dashboard/renter/messages', true, now() - interval '2 hours'),
+    ('11b2c3d4-0000-4000-8000-000000000003', 'landlord1@abangers.test', 'visit_request_new',
+     'New Visit Request', 'You have a new visit request for Santos Boarding House on 2026-10-24.',
+     '/dashboard/landlord/visit-requests', false, now() - interval '30 minutes'),
+    ('11b2c3d4-0000-4000-8000-000000000004', 'landlord1@abangers.test', 'message_new',
+     'New Message', 'Maria Santos: Hi po! Is the study area open 24/7?',
+     '/dashboard/landlord/messages', false, now() - interval '10 minutes'),
+    ('11b2c3d4-0000-4000-8000-000000000005', 'renter2@abangers.test', 'visit_request_declined',
+     'Visit Request Declined', 'Your visit request for Banilad Garden Studio was declined: Slot is no longer available.',
+     '/dashboard/renter/visits', true, now() - interval '3 hours'),
+    ('11b2c3d4-0000-4000-8000-000000000006', 'landlord2@abangers.test', 'visit_request_cancelled',
+     'Visit Request Cancelled', 'The visit request for Dela Cruz Dorm on 2026-10-25 was cancelled.',
+     '/dashboard/landlord/visit-requests', true, now() - interval '4 hours')
+) as v (id, user_email, type, title, message, link, read, created_at)
+join auth.users as u on u.email = v.user_email
+on conflict (id) do update
+  set user_id    = excluded.user_id,
+      type       = excluded.type,
+      title      = excluded.title,
+      message    = excluded.message,
+      link       = excluded.link,
+      read       = excluded.read,
+      created_at = excluded.created_at;
+
+
