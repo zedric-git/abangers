@@ -7,7 +7,6 @@ import {
   AlertCircle,
   AlertTriangle,
   CalendarCheck,
-  ChevronRight,
   Clock,
   Loader2,
   MapPin,
@@ -326,10 +325,6 @@ export default function RenterVisitsView({
                         Cancel Visit
                       </button>
                     )}
-
-                    <div className="hidden pl-1 sm:block">
-                      <ChevronRight className="h-5 w-5 text-zinc-300 transition-all group-hover:translate-x-0.5 group-hover:text-purple-600 dark:text-zinc-600 dark:group-hover:text-purple-400" />
-                    </div>
                   </div>
                 </div>
 
