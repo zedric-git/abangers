@@ -25,6 +25,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   completeVisitRequestAction,
   confirmVisitRequestAction,
   declineVisitRequestAction,
@@ -400,19 +407,32 @@ export default function LandlordVisitRequestsView({
                 />
               </div>
 
-              <select
+              <Select
                 disabled={!isVerified}
                 value={propertyFilter}
-                onChange={(e) => setPropertyFilter(e.target.value)}
-                className="h-11 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:focus-visible:ring-purple-400 dark:disabled:bg-zinc-800/50 dark:disabled:text-zinc-500"
+                onValueChange={setPropertyFilter}
               >
-                <option value="all">All Properties</option>
-                {propertyOptions.map(([id, title]) => (
-                  <option key={id} value={id}>
-                    {title}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="h-11! w-full shrink-0 rounded-xl border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400 sm:w-[240px] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:focus-visible:ring-purple-400 dark:disabled:bg-zinc-800/50 dark:disabled:text-zinc-500">
+                  <SelectValue placeholder="All Properties" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-zinc-200 bg-white text-xs font-medium text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                  <SelectItem
+                    value="all"
+                    className="rounded-lg text-xs focus:bg-purple-50 focus:text-purple-700 dark:focus:bg-purple-950/60 dark:focus:text-purple-300"
+                  >
+                    All Properties
+                  </SelectItem>
+                  {propertyOptions.map(([id, title]) => (
+                    <SelectItem
+                      key={id}
+                      value={id}
+                      className="rounded-lg text-xs focus:bg-purple-50 focus:text-purple-700 dark:focus:bg-purple-950/60 dark:focus:text-purple-300"
+                    >
+                      {title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
