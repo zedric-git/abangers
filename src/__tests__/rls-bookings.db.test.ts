@@ -1,7 +1,7 @@
 /**
  * RLS & trigger test for public.bookings (S3-10.1 / #127).
  *
- * Checks supabase/migrations/0019_create_bookings.sql:
+ * Checks supabase/migrations/0020_create_bookings.sql:
  * - Reading: renters see only their own bookings; landlords see only bookings
  *   on their own listings; admin sees none; anon gets 42501.
  * - Inserting: only renters, only for themselves, not on fully_occupied
@@ -95,6 +95,7 @@ describe("bookings: inserting and trigger", () => {
       const { error } = await user.client.from(TABLE).insert({
         renter_id: user.userId,
         listing_id: SANTOS_BOARDING_HOUSE,
+        status: "cancelled",
       });
       expect(error?.code).toBe("42501");
     }
@@ -102,6 +103,7 @@ describe("bookings: inserting and trigger", () => {
     const { error: wrongRenter } = await renterA.client.from(TABLE).insert({
       renter_id: renterB.userId,
       listing_id: SANTOS_BOARDING_HOUSE,
+      status: "cancelled",
     });
     expect(wrongRenter?.code).toBe("42501");
 
@@ -110,6 +112,7 @@ describe("bookings: inserting and trigger", () => {
       listing_id: IT_PARK_STUDIO_ROOMS,
     });
     expect(fullListing?.code).toBe("42501");
+    expect(fullListing?.message).toContain("no rooms left");
 
     const anon = newClient();
     const { error: anonErr } = await anon.from(TABLE).insert({
@@ -180,6 +183,34 @@ describe("bookings: inserting and trigger", () => {
         availability_status: "available",
       });
 
+      // Policy check: marking fully_occupied while rooms remain (1 left)
+      // blocks booking via RLS (42501) and rolls back the trigger's update.
+      await landlordA.client
+        .from("listings")
+        .update({ availability_status: "fully_occupied" })
+        .eq("id", tempId);
+
+      const blockedByPolicy = await renterB.client
+        .from(TABLE)
+        .insert({ renter_id: renterB.userId, listing_id: tempId });
+      expect(blockedByPolicy.error?.code).toBe("42501");
+      expect(blockedByPolicy.error?.message).toContain("row-level security");
+
+      const afterPolicyRefusal = await landlordA.client
+        .from("listings")
+        .select("available_rooms, availability_status")
+        .eq("id", tempId)
+        .single();
+      expect(afterPolicyRefusal.data).toEqual({
+        available_rooms: 1,
+        availability_status: "fully_occupied",
+      });
+
+      await landlordA.client
+        .from("listings")
+        .update({ availability_status: "available" })
+        .eq("id", tempId);
+
       const second = await renterB.client
         .from(TABLE)
         .insert({ renter_id: renterB.userId, listing_id: tempId });
@@ -206,6 +237,7 @@ describe("bookings: inserting and trigger", () => {
         .from(TABLE)
         .insert({ renter_id: renterA.userId, listing_id: tempId });
       expect(third.error?.code).toBe("42501");
+      expect(third.error?.message).toContain("no rooms left");
     } finally {
       await landlordA.client.from("listings").delete().eq("id", tempId);
     }

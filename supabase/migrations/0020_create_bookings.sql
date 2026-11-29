@@ -1,8 +1,9 @@
--- Abangers — Migration 0019: bookings (S3-10.1, #127)
+-- Abangers — Migration 0020: bookings (S3-10.1, #127)
 --
 -- WHY: a renter confirms a simulated booking/reservation for a room
 -- directly from a listing (S3-10, #32). Each booking is one row here
--- (always 1 room per booking).
+-- (always 1 room per booking). Deleting a listing or a renter's profile
+-- deletes their bookings (on delete cascade).
 -- Plan: https://github.com/zedric-git/abangers/issues/127#issuecomment-7225788546
 --
 -- DECISIONS
@@ -14,7 +15,9 @@
 --
 -- ERRORS THE APP WILL SEE (for #129):
 --   42501  not allowed: not a renter, someone else as renter, listing is
---          fully occupied or out of rooms (trigger), or anonymous caller
+--          fully occupied (RLS policy), out of rooms (trigger raises
+--          "no rooms left on listing …"), or anonymous caller. #129 can
+--          tell "this listing is full" from "not allowed" by that message.
 --   23505  renter already has a booking for this listing
 --          (bookings_one_per_renter_listing)
 --   23514  CHECK rule failed (bookings_status_check)
@@ -49,7 +52,10 @@ create index if not exists bookings_listing_id_idx
 -- ── 3. Atomic room-count trigger ────────────────────────────────────
 -- Renters cannot update listings directly (0007), so a security definer
 -- trigger decrements available_rooms and sets availability_status to
--- 'fully_occupied' at 0 in a single atomic UPDATE.
+-- 'fully_occupied' at 0 in a single atomic UPDATE. The trigger runs
+-- before the insert policy: a refused booking takes the room count back
+-- with it, and the policy sees the listing as it was before the trigger,
+-- which is why the last room can be booked.
 create or replace function public.decrement_listing_rooms_on_booking()
 returns trigger
 language plpgsql

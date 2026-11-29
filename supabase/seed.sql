@@ -28,7 +28,7 @@
 -- does NOT create duplicates — it brings the seed accounts and listings
 -- back to exactly what's written below (resetting passwords, names,
 -- roles, landlord profiles, verifications, listing details, visit
--- hours and visit requests). Anything NOT in this file (e.g. accounts you created by
+-- hours, visit requests and bookings). Anything NOT in this file (e.g. accounts you created by
 -- signing up in the app) is left alone.
 --
 -- TEST ACCOUNTS — every account uses the same password: Abangers123!
