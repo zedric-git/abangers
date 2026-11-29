@@ -59,8 +59,6 @@ interface LandlordVisitRequestsViewProps {
   initialRequests: LandlordVisitRequest[];
   /** When true, renders an error alert banner instead of empty state. */
   loadError?: boolean;
-  /** Unverified landlords cannot manage visit requests or edit slots. */
-  isVerified?: boolean;
 }
 
 const AVATAR_COLORS = [
@@ -110,7 +108,6 @@ function formatTime12h(time: string): string {
 export default function LandlordVisitRequestsView({
   initialRequests,
   loadError = false,
-  isVerified = true,
 }: LandlordVisitRequestsViewProps) {
   const router = useRouter();
   const requests = initialRequests;
@@ -126,6 +123,8 @@ export default function LandlordVisitRequestsView({
   // Action state (#111 / #123)
   const [savingId, setSavingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingRequest, setConfirmingRequest] =
+    useState<LandlordVisitRequest | null>(null);
   const [completingRequest, setCompletingRequest] =
     useState<LandlordVisitRequest | null>(null);
   const [decliningRequest, setDecliningRequest] =
@@ -133,6 +132,7 @@ export default function LandlordVisitRequestsView({
   const [declineReason, setDeclineReason] = useState("");
   const [declineError, setDeclineError] = useState<string | null>(null);
 
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
   const completeCancelRef = useRef<HTMLButtonElement>(null);
   const declineCancelRef = useRef<HTMLButtonElement>(null);
 
@@ -154,15 +154,20 @@ export default function LandlordVisitRequestsView({
     ).entries(),
   );
 
-  const handleConfirmSlot = async (req: LandlordVisitRequest) => {
-    setSavingId(req.id);
+  const handleConfirmSlot = async () => {
+    if (!confirmingRequest) return;
+    setSavingId(confirmingRequest.id);
     setActionError(null);
     try {
-      const result = await confirmVisitRequestAction({ visitId: req.id });
+      const result = await confirmVisitRequestAction({
+        visitId: confirmingRequest.id,
+      });
       if (result.ok) {
+        setConfirmingRequest(null);
         setSelectedRequestId(null);
         router.refresh();
       } else {
+        setConfirmingRequest(null);
         setSelectedRequestId(null);
         setActionError(result.message);
         if (result.reason === "already_answered") {
@@ -170,6 +175,7 @@ export default function LandlordVisitRequestsView({
         }
       }
     } catch {
+      setConfirmingRequest(null);
       setActionError(
         "We couldn't confirm this visit request. Please try again.",
       );
@@ -227,6 +233,11 @@ export default function LandlordVisitRequestsView({
       if (result.ok) {
         setDecliningRequest(null);
         setDeclineReason("");
+        router.refresh();
+      } else if (result.reason === "already_answered") {
+        setDecliningRequest(null);
+        setDeclineReason("");
+        setActionError(result.message);
         router.refresh();
       } else {
         setDeclineError(result.message);
@@ -298,23 +309,19 @@ export default function LandlordVisitRequestsView({
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Visit Requests
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400"></span>
-              {tabCounts.pending} Pending
-            </span>
+            {!loadError && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400"></span>
+                {tabCounts.pending} Pending
+              </span>
+            )}
           </div>
         </div>
 
         <button
           type="button"
-          disabled={!isVerified}
-          title={
-            isVerified
-              ? undefined
-              : "Verify your landlord account to configure visit slots."
-          }
           onClick={() => setShowAvailability((prev) => !prev)}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 shadow-2xs transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 shadow-2xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
         >
           <Settings className="h-4 w-4 text-purple-600 dark:text-purple-400" />
           <span>
@@ -353,12 +360,14 @@ export default function LandlordVisitRequestsView({
               <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
                 FILTER BY STATUS / METRIC
               </span>
-              <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                Viewing: {currentTabObj.label} ({tabCounts[activeTab]})
-              </span>
+              {!loadError && (
+                <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+                  Viewing: {currentTabObj.label} ({tabCounts[activeTab]})
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {VISIT_TABS.map((tab) => {
                 const isSelected = activeTab === tab.value;
                 const count = tabCounts[tab.value];
@@ -367,28 +376,25 @@ export default function LandlordVisitRequestsView({
                   <button
                     key={tab.value}
                     type="button"
-                    disabled={!isVerified}
                     onClick={() => setActiveTab(tab.value)}
                     className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition-all ${
-                      !isVerified
-                        ? "cursor-not-allowed border-2 border-zinc-200 bg-zinc-100 text-zinc-400 opacity-70 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-500"
-                        : isSelected
-                          ? "bg-purple-600 text-white shadow-xs"
-                          : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
+                      isSelected
+                        ? "bg-purple-600 text-white shadow-xs"
+                        : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span
-                      className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
-                        !isVerified
-                          ? "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400"
-                          : isSelected
+                    {!loadError && (
+                      <span
+                        className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
+                          isSelected
                             ? "bg-white text-purple-700 shadow-2xs"
                             : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
-                      }`}
-                    >
-                      {count}
-                    </span>
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -399,20 +405,15 @@ export default function LandlordVisitRequestsView({
                 <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
-                  disabled={!isVerified}
                   placeholder="Search by renter name or property title..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400 dark:disabled:bg-zinc-800/50 dark:disabled:text-zinc-500"
+                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
                 />
               </div>
 
-              <Select
-                disabled={!isVerified}
-                value={propertyFilter}
-                onValueChange={setPropertyFilter}
-              >
-                <SelectTrigger className="h-11! w-full shrink-0 rounded-xl border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400 sm:w-[240px] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:focus-visible:ring-purple-400 dark:disabled:bg-zinc-800/50 dark:disabled:text-zinc-500">
+              <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+                <SelectTrigger className="h-11! w-full shrink-0 rounded-xl border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 sm:w-[240px] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:focus-visible:ring-purple-400">
                   <SelectValue placeholder="All Properties" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-zinc-200 bg-white text-xs font-medium text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
@@ -480,15 +481,11 @@ export default function LandlordVisitRequestsView({
                   return (
                     <div
                       key={req.id}
-                      onClick={() => {
-                        if (isVerified) setSelectedRequestId(req.id);
-                      }}
-                      className={`rounded-2xl border bg-white p-5 shadow-2xs transition-all dark:bg-zinc-900 ${
-                        !isVerified
-                          ? "cursor-default border-zinc-200 opacity-80 dark:border-zinc-800"
-                          : selectedRequestId === req.id
-                            ? "cursor-pointer border-purple-500 ring-2 ring-purple-500/20 hover:border-purple-300 dark:border-purple-500"
-                            : "cursor-pointer border-zinc-200 hover:border-purple-200 dark:border-zinc-800 dark:hover:border-zinc-700"
+                      onClick={() => setSelectedRequestId(req.id)}
+                      className={`cursor-pointer rounded-2xl border bg-white p-5 shadow-2xs transition-all hover:border-purple-200 dark:bg-zinc-900 dark:hover:border-zinc-700 ${
+                        selectedRequestId === req.id
+                          ? "border-purple-500 ring-2 ring-purple-500/20 dark:border-purple-500"
+                          : "border-zinc-200 dark:border-zinc-800"
                       }`}
                     >
                       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -542,14 +539,9 @@ export default function LandlordVisitRequestsView({
                             <>
                               <button
                                 type="button"
-                                disabled={!isVerified || isSaving}
-                                title={
-                                  isVerified
-                                    ? undefined
-                                    : "Verify your landlord account to manage visit requests."
-                                }
-                                onClick={() => handleConfirmSlot(req)}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400 disabled:shadow-none dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                                disabled={isSaving}
+                                onClick={() => setConfirmingRequest(req)}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
                               >
                                 {isSaving ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -560,20 +552,15 @@ export default function LandlordVisitRequestsView({
                               </button>
                               <button
                                 type="button"
-                                disabled={!isVerified || isSaving}
-                                title={
-                                  isVerified
-                                    ? undefined
-                                    : "Verify your landlord account to manage visit requests."
-                                }
+                                disabled={isSaving}
                                 onClick={() => {
                                   setDecliningRequest(req);
                                   setDeclineReason("");
                                   setDeclineError(null);
                                 }}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400 disabled:shadow-none dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:disabled:bg-zinc-800/50 dark:disabled:text-zinc-500"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
                               >
-                                <XCircle className="h-3.5 w-3.5 text-rose-500 disabled:text-zinc-400" />
+                                <XCircle className="h-3.5 w-3.5 text-rose-500" />
                                 Decline
                               </button>
                             </>
@@ -587,14 +574,9 @@ export default function LandlordVisitRequestsView({
                               {allowMarkCompleted ? (
                                 <button
                                   type="button"
-                                  disabled={!isVerified || isSaving}
-                                  title={
-                                    isVerified
-                                      ? undefined
-                                      : "Verify your landlord account to manage visit requests."
-                                  }
+                                  disabled={isSaving}
                                   onClick={() => setCompletingRequest(req)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                                   Mark Completed
@@ -821,9 +803,12 @@ export default function LandlordVisitRequestsView({
                 <>
                   <button
                     type="button"
-                    disabled={!isVerified || savingId === selectedRequest.id}
-                    onClick={() => handleConfirmSlot(selectedRequest)}
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={savingId === selectedRequest.id}
+                    onClick={() => {
+                      setConfirmingRequest(selectedRequest);
+                      setSelectedRequestId(null);
+                    }}
+                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Confirm Slot
@@ -835,14 +820,14 @@ export default function LandlordVisitRequestsView({
                   ) && (
                     <button
                       type="button"
-                      disabled={!isVerified || savingId === selectedRequest.id}
+                      disabled={savingId === selectedRequest.id}
                       onClick={() => {
                         setDecliningRequest(selectedRequest);
                         setSelectedRequestId(null);
                         setDeclineReason("");
                         setDeclineError(null);
                       }}
-                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
                     >
                       <XCircle className="h-4 w-4 text-rose-500" />
                       Decline
@@ -859,12 +844,12 @@ export default function LandlordVisitRequestsView({
                 ) ? (
                   <button
                     type="button"
-                    disabled={!isVerified || savingId === selectedRequest.id}
+                    disabled={savingId === selectedRequest.id}
                     onClick={() => {
                       setCompletingRequest(selectedRequest);
                       setSelectedRequestId(null);
                     }}
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     Mark Completed
@@ -899,6 +884,69 @@ export default function LandlordVisitRequestsView({
           </aside>
         </>
       )}
+
+      {/* Confirm Slot AlertDialog (#111) */}
+      <AlertDialog
+        open={confirmingRequest !== null}
+        onOpenChange={(next) => {
+          if (!next && !savingId) setConfirmingRequest(null);
+        }}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            confirmCancelRef.current?.focus();
+          }}
+          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Confirm Visit Slot?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+                Approve the visit request from{" "}
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {confirmingRequest?.renterName}
+                </strong>{" "}
+                for{" "}
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {confirmingRequest?.listingTitle}
+                </strong>
+                ? Confirmed visits cannot be moved back to pending.
+              </AlertDialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center justify-end gap-2.5">
+            <button
+              ref={confirmCancelRef}
+              type="button"
+              disabled={savingId !== null}
+              onClick={() => setConfirmingRequest(null)}
+              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingId !== null}
+              onClick={handleConfirmSlot}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:opacity-50"
+            >
+              {savingId ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              )}
+              Yes, Confirm Slot
+            </button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirm Completed AlertDialog (#123) */}
       <AlertDialog

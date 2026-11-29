@@ -55,6 +55,28 @@ describe("confirmVisitRequest", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("already_answered");
   });
+
+  it("maps 42501 to not_allowed", async () => {
+    const { client } = makeFakeClient({
+      data: null,
+      error: { code: "42501", message: "insufficient_privilege" },
+    });
+    const res = await confirmVisitRequest(client, { visitId: VALID_VISIT_ID });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe("not_allowed");
+  });
+
+  it("maps other database errors to save_failed", async () => {
+    const { client } = makeFakeClient({
+      data: null,
+      error: { code: "08006", message: "connection failure" },
+    });
+    const res = await confirmVisitRequest(client, { visitId: VALID_VISIT_ID });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe("save_failed");
+  });
 });
 
 describe("declineVisitRequest", () => {
@@ -93,6 +115,17 @@ describe("declineVisitRequest", () => {
     });
   });
 
+  it("returns already_answered when no row matched", async () => {
+    const { client } = makeFakeClient({ data: null, error: null });
+    const res = await declineVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      reason: null,
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe("already_answered");
+  });
+
   it("maps 42501 to not_allowed", async () => {
     const { client } = makeFakeClient({
       data: null,
@@ -105,6 +138,20 @@ describe("declineVisitRequest", () => {
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("not_allowed");
+  });
+
+  it("maps other database errors to save_failed", async () => {
+    const { client } = makeFakeClient({
+      data: null,
+      error: { code: "08006", message: "connection failure" },
+    });
+    const res = await declineVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      reason: null,
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe("save_failed");
   });
 });
 
@@ -140,7 +187,7 @@ describe("completeVisitRequest", () => {
     if (!res.ok) expect(res.reason).toBe("already_answered");
   });
 
-  it("maps 42501 to not_allowed", async () => {
+  it("maps 42501 to not_started", async () => {
     const { client } = makeFakeClient({
       data: null,
       error: { code: "42501", message: "insufficient_privilege" },
@@ -148,7 +195,7 @@ describe("completeVisitRequest", () => {
     const res = await completeVisitRequest(client, { visitId: VALID_VISIT_ID });
 
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.reason).toBe("not_allowed");
+    if (!res.ok) expect(res.reason).toBe("not_started");
   });
 
   it("maps other database errors to save_failed", async () => {

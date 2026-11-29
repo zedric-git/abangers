@@ -1,16 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import {
-  completeVisitSchema,
   declineVisitSchema,
-  type CompleteVisitInput,
+  visitRequestIdSchema,
   type DeclineVisitInput,
+  type VisitRequestIdInput,
 } from "@/lib/validations/visit-request";
 
 export type AnswerVisitReason =
   | "not_signed_in"
   | "invalid_input"
   | "already_answered"
+  | "not_started"
   | "not_allowed"
   | "save_failed";
 
@@ -22,8 +23,8 @@ const MESSAGES: Record<AnswerVisitReason, string> = {
   invalid_input: "Invalid visit request.",
   already_answered:
     "This visit request was already updated or cancelled in the meantime.",
-  not_allowed:
-    "This visit cannot be updated yet, or you don't have permission to update it.",
+  not_started: "This visit hasn't started yet (Philippine time).",
+  not_allowed: "You don't have permission to update this visit request.",
   save_failed: "We couldn't update this visit request. Please try again.",
 };
 
@@ -46,9 +47,9 @@ function mapUpdateError(error: { code?: string }): AnswerVisitResult {
  */
 export async function confirmVisitRequest(
   supabase: SupabaseClient<Database>,
-  values: CompleteVisitInput,
+  values: VisitRequestIdInput,
 ): Promise<AnswerVisitResult> {
-  const parsed = completeVisitSchema.safeParse(values);
+  const parsed = visitRequestIdSchema.safeParse(values);
   if (!parsed.success) {
     return cannotAnswerVisit("invalid_input", parsed.error.issues[0]?.message);
   }
@@ -108,9 +109,9 @@ export async function declineVisitRequest(
  */
 export async function completeVisitRequest(
   supabase: SupabaseClient<Database>,
-  values: CompleteVisitInput,
+  values: VisitRequestIdInput,
 ): Promise<AnswerVisitResult> {
-  const parsed = completeVisitSchema.safeParse(values);
+  const parsed = visitRequestIdSchema.safeParse(values);
   if (!parsed.success) {
     return cannotAnswerVisit("invalid_input", parsed.error.issues[0]?.message);
   }
@@ -125,7 +126,9 @@ export async function completeVisitRequest(
 
   if (error) {
     console.error("Complete visit request error:", error);
-    return mapUpdateError(error);
+    return cannotAnswerVisit(
+      error.code === "42501" ? "not_started" : "save_failed",
+    );
   }
 
   return updated ? { ok: true } : cannotAnswerVisit("already_answered");

@@ -89,8 +89,13 @@ export const visitRequestSchema = z
 
 export type VisitRequestInput = z.infer<typeof visitRequestSchema>;
 
-export const declineVisitSchema = z.object({
+export const visitRequestIdSchema = z.object({
   visitId: z.uuid({ message: "Invalid visit request" }),
+});
+
+export type VisitRequestIdInput = z.infer<typeof visitRequestIdSchema>;
+
+export const declineVisitSchema = visitRequestIdSchema.extend({
   reason: z
     .string()
     .trim()
@@ -103,9 +108,3 @@ export const declineVisitSchema = z.object({
 });
 
 export type DeclineVisitInput = z.infer<typeof declineVisitSchema>;
-
-export const completeVisitSchema = z.object({
-  visitId: z.uuid({ message: "Invalid visit request" }),
-});
-
-export type CompleteVisitInput = z.infer<typeof completeVisitSchema>;
