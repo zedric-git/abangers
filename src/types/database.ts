@@ -65,9 +65,9 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
-          landlord_id?: string;
+          landlord_id: string;
           listing_id: string;
-          renter_id?: string;
+          renter_id: string;
           updated_at?: string;
         };
         Update: {
@@ -350,7 +350,7 @@ export type Database = {
           id?: string;
           image_url?: string | null;
           read_at?: string | null;
-          sender_id?: string;
+          sender_id: string;
         };
         Update: {
           content?: string;
@@ -501,12 +501,27 @@ export type Database = {
     Functions: {
       send_first_message: {
         Args: {
-          p_listing_id: string;
           p_content?: string;
-          p_image_url?: string | null;
-          p_file_name?: string | null;
+          p_file_name?: string;
+          p_image_url?: string;
+          p_listing_id: string;
         };
-        Returns: Database["public"]["Tables"]["messages"]["Row"];
+        Returns: {
+          content: string;
+          conversation_id: string;
+          created_at: string;
+          file_name: string | null;
+          id: string;
+          image_url: string | null;
+          read_at: string | null;
+          sender_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "messages";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {
