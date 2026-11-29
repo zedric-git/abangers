@@ -5,8 +5,8 @@
 -- requests for them, so everyone on the team can log in and see
 -- real-looking data right away.
 --
--- NEEDS MIGRATIONS 0017, 0018 AND 0019 (visit requests and availability,
--- #107, #321, #104) on the project.
+-- NEEDS MIGRATIONS 0017, 0018, 0019 AND 0020 (visit requests,
+-- availability and bookings, #107, #321, #104, #127) on the project.
 --
 -- HOW TO RUN
 --   npm run db:seed              (runs this file against the linked project,
@@ -28,7 +28,7 @@
 -- does NOT create duplicates — it brings the seed accounts and listings
 -- back to exactly what's written below (resetting passwords, names,
 -- roles, landlord profiles, verifications, listing details, visit
--- hours and visit requests). Anything NOT in this file (e.g. accounts you created by
+-- hours, visit requests and bookings). Anything NOT in this file (e.g. accounts you created by
 -- signing up in the app) is left alone.
 --
 -- TEST ACCOUNTS — every account uses the same password: Abangers123!
@@ -539,3 +539,37 @@ on conflict (landlord_id) do update
   set available_days = excluded.available_days,
       start_time     = excluded.start_time,
       end_time       = excluded.end_time;
+
+
+-- ── 7. Bookings ─────────────────────────────────────────────────────
+-- Two confirmed seed bookings for Renter Management (#284, #285) and DB
+-- tests (rls-bookings.db.test.ts):
+--   renter1  IT Park Studio Rooms (landlord1)
+--   renter2  Budget Rooms near USJ-R Main (landlord2)
+--
+-- Leaves Santos Boarding House (...0001) and Lahug bedspace (...0002)
+-- free for renter1 in #128/#129 tests. Any other bookings by seed
+-- renters are deleted first so re-running stays idempotent.
+delete from public.bookings as b
+using auth.users as u
+where b.renter_id = u.id
+  and u.email in ('renter1@abangers.test', 'renter2@abangers.test')
+  and b.id not in (
+    'd1b2c3d4-0000-4000-8000-000000000001',
+    'd1b2c3d4-0000-4000-8000-000000000002'
+  );
+
+insert into public.bookings (id, renter_id, listing_id, status)
+select v.id::uuid, u.id, v.listing_id::uuid, v.status
+from (
+  values
+    ('d1b2c3d4-0000-4000-8000-000000000001', 'renter1@abangers.test',
+     'a1b2c3d4-0000-4000-8000-000000000003', 'confirmed'),
+    ('d1b2c3d4-0000-4000-8000-000000000002', 'renter2@abangers.test',
+     'a1b2c3d4-0000-4000-8000-000000000006', 'confirmed')
+) as v (id, renter_email, listing_id, status)
+join auth.users as u on u.email = v.renter_email
+on conflict (id) do update
+  set renter_id  = excluded.renter_id,
+      listing_id = excluded.listing_id,
+      status     = excluded.status;
