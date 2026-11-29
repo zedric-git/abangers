@@ -10,15 +10,22 @@
 --      end_time): matches VisitAvailabilityForm.tsx (#105) and one upsert
 --      in #106.
 --   2. Weekdays use Postgres isodow numbering (1 = Monday .. 7 = Sunday).
+--      #108 and #109 get the weekday from visit_date (a Philippine date,
+--      not the browser's clock): extract(isodow from visit_date) in SQL;
+--      in JS, getDay() counts Sunday as 0, so Sunday has to become 7.
 --   3. Slot length is 60 minutes (VISIT_SLOT_MINUTES = 60), shared across
---      #108, #109 and the seed's 1-hour visit requests.
+--      #108, #109 and the seed's 1-hour visit requests. Slots start at
+--      start_time, one every 60 minutes, and #106 offers whole hours only.
 --   4. Available-hours enforcement on visit requests lives in #109's
 --      server action (comparing against Philippine time, Asia/Manila),
 --      keeping 0017/0018's visit_requests insert policy unchanged.
 --
 -- ERRORS THE APP WILL SEE (for #106 and #109):
---   42501  not allowed: not a landlord, writing another landlord's row,
---          deleting a row, or an anonymous caller (no grants for anon)
+--   42501  not allowed: not a landlord, inserting (or upserting) a row
+--          for another landlord, deleting a row, or an anonymous caller
+--          (no grants for anon)
+--   no error and no row back: an update of a row that isn't the
+--          caller's, or by someone who isn't a landlord
 --   23514  one of the CHECK rules in section 1, named in the error:
 --          landlord_visit_availability_days_check or
 --          landlord_visit_availability_hours_check

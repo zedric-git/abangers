@@ -27,8 +27,8 @@
 -- IDEMPOTENT: safe to run as many times as you like. Running it again
 -- does NOT create duplicates — it brings the seed accounts and listings
 -- back to exactly what's written below (resetting passwords, names,
--- roles, landlord profiles, verifications, listing details and visit
--- requests). Anything NOT in this file (e.g. accounts you created by
+-- roles, landlord profiles, verifications, listing details, visit
+-- hours and visit requests). Anything NOT in this file (e.g. accounts you created by
 -- signing up in the app) is left alone.
 --
 -- TEST ACCOUNTS — every account uses the same password: Abangers123!
