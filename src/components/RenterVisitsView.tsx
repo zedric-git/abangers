@@ -91,10 +91,10 @@ export default function RenterVisitsView({
     setSaving(true);
     setActionError(null);
     try {
-      const result = await cancelVisitRequestAction(
-        { visitId: cancellingVisit.id },
-        cancellingVisit.status,
-      );
+      const result = await cancelVisitRequestAction({
+        visitId: cancellingVisit.id,
+        expectedStatus: cancellingVisit.status,
+      });
       if (result.ok) {
         setCancellingVisit(null);
         router.refresh();
@@ -133,9 +133,11 @@ export default function RenterVisitsView({
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             My Visit Appointments
           </h1>
-          <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
-            {visits.filter((v) => v.status === "confirmed").length} Confirmed
-          </span>
+          {!loadError && (
+            <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
+              {visits.filter((v) => v.status === "confirmed").length} Confirmed
+            </span>
+          )}
         </div>
       </div>
 
@@ -165,12 +167,14 @@ export default function RenterVisitsView({
           <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
             FILTER BY STATUS
           </span>
-          <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-            Viewing: {currentTabObj.label} ({filtered.length})
-          </span>
+          {!loadError && (
+            <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+              Viewing: {currentTabObj.label} ({filtered.length})
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {VISIT_TABS.map((tab) => {
             const isSelected = activeTab === tab.id;
             const count =
@@ -190,15 +194,17 @@ export default function RenterVisitsView({
                 }`}
               >
                 <span>{tab.label}</span>
-                <span
-                  className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
-                    isSelected
-                      ? "bg-white text-purple-700 shadow-2xs"
-                      : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
-                  }`}
-                >
-                  {count}
-                </span>
+                {!loadError && (
+                  <span
+                    className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
+                      isSelected
+                        ? "bg-white text-purple-700 shadow-2xs"
+                        : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}

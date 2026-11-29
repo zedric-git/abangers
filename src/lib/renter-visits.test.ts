@@ -120,23 +120,25 @@ describe("loadRenterVisits", () => {
 describe("cancelVisitRequest", () => {
   it("rejects an invalid visitId before querying", async () => {
     const { client, spies } = makeCancelClient({ data: null, error: null });
-    const res = await cancelVisitRequest(client, { visitId: "bad-id" });
+    const res = await cancelVisitRequest(client, {
+      visitId: "bad-id",
+      expectedStatus: "pending",
+    });
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("invalid_input");
     expect(spies.from).not.toHaveBeenCalled();
   });
 
-  it("cancels using expectedStatus when provided", async () => {
+  it("cancels using expectedStatus", async () => {
     const { client, spies } = makeCancelClient({
       data: { id: VALID_VISIT_ID },
       error: null,
     });
-    const res = await cancelVisitRequest(
-      client,
-      { visitId: VALID_VISIT_ID },
-      "confirmed",
-    );
+    const res = await cancelVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      expectedStatus: "confirmed",
+    });
 
     expect(res).toEqual({ ok: true });
     expect(spies.update).toHaveBeenCalledWith({ status: "cancelled" });
@@ -146,11 +148,10 @@ describe("cancelVisitRequest", () => {
 
   it("returns already_changed when no row matched", async () => {
     const { client } = makeCancelClient({ data: null, error: null });
-    const res = await cancelVisitRequest(
-      client,
-      { visitId: VALID_VISIT_ID },
-      "pending",
-    );
+    const res = await cancelVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      expectedStatus: "pending",
+    });
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("already_changed");
@@ -161,7 +162,10 @@ describe("cancelVisitRequest", () => {
       data: null,
       error: { code: "42501", message: "insufficient_privilege" },
     });
-    const res = await cancelVisitRequest(client, { visitId: VALID_VISIT_ID });
+    const res = await cancelVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      expectedStatus: "confirmed",
+    });
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("not_allowed");
@@ -172,7 +176,10 @@ describe("cancelVisitRequest", () => {
       data: null,
       error: { code: "08006", message: "timeout" },
     });
-    const res = await cancelVisitRequest(client, { visitId: VALID_VISIT_ID });
+    const res = await cancelVisitRequest(client, {
+      visitId: VALID_VISIT_ID,
+      expectedStatus: "pending",
+    });
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toBe("save_failed");

@@ -27,7 +27,7 @@ const MESSAGES: Record<CancelVisitReason, string> = {
   not_signed_in: "You've been logged out. Log in again and try again.",
   invalid_input: "Invalid visit request.",
   already_changed:
-    "This visit request was already answered, cancelled, or has already started.",
+    "This visit request was already answered or cancelled in the meantime.",
   not_allowed:
     "This visit can no longer be cancelled (visits cannot be cancelled once they start).",
   save_failed: "We couldn't cancel this visit request. Please try again.",
@@ -108,23 +108,17 @@ export async function loadRenterVisits(
 export async function cancelVisitRequest(
   supabase: SupabaseClient<Database>,
   values: CancelVisitInput,
-  expectedStatus?: "pending" | "confirmed",
 ): Promise<CancelVisitResult> {
   const parsed = cancelVisitSchema.safeParse(values);
   if (!parsed.success) {
     return cannotCancelVisit("invalid_input", parsed.error.issues[0]?.message);
   }
 
-  const baseQuery = supabase
+  const { data: updated, error } = await supabase
     .from("visit_requests")
     .update({ status: "cancelled" })
-    .eq("id", parsed.data.visitId);
-
-  const filteredQuery = expectedStatus
-    ? baseQuery.eq("status", expectedStatus)
-    : baseQuery.in("status", ["pending", "confirmed"]);
-
-  const { data: updated, error } = await filteredQuery
+    .eq("id", parsed.data.visitId)
+    .eq("status", parsed.data.expectedStatus)
     .select("id")
     .maybeSingle();
 

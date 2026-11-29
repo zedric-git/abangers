@@ -110,22 +110,10 @@ export function canTransitionVisitStatus(
 export function canMarkCompleted(
   status: VisitStatus,
   visitDate?: string | Date,
-  startTimeOrReference?: string | Date,
-  now?: Date,
+  startTime?: string,
+  now: Date = new Date(),
 ): boolean {
   if (status !== "confirmed") return false;
   if (!visitDate) return true;
-
-  if (
-    typeof startTimeOrReference === "string" &&
-    TIME_ONLY_PATTERN.test(startTimeOrReference.trim())
-  ) {
-    return hasVisitStarted(visitDate, startTimeOrReference, now);
-  }
-
-  const refDate =
-    startTimeOrReference !== undefined
-      ? new Date(startTimeOrReference)
-      : (now ?? new Date());
-  return hasVisitStarted(visitDate, undefined, refDate);
+  return hasVisitStarted(visitDate, startTime, now);
 }

@@ -1,4 +1,9 @@
+import type { Database } from "@/types/database";
 import type { VisitStatus } from "@/lib/visit-status";
+
+type VisitRequestRow = Database["public"]["Tables"]["visit_requests"]["Row"];
+type ListingRow = Database["public"]["Tables"]["listings"]["Row"];
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 /**
  * A visit request as displayed on the landlord's Visit Requests page
@@ -6,24 +11,24 @@ import type { VisitStatus } from "@/lib/visit-status";
  * `profiles` in `src/types/database.ts`.
  */
 export interface LandlordVisitRequest {
-  id: string;
-  listingId: string;
-  listingTitle: string;
-  listingAddress: string;
-  monthlyRent: number;
-  renterId: string;
-  renterName: string;
-  renterEmail: string | null;
-  renterPhone: string | null;
-  renterOccupation: string | null;
-  visitDate: string;
-  startTime: string;
-  endTime: string;
-  attendees: number;
-  message: string | null;
+  id: VisitRequestRow["id"];
+  listingId: VisitRequestRow["listing_id"];
+  listingTitle: ListingRow["title"];
+  listingAddress: ListingRow["address"];
+  monthlyRent: ListingRow["monthly_rent"];
+  renterId: VisitRequestRow["renter_id"];
+  renterName: NonNullable<ProfileRow["full_name"]>;
+  renterEmail: ProfileRow["email"];
+  renterPhone: ProfileRow["contact_number"];
+  renterOccupation: ProfileRow["occupation_status"];
+  visitDate: VisitRequestRow["visit_date"];
+  startTime: VisitRequestRow["start_time"];
+  endTime: VisitRequestRow["end_time"];
+  attendees: VisitRequestRow["attendees"];
+  message: VisitRequestRow["message"];
   status: VisitStatus;
-  declineReason: string | null;
-  createdAt: string;
+  declineReason: VisitRequestRow["decline_reason"];
+  createdAt: VisitRequestRow["created_at"];
 }
 
 /**
@@ -32,20 +37,20 @@ export interface LandlordVisitRequest {
  * `src/types/database.ts`.
  */
 export interface RenterVisitRequest {
-  id: string;
-  listingId: string;
-  listingTitle: string;
-  listingAddress: string;
-  monthlyRent: number;
-  landlordId: string;
-  landlordName: string;
-  landlordPhone: string | null;
-  visitDate: string;
-  startTime: string;
-  endTime: string;
-  attendees: number;
-  message: string | null;
+  id: VisitRequestRow["id"];
+  listingId: VisitRequestRow["listing_id"];
+  listingTitle: ListingRow["title"];
+  listingAddress: ListingRow["address"];
+  monthlyRent: ListingRow["monthly_rent"];
+  landlordId: VisitRequestRow["landlord_id"];
+  landlordName: NonNullable<ProfileRow["full_name"]>;
+  landlordPhone: ProfileRow["contact_number"];
+  visitDate: VisitRequestRow["visit_date"];
+  startTime: VisitRequestRow["start_time"];
+  endTime: VisitRequestRow["end_time"];
+  attendees: VisitRequestRow["attendees"];
+  message: VisitRequestRow["message"];
   status: VisitStatus;
-  declineReason: string | null;
-  createdAt: string;
+  declineReason: VisitRequestRow["decline_reason"];
+  createdAt: VisitRequestRow["created_at"];
 }

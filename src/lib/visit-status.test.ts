@@ -117,13 +117,17 @@ describe("canMarkCompleted", () => {
   });
 
   it("respects Philippine calendar date when only visitDate is provided", () => {
-    const today = "2026-10-20T10:00:00+08:00";
+    const today = new Date("2026-10-20T10:00:00+08:00");
     const pastDate = "2026-10-18";
     const sameDay = "2026-10-20";
     const futureDate = "2026-10-22";
 
-    expect(canMarkCompleted("confirmed", pastDate, today)).toBe(true);
-    expect(canMarkCompleted("confirmed", sameDay, today)).toBe(true);
-    expect(canMarkCompleted("confirmed", futureDate, today)).toBe(false);
+    expect(canMarkCompleted("confirmed", pastDate, undefined, today)).toBe(
+      true,
+    );
+    expect(canMarkCompleted("confirmed", sameDay, undefined, today)).toBe(true);
+    expect(canMarkCompleted("confirmed", futureDate, undefined, today)).toBe(
+      false,
+    );
   });
 });

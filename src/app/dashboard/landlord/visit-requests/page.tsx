@@ -20,15 +20,12 @@ export default async function VisitRequestsPage() {
     loadLandlordStatus(supabase, user.id),
   ]);
 
-  const isVerified = status?.verification === "verified";
-
   return (
     <div className="w-full space-y-6">
       <VerificationBanner status={status} />
       <LandlordVisitRequestsView
         initialRequests={result.requests}
         loadError={!result.ok}
-        isVerified={isVerified}
       />
     </div>
   );

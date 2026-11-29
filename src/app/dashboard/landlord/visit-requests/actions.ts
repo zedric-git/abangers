@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { loadLandlordStatus } from "@/lib/auth/landlord-status";
 import { createClient } from "@/lib/supabase/server";
 import {
   cannotAnswerVisit,
@@ -11,8 +10,8 @@ import {
   type AnswerVisitResult,
 } from "@/lib/answer-visit-request";
 import type {
-  CompleteVisitInput,
   DeclineVisitInput,
+  VisitRequestIdInput,
 } from "@/lib/validations/visit-request";
 
 async function withSignedInLandlord(
@@ -30,14 +29,6 @@ async function withSignedInLandlord(
       return cannotAnswerVisit("not_signed_in");
     }
 
-    const status = await loadLandlordStatus(supabase, user.id);
-    if (status?.verification !== "verified") {
-      return cannotAnswerVisit(
-        "not_allowed",
-        "Verify your landlord account before managing visit requests.",
-      );
-    }
-
     const result = await run(supabase);
     if (result.ok) {
       revalidatePath("/dashboard/landlord/visit-requests");
@@ -52,7 +43,7 @@ async function withSignedInLandlord(
 
 /** Confirms a pending visit request (#111). */
 export async function confirmVisitRequestAction(
-  input: CompleteVisitInput,
+  input: VisitRequestIdInput,
 ): Promise<AnswerVisitResult> {
   return withSignedInLandlord((supabase) =>
     confirmVisitRequest(supabase, input),
@@ -70,7 +61,7 @@ export async function declineVisitRequestAction(
 
 /** Marks a confirmed visit request as completed (#123). */
 export async function completeVisitRequestAction(
-  input: CompleteVisitInput,
+  input: VisitRequestIdInput,
 ): Promise<AnswerVisitResult> {
   return withSignedInLandlord((supabase) =>
     completeVisitRequest(supabase, input),

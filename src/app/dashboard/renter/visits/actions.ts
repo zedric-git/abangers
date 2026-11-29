@@ -14,7 +14,6 @@ import type { CancelVisitInput } from "@/lib/validations/visit-request";
  */
 export async function cancelVisitRequestAction(
   input: CancelVisitInput,
-  expectedStatus?: "pending" | "confirmed",
 ): Promise<CancelVisitResult> {
   try {
     const supabase = await createClient();
@@ -26,7 +25,7 @@ export async function cancelVisitRequestAction(
       return cannotCancelVisit("not_signed_in");
     }
 
-    const result = await cancelVisitRequest(supabase, input, expectedStatus);
+    const result = await cancelVisitRequest(supabase, input);
     if (result.ok) {
       revalidatePath("/dashboard/renter/visits");
       revalidatePath("/dashboard/landlord/visit-requests");
