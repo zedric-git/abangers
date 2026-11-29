@@ -104,12 +104,17 @@ export default function RenterMessagesView({
   const [isSending, setIsSending] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
-  const [pinnedConvIds, setPinnedConvIds] = useState<string[]>(() =>
-    loadStoredPinnedIds(currentUserId),
-  );
-  const [deletedConvIds, setDeletedConvIds] = useState<string[]>(() =>
-    loadStoredDeletedIds(currentUserId),
-  );
+  const [pinnedConvIds, setPinnedConvIds] = useState<string[]>([]);
+  const [deletedConvIds, setDeletedConvIds] = useState<string[]>([]);
+
+  // Load client UI preferences in an effect after first render to prevent SSR hydration mismatch
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPinnedConvIds(loadStoredPinnedIds(currentUserId));
+      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [currentUserId]);
 
   // Right-click context menu
   const [contextMenu, setContextMenu] = useState<{
@@ -124,10 +129,15 @@ export default function RenterMessagesView({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const activeConvIdRef = useRef<string | null>(activeConvId);
+  const conversationsRef = useRef(conversations);
 
   useEffect(() => {
     activeConvIdRef.current = activeConvId;
   }, [activeConvId]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
   // Adjust state when server revalidates props (https://react.dev/learn/you-might-not-need-an-effect)
   const [prevProps, setPrevProps] = useState({
@@ -197,14 +207,15 @@ export default function RenterMessagesView({
             createdAt: newRow.created_at,
           };
 
-          setConversations((prev) => {
-            const exists = prev.some((c) => c.id === newRow.conversation_id);
-            if (!exists) {
-              // A new conversation was created for this user; refresh page
-              router.refresh();
-              return prev;
-            }
+          const exists = conversationsRef.current.some(
+            (c) => c.id === newRow.conversation_id,
+          );
+          if (!exists) {
+            router.refresh();
+            return;
+          }
 
+          setConversations((prev) => {
             return prev.map((c) => {
               if (c.id === newRow.conversation_id) {
                 if (c.messages.some((m) => m.id === newMsg.id)) {

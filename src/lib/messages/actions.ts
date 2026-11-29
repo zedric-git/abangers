@@ -26,6 +26,7 @@ export async function sendMessageAction(
   if (result.ok) {
     revalidatePath("/dashboard/renter/messages");
     revalidatePath("/dashboard/landlord/messages");
+    revalidatePath("/dashboard/renter", "layout");
   }
 
   return result;
@@ -59,6 +60,7 @@ export async function markMessagesAsReadAction(
 
   revalidatePath("/dashboard/renter/messages");
   revalidatePath("/dashboard/landlord/messages");
+  revalidatePath("/dashboard/renter", "layout");
   return { ok: true };
 }
 
