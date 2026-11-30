@@ -79,6 +79,13 @@ whether it's safe to re-run. Then follow these rules from AGENTS.md:
   )
   ```
 - **Location data:** `latitude` / `longitude` columns, not just an address.
+- **New column on `listings`:** guests (`anon`) can read only the columns
+  granted to them one by one (`0024`, #338), so a new column is hidden
+  from them. If guests should see it, add
+  `grant select (<column>) on public.listings to anon;` and put the
+  column in `PUBLIC_LISTING_COLUMNS` (`src/lib/public-listings.ts`) and
+  `ListingPreview`. Never grant `select` on the whole table to `anon`:
+  that gives `contact_info` back.
 - **Never** edit a migration that's already on `origin/dev` — a hook
   blocks it. Write a new one instead.
 

@@ -5,9 +5,13 @@
  *
  * Checks the policies in supabase/migrations/0001_init.sql, 0007 and 0010
  * (0011 rewrote 0010's insert policy with readable escapes, same rule;
- * 0012 made its contact number a PH mobile number, 09 + 9 digits):
+ * 0012 made its contact number a PH mobile number, 09 + 9 digits), and
+ * 0024's column grants for guests:
  * - Landlord A cannot update, delete, or insert-as Landlord B's listings.
  * - Anonymous visitors can read listings but not write them.
+ * - Guests can read only the columns in PUBLIC_LISTING_COLUMNS (#338,
+ *   0024): not contact_info, landlord_id or updated_at, and not `*`. A
+ *   signed-in renter still reads every column.
  * - A renter cannot create a listing, even under their own id (#173).
  * - Landlord A can still update their own listing (so we know the
  *   "blocked" results above are RLS working, not every write failing).
@@ -44,6 +48,10 @@ import {
   isProfileComplete,
   type ListingProfile,
 } from "@/lib/auth/can-create-listings";
+import {
+  loadBrowsableListings,
+  PUBLIC_LISTING_COLUMNS,
+} from "@/lib/public-listings";
 import {
   LANDLORD_A_EMAIL,
   LANDLORD_A_SUBMISSION_ID,
@@ -193,6 +201,54 @@ describe("listings RLS", () => {
     }
 
     expect(error?.code).toBe("42501");
+  });
+});
+
+// #338: guests can read only the columns in PUBLIC_LISTING_COLUMNS (0024),
+// so the database itself keeps the landlords' contact details from them.
+describe("listing columns a guest can read (#338)", () => {
+  it("a guest gets the browse pages' listings", async () => {
+    // The same query /listings runs for a guest.
+    const { data, error } = await loadBrowsableListings(newClient());
+    expect(error).toBeNull();
+    expect(data?.length).toBeGreaterThan(0);
+  });
+
+  it("a guest can open a listing by id with the public columns", async () => {
+    // What a guest's listing page selects (S3-14.1, #333).
+    const { data, error } = await newClient()
+      .from("listings")
+      .select(PUBLIC_LISTING_COLUMNS)
+      .eq("id", LANDLORD_B_LISTING_ID)
+      .single();
+    expect(error).toBeNull();
+    expect(data?.id).toBe(LANDLORD_B_LISTING_ID);
+  });
+
+  // Asking for a column anon wasn't granted refuses the whole query, and
+  // "*" includes contact_info, so it's refused too.
+  it.each(["*", "contact_info", "landlord_id", "updated_at"])(
+    "a guest can't select %s",
+    async (columns) => {
+      const { data, error } = await newClient()
+        .from("listings")
+        .select(columns)
+        .eq("id", LANDLORD_B_LISTING_ID);
+      expect(error?.code).toBe("42501");
+      expect(data).toBeNull();
+    },
+  );
+
+  it("a signed-in renter still reads every column, contact info included", async () => {
+    const renter = await signedInAs(RENTER_EMAIL);
+
+    const { data, error } = await renter.client
+      .from("listings")
+      .select("*")
+      .eq("id", LANDLORD_B_LISTING_ID)
+      .single();
+    expect(error).toBeNull();
+    expect(data?.contact_info).toEqual(expect.stringMatching(/\S/));
   });
 });
 

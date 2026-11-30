@@ -14,6 +14,12 @@ import type { ListingStatus } from "@/lib/listing-status-view";
  * src/types/listing.ts): the cards, the filters and the map's pins.
  * Contact details are left out: they're for signed-in users, on a
  * listing's own page (#19).
+ *
+ * The database holds guests to this list too: anon can select only these
+ * columns (migration 0024, #338), so a guest's query for any other column,
+ * or for `*`, fails with 42501. A column added here needs a migration that
+ * grants it to anon (see AGENTS.md); rls-listings.db.test.ts fails without
+ * it.
  */
 export const PUBLIC_LISTING_COLUMNS =
   "id, title, monthly_rent, available_rooms, total_rooms, property_type, occupancy_type, allowed_gender, address, city, description, cover_image, images, availability_status, amenities, utilities, room_features, bathroom_features, kitchen_features, laundry_features, safety_features, house_rules, latitude, longitude, created_at";
