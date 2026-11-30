@@ -501,27 +501,12 @@ export type Database = {
     Functions: {
       send_first_message: {
         Args: {
-          p_content?: string | null;
+          p_content?: string;
+          p_file_name?: string;
           p_listing_id: string;
-          p_storage_path?: string | null;
-          p_file_name?: string | null;
+          p_storage_path?: string;
         };
-        Returns: {
-          content: string;
-          conversation_id: string;
-          created_at: string;
-          id: string;
-          read_at: string | null;
-          sender_id: string;
-          storage_path?: string | null;
-          file_name?: string | null;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "messages";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
+        Returns: Json;
       };
     };
     Enums: {
