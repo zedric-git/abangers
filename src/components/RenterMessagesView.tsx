@@ -842,6 +842,20 @@ export default function RenterMessagesView({
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
+  const showNewThreadInList =
+    isNewThread &&
+    Boolean(newThreadListing) &&
+    (!searchQuery.trim() ||
+      newThreadListing?.landlord.name
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
+      newThreadListing?.title
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()));
+
+  const hasNoConversations =
+    visibleConversations.length === 0 && !showNewThreadInList;
+
   return (
     <div className="flex h-[calc(100vh-8rem)] w-full overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
       {/* ── Left Column: Conversation List ──────────────────────────── */}
@@ -894,7 +908,7 @@ export default function RenterMessagesView({
                 </p>
               </div>
             </div>
-          ) : visibleConversations.length === 0 ? (
+          ) : hasNoConversations ? (
             <div className="p-8 text-center">
               <p className="text-xs font-medium text-zinc-400">
                 {searchQuery
@@ -903,74 +917,106 @@ export default function RenterMessagesView({
               </p>
             </div>
           ) : (
-            visibleConversations.map((conv) => {
-              const isSelected = conv.id === activeConvId && !isNewThread;
-              const isPinned = pinnedConvIds.includes(conv.id);
-
-              return (
+            <>
+              {showNewThreadInList && newThreadListing && (
                 <div
-                  key={conv.id}
-                  onClick={() => handleSelectConv(conv.id)}
-                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                  className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
-                    isSelected
-                      ? "bg-purple-50 dark:bg-purple-950/30"
-                      : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
-                  }`}
+                  onClick={() => {
+                    setActiveConvId(null);
+                  }}
+                  className="group relative flex cursor-pointer items-start gap-3 rounded-2xl bg-purple-50 p-3 ring-1 ring-purple-600/30 transition-colors dark:bg-purple-950/30"
                 >
-                  {/* Avatar */}
                   <div className="relative shrink-0">
                     <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
-                      {getAvatarInitials(conv.otherParty.name)}
+                      {getAvatarInitials(newThreadListing.landlord.name)}
                     </div>
-                    {conv.unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
-                        {conv.unreadCount}
-                      </span>
-                    )}
                   </div>
-
-                  {/* Info */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                          {conv.otherParty.name}
-                        </span>
-                        {isPinned && (
-                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
-                        )}
+                      <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        {newThreadListing.landlord.name}
+                      </span>
+                      <span className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold text-purple-700 dark:bg-purple-900/60 dark:text-purple-300">
+                        New Thread
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                      Inquiring about {newThreadListing.title}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-zinc-400 italic dark:text-zinc-500">
+                      Send a message to start chatting...
+                    </p>
+                  </div>
+                </div>
+              )}
+              {visibleConversations.map((conv) => {
+                const isSelected = conv.id === activeConvId && !isNewThread;
+                const isPinned = pinnedConvIds.includes(conv.id);
+
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => handleSelectConv(conv.id)}
+                    onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                    className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
+                      isSelected
+                        ? "bg-purple-50 dark:bg-purple-950/30"
+                        : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
+                    }`}
+                  >
+                    {/* Avatar */}
+                    <div className="relative shrink-0">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
+                        {getAvatarInitials(conv.otherParty.name)}
                       </div>
-                      {conv.lastMessageTime && (
-                        <span
-                          suppressHydrationWarning
-                          className="shrink-0 text-[10px] text-zinc-400"
-                        >
-                          {formatRelativeTime(conv.lastMessageTime)}
+                      {conv.unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
+                          {conv.unreadCount}
                         </span>
                       )}
                     </div>
 
-                    {conv.listing && (
-                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                        <Building className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{conv.listing.title}</span>
-                      </p>
-                    )}
+                    {/* Info */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                            {conv.otherParty.name}
+                          </span>
+                          {isPinned && (
+                            <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
+                          )}
+                        </div>
+                        {conv.lastMessageTime && (
+                          <span
+                            suppressHydrationWarning
+                            className="shrink-0 text-[10px] text-zinc-400"
+                          >
+                            {formatRelativeTime(conv.lastMessageTime)}
+                          </span>
+                        )}
+                      </div>
 
-                    <p
-                      className={`truncate text-xs ${
-                        conv.unreadCount > 0
-                          ? "font-bold text-zinc-900 dark:text-zinc-100"
-                          : "text-zinc-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {conv.lastMessage || "No messages yet"}
-                    </p>
+                      {conv.listing && (
+                        <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                          <Building className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{conv.listing.title}</span>
+                        </p>
+                      )}
+
+                      <p
+                        className={`truncate text-xs ${
+                          conv.unreadCount > 0
+                            ? "font-bold text-zinc-900 dark:text-zinc-100"
+                            : "text-zinc-500 dark:text-zinc-400"
+                        }`}
+                      >
+                        {conv.lastMessage || "No messages yet"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </>
           )}
         </div>
       </div>
