@@ -135,24 +135,59 @@ function TimeCombobox({
       return WHOLE_HOUR_OPTIONS;
     }
 
-    const qClean = q.replace(/[:\s]/g, "");
-
-    return WHOLE_HOUR_OPTIONS.filter((opt) => {
-      const labelLower = opt.label.toLowerCase();
-      const labelClean = labelLower.replace(/[:\s]/g, "");
-      const valueClean = opt.value.replace(/[:\s]/g, "");
-      const hourNum = parseInt(opt.value, 10);
-      const hour12 = hourNum % 12 || 12;
-
-      return (
-        labelLower.includes(q) ||
-        labelClean.includes(qClean) ||
-        opt.value.includes(q) ||
-        valueClean.includes(qClean) ||
-        String(hourNum) === qClean ||
-        String(hour12) === qClean
+    // Filter by period alone: "am" or "pm"
+    if (q === "a" || q === "am") {
+      return WHOLE_HOUR_OPTIONS.filter((opt) =>
+        opt.label.toLowerCase().includes("am"),
       );
-    });
+    }
+    if (q === "p" || q === "pm") {
+      return WHOLE_HOUR_OPTIONS.filter((opt) =>
+        opt.label.toLowerCase().includes("pm"),
+      );
+    }
+
+    // Match typed hour format: e.g. "4", "4:00", "04:00", "4pm", "4p", "16", "16:00"
+    const match = q.match(/^(\d{1,2})(?::(\d{0,2}))?\s*([ap])?m?$/);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      const minutes = match[2];
+      const period = match[3]; // 'a' or 'p'
+
+      // If minutes are typed and not "00" / "0", it cannot match whole hours
+      if (
+        minutes !== undefined &&
+        minutes !== "" &&
+        minutes !== "0" &&
+        minutes !== "00"
+      ) {
+        return [];
+      }
+
+      return WHOLE_HOUR_OPTIONS.filter((opt) => {
+        const hour24 = parseInt(opt.value, 10);
+        const hour12 = hour24 % 12 || 12;
+        const optPeriod = hour24 >= 12 ? "p" : "a";
+
+        // If user typed period (e.g. 'a' or 'p'), it must match
+        if (period && optPeriod !== period) {
+          return false;
+        }
+
+        // Match exact 12-hour hour (e.g. 4 matches 4:00 AM and 4:00 PM, never 2:00 PM / 14:00)
+        if (hour12 === num) return true;
+
+        // Match exact 24-hour hour (e.g. 16 matches 4:00 PM, 14 matches 2:00 PM)
+        if (hour24 === num) return true;
+
+        return false;
+      });
+    }
+
+    // Fallback: match by full label without fuzzy partial number overlap
+    return WHOLE_HOUR_OPTIONS.filter((opt) =>
+      opt.label.toLowerCase().includes(q),
+    );
   }, [isOpen, typedText, value]);
 
   const commitTypedValue = useCallback(
