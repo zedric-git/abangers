@@ -12,6 +12,8 @@
  * - A third party (another renter or another landlord) and anonymous visitors
  *   cannot upload or read attachments.
  * - Files are accessed through signed links made with the viewer's own session.
+ * - Message rules: storage_path in another conversation folder gives 23514.
+ * - Trigger: an attachment-only message generates a notification saying "Name: Sent a photo".
  *
  * SAFE ON SHARED DATA:
  * Like rls-verification-documents.db.test.ts, nothing from the upload tests
@@ -23,6 +25,9 @@
  * 3. Disallowed file types expect "415".
  * 4. Reading and signed link checks use the sample attachment uploaded
  *    by supabase/seed-storage.mjs in SEED_CONVERSATION_1.
+ * 5. Message and trigger checks use a temporary listing that cascades
+ *    all test rows on delete in a finally block, and test notifications
+ *    are deleted in finally.
  *
  * Run with: npm run test:db
  */
@@ -329,5 +334,128 @@ describe("chat-attachments storage read and signed link policies", () => {
       .createSignedUrl(samplePath, 60);
     expect(anonSignErr).not.toBeNull();
     expect(anonSigned?.signedUrl).toBeFalsy();
+  });
+});
+
+describe("chat-attachments message rules and trigger notifications (0023)", () => {
+  let renterA: SeedUser;
+  let landlordA: SeedUser;
+
+  beforeAll(async () => {
+    [renterA, landlordA] = await Promise.all([
+      signedInAs(RENTER_EMAIL),
+      signedInAs(LANDLORD_A_EMAIL),
+    ]);
+  });
+
+  it("a message whose storage_path is in another conversation's folder is refused (23514)", async () => {
+    const { error } = await renterA.client.from("messages").insert({
+      conversation_id: SEED_CONVERSATION_1,
+      sender_id: renterA.userId,
+      content: "Hello",
+      storage_path: `${SEED_CONVERSATION_2}/cross-folder.jpg`,
+      file_name: "cross-folder.jpg",
+    });
+    expect(error?.code).toBe("23514");
+  });
+
+  it('a message with only a photo is saved, and its notification says "Name: Sent a photo"', async () => {
+    // 1. Create a temporary listing owned by landlordA
+    const { data: listing, error: listErr } = await landlordA.client
+      .from("listings")
+      .insert({
+        landlord_id: landlordA.userId,
+        title: "Temp Listing for Photo Message Test",
+        monthly_rent: 3500,
+        address: "123 Test Street",
+        contact_info: "0917 000 0000",
+      })
+      .select("id")
+      .single();
+
+    expect(listErr).toBeNull();
+    expect(listing?.id).toBeDefined();
+
+    let createdNotifId: string | null = null;
+
+    try {
+      // 2. RenterA sends first message to create the conversation
+      const { error: firstMsgErr } = await renterA.client.rpc(
+        "send_first_message",
+        {
+          p_listing_id: listing!.id,
+          p_content: "Initial inquiry",
+        },
+      );
+      expect(firstMsgErr).toBeNull();
+
+      // Find the conversation id
+      const { data: convData, error: convErr } = await renterA.client
+        .from("conversations")
+        .select("id")
+        .eq("listing_id", listing!.id)
+        .single();
+      expect(convErr).toBeNull();
+      const conversationId = convData!.id;
+
+      // Clean up the initial message notification if created
+      const { data: initNotifs } = await landlordA.client
+        .from("notifications")
+        .select("id")
+        .eq("user_id", landlordA.userId)
+        .eq("type", "message_new")
+        .ilike("message", "%Initial inquiry%");
+      if (initNotifs?.[0]?.id) {
+        await landlordA.client
+          .from("notifications")
+          .delete()
+          .eq("id", initNotifs[0].id);
+      }
+
+      // 3. Insert a message with ONLY a photo (content is null, storage_path and file_name set)
+      const photoPath = `${conversationId}/test-room.jpg`;
+      const { data: photoMsg, error: photoMsgErr } = await renterA.client
+        .from("messages")
+        .insert({
+          conversation_id: conversationId,
+          sender_id: renterA.userId,
+          content: null,
+          storage_path: photoPath,
+          file_name: "test-room.jpg",
+        })
+        .select()
+        .single();
+
+      expect(photoMsgErr).toBeNull();
+      expect(photoMsg?.id).toBeDefined();
+      expect(photoMsg?.storage_path).toBe(photoPath);
+      expect(photoMsg?.file_name).toBe("test-room.jpg");
+      expect(photoMsg?.content).toBeNull();
+
+      // 4. Verify landlordA received a notification saying "Name: Sent a photo"
+      const { data: notifs, error: notifErr } = await landlordA.client
+        .from("notifications")
+        .select("id, type, message")
+        .eq("user_id", landlordA.userId)
+        .eq("type", "message_new")
+        .ilike("message", "%Sent a photo");
+
+      expect(notifErr).toBeNull();
+      expect(notifs).toHaveLength(1);
+      createdNotifId = notifs?.[0]?.id ?? null;
+      expect(notifs?.[0]?.message).toMatch(/: Sent a photo$/);
+    } finally {
+      // Clean up notification
+      if (createdNotifId) {
+        await landlordA.client
+          .from("notifications")
+          .delete()
+          .eq("id", createdNotifId);
+      }
+      // Clean up listing (cascades to conversation and messages)
+      if (listing?.id) {
+        await landlordA.client.from("listings").delete().eq("id", listing.id);
+      }
+    }
   });
 });

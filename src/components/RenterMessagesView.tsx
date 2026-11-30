@@ -138,6 +138,7 @@ export default function RenterMessagesView({
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const failedFilesRef = useRef<Map<string, File>>(new Map());
+  const refreshedImageIdsRef = useRef<Set<string>>(new Set());
   const [isSending, setIsSending] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
 
@@ -409,7 +410,9 @@ export default function RenterMessagesView({
       return next;
     });
     if (activeConvId === convId) {
-      const remaining = conversations.filter((c) => c.id !== convId);
+      const remaining = conversations.filter(
+        (c) => c.id !== convId && !deletedConvIds.includes(c.id),
+      );
       setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
     }
     setDeleteModalConv(null);
@@ -467,10 +470,59 @@ export default function RenterMessagesView({
           return;
         }
 
-        setActiveConvId(result.data.conversationId);
+        const { message: realMsg, conversationId: returnedConvId } =
+          result.data;
+
+        const newConv: ConversationItem = {
+          id: returnedConvId,
+          listingId: newThreadListing.id,
+          listing: {
+            id: newThreadListing.id,
+            title: newThreadListing.title,
+            address: newThreadListing.address,
+            city: newThreadListing.city,
+            monthlyRent: newThreadListing.monthlyRent,
+            coverPhoto: newThreadListing.coverPhoto,
+          },
+          otherParty: {
+            id: newThreadListing.landlord.id,
+            name: newThreadListing.landlord.name,
+            role: "landlord",
+            phoneNumber: newThreadListing.landlord.phoneNumber,
+            avatarUrl: null,
+          },
+          unreadCount: 0,
+          lastMessage: realMsg.content,
+          lastMessageTime: realMsg.created_at,
+          updatedAt: realMsg.created_at,
+          messages: [
+            {
+              id: realMsg.id,
+              senderId: realMsg.sender_id,
+              isMe: true,
+              content: realMsg.content || "",
+              storagePath: null,
+              fileName: null,
+              fileUrl: null,
+              readAt: null,
+              createdAt: realMsg.created_at,
+            },
+          ],
+        };
+
+        setConversations((prev) => [
+          newConv,
+          ...prev.filter((c) => c.id !== returnedConvId),
+        ]);
+        setActiveConvId(returnedConvId);
         setNewThreadListing(null);
-        router.refresh();
-      } catch {
+        window.history.replaceState(
+          null,
+          "",
+          `/dashboard/renter/messages?conversation=${returnedConvId}`,
+        );
+      } catch (err) {
+        console.error("Send message error:", err);
         setNotice("We couldn't send your message. Please try again.");
       } finally {
         setIsSending(false);
@@ -792,7 +844,8 @@ export default function RenterMessagesView({
     messageId: string,
     storagePath?: string | null,
   ) => {
-    if (!storagePath) return;
+    if (!storagePath || refreshedImageIdsRef.current.has(messageId)) return;
+    refreshedImageIdsRef.current.add(messageId);
     try {
       const freshUrl = await getAttachmentSignedUrlAction(storagePath);
       if (freshUrl) {
@@ -822,15 +875,33 @@ export default function RenterMessagesView({
       return;
     }
     if (storagePath) {
+      const tab = window.open("", "_blank");
       try {
         const freshUrl = await getAttachmentSignedUrlAction(storagePath);
-        if (freshUrl) {
-          window.open(freshUrl, "_blank");
+        if (freshUrl && tab) {
+          tab.opener = null;
+          tab.location.href = freshUrl;
           return;
+        } else if (tab) {
+          if (currentUrl) {
+            tab.opener = null;
+            tab.location.href = currentUrl;
+            return;
+          }
+          tab.close();
         }
       } catch (err) {
         console.error("Failed to generate fresh photo URL:", err);
+        if (tab) {
+          if (currentUrl) {
+            tab.opener = null;
+            tab.location.href = currentUrl;
+            return;
+          }
+          tab.close();
+        }
       }
+      return;
     }
     if (currentUrl) {
       window.open(currentUrl, "_blank");
@@ -842,29 +913,43 @@ export default function RenterMessagesView({
     e: React.MouseEvent,
     storagePath?: string | null,
     currentUrl?: string | null,
-    fileName?: string | null,
   ) => {
     e.preventDefault();
-    let urlToOpen = currentUrl;
+    if (currentUrl && currentUrl.startsWith("blob:")) {
+      window.open(currentUrl, "_blank");
+      return;
+    }
     if (storagePath) {
+      const tab = window.open("", "_blank");
       try {
         const freshUrl = await getAttachmentSignedUrlAction(storagePath);
-        if (freshUrl) {
-          urlToOpen = freshUrl;
+        if (freshUrl && tab) {
+          tab.opener = null;
+          tab.location.href = freshUrl;
+          return;
+        } else if (tab) {
+          if (currentUrl) {
+            tab.opener = null;
+            tab.location.href = currentUrl;
+            return;
+          }
+          tab.close();
         }
       } catch (err) {
         console.error("Failed to generate fresh document URL:", err);
+        if (tab) {
+          if (currentUrl) {
+            tab.opener = null;
+            tab.location.href = currentUrl;
+            return;
+          }
+          tab.close();
+        }
       }
+      return;
     }
-    if (urlToOpen) {
-      const link = document.createElement("a");
-      link.href = urlToOpen;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      if (fileName) link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+    if (currentUrl) {
+      window.open(currentUrl, "_blank");
     }
   };
 
@@ -1024,7 +1109,7 @@ export default function RenterMessagesView({
 
       {/* ── Right Column: Chat Thread ────────────────────────────────── */}
       <div
-        className={`flex flex-1 flex-col bg-white dark:bg-zinc-900 ${
+        className={`flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900 ${
           !activeConvId && !isNewThread ? "hidden md:flex" : "flex"
         }`}
       >
@@ -1243,7 +1328,6 @@ export default function RenterMessagesView({
                                       e,
                                       m.storagePath,
                                       m.fileUrl,
-                                      m.fileName,
                                     )
                                   }
                                   className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${

@@ -49,8 +49,7 @@ export async function loadConversations(
   // Collect all storage paths to create short-lived signed URLs in a single batch
   const allStoragePaths: string[] = [];
   for (const row of data || []) {
-    for (const m of (row.messages as Array<{ storage_path?: string | null }>) ||
-      []) {
+    for (const m of row.messages || []) {
       if (m.storage_path) {
         allStoragePaths.push(m.storage_path);
       }
@@ -77,16 +76,7 @@ export async function loadConversations(
   }
 
   const conversations: ConversationItem[] = (data || []).map((row) => {
-    const rawMessages =
-      (row.messages as Array<{
-        id: string;
-        sender_id: string;
-        content: string | null;
-        storage_path: string | null;
-        file_name: string | null;
-        read_at: string | null;
-        created_at: string;
-      }>) || [];
+    const rawMessages = row.messages || [];
 
     const sortedMessages: MessageItem[] = rawMessages
       .slice()
