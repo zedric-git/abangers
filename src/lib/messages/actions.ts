@@ -1,11 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { SendMessageInput } from "@/lib/validations/message";
 import { sendMessage, type SendMessageResult } from "./send-message";
-import type { Database } from "@/types/database";
 
 export type { SendMessageResult, SendMessageReason } from "./send-message";
 
@@ -63,7 +61,6 @@ export async function markMessagesAsReadAction(
   revalidatePath("/dashboard/renter", "layout");
   return { ok: true };
 }
-
 /**
  * Creates a 10-minute short-lived signed URL for an attachment in chat-attachments.
  */
@@ -80,32 +77,4 @@ export async function getAttachmentSignedUrlAction(
   }
 
   return data.signedUrl;
-}
-
-/**
- * Counts unread messages waiting for a renter across all their conversations.
- * Used by the renter layout Server Component to drive the sidebar badge.
- */
-export async function countRenterUnreadMessages(
-  supabase: SupabaseClient<Database>,
-  renterId: string,
-): Promise<number> {
-  const { count, error } = await supabase
-    .from("messages")
-    .select("id, conversations!inner(renter_id)", {
-      count: "exact",
-      head: true,
-    })
-    .eq("conversations.renter_id", renterId)
-    .neq("sender_id", renterId)
-    .is("read_at", null);
-
-  if (error) {
-    if (error.code !== "PGRST205") {
-      console.error("Error counting unread messages:", error);
-    }
-    return 0;
-  }
-
-  return count ?? 0;
 }
