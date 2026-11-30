@@ -376,7 +376,8 @@ describe("chat-attachments message rules and trigger notifications (0023)", () =
     expect(listErr).toBeNull();
     expect(listing?.id).toBeDefined();
 
-    let createdNotifId: string | null = null;
+    let initialNotifId: string | null = null;
+    let photoNotifId: string | null = null;
 
     try {
       // 2. RenterA sends first message to create the conversation
@@ -398,19 +399,14 @@ describe("chat-attachments message rules and trigger notifications (0023)", () =
       expect(convErr).toBeNull();
       const conversationId = convData!.id;
 
-      // Clean up the initial message notification if created
+      // Track the initial message notification for cleanup in finally
       const { data: initNotifs } = await landlordA.client
         .from("notifications")
         .select("id")
         .eq("user_id", landlordA.userId)
         .eq("type", "message_new")
         .ilike("message", "%Initial inquiry%");
-      if (initNotifs?.[0]?.id) {
-        await landlordA.client
-          .from("notifications")
-          .delete()
-          .eq("id", initNotifs[0].id);
-      }
+      initialNotifId = initNotifs?.[0]?.id ?? null;
 
       // 3. Insert a message with ONLY a photo (content is null, storage_path and file_name set)
       const photoPath = `${conversationId}/test-room.jpg`;
@@ -438,19 +434,32 @@ describe("chat-attachments message rules and trigger notifications (0023)", () =
         .select("id, type, message")
         .eq("user_id", landlordA.userId)
         .eq("type", "message_new")
+        .gte("created_at", photoMsg!.created_at)
         .ilike("message", "%Sent a photo");
 
+      photoNotifId = notifs?.[0]?.id ?? null;
       expect(notifErr).toBeNull();
       expect(notifs).toHaveLength(1);
-      createdNotifId = notifs?.[0]?.id ?? null;
       expect(notifs?.[0]?.message).toMatch(/: Sent a photo$/);
     } finally {
-      // Clean up notification
-      if (createdNotifId) {
-        await landlordA.client
+      // Clean up notifications: check that delete returns the row
+      if (photoNotifId) {
+        const { data: delPhoto, error: delPErr } = await landlordA.client
           .from("notifications")
           .delete()
-          .eq("id", createdNotifId);
+          .eq("id", photoNotifId)
+          .select();
+        expect(delPErr).toBeNull();
+        expect(delPhoto).toHaveLength(1);
+      }
+      if (initialNotifId) {
+        const { data: delInit, error: delIErr } = await landlordA.client
+          .from("notifications")
+          .delete()
+          .eq("id", initialNotifId)
+          .select();
+        expect(delIErr).toBeNull();
+        expect(delInit).toHaveLength(1);
       }
       // Clean up listing (cascades to conversation and messages)
       if (listing?.id) {

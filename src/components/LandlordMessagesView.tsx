@@ -759,8 +759,8 @@ export default function LandlordMessagesView({
     }
   };
 
-  // Open photo in new tab with a fresh signed URL
-  const handleOpenPhoto = async (
+  // Open photo or document in new tab with a fresh signed URL
+  const handleOpenAttachment = async (
     e: React.MouseEvent,
     storagePath?: string | null,
     currentUrl?: string | null,
@@ -779,67 +779,14 @@ export default function LandlordMessagesView({
           tab.location.href = freshUrl;
           return;
         } else if (tab) {
-          if (currentUrl) {
-            tab.opener = null;
-            tab.location.href = currentUrl;
-            return;
-          }
           tab.close();
+          setNotice("Couldn't open the file. Please try again.");
         }
       } catch (err) {
-        console.error("Failed to generate fresh photo URL:", err);
+        console.error("Failed to generate fresh attachment URL:", err);
         if (tab) {
-          if (currentUrl) {
-            tab.opener = null;
-            tab.location.href = currentUrl;
-            return;
-          }
           tab.close();
-        }
-      }
-      return;
-    }
-    if (currentUrl) {
-      window.open(currentUrl, "_blank");
-    }
-  };
-
-  // Download document with a fresh signed URL
-  const handleDownloadDocument = async (
-    e: React.MouseEvent,
-    storagePath?: string | null,
-    currentUrl?: string | null,
-  ) => {
-    e.preventDefault();
-    if (currentUrl && currentUrl.startsWith("blob:")) {
-      window.open(currentUrl, "_blank");
-      return;
-    }
-    if (storagePath) {
-      const tab = window.open("", "_blank");
-      try {
-        const freshUrl = await getAttachmentSignedUrlAction(storagePath);
-        if (freshUrl && tab) {
-          tab.opener = null;
-          tab.location.href = freshUrl;
-          return;
-        } else if (tab) {
-          if (currentUrl) {
-            tab.opener = null;
-            tab.location.href = currentUrl;
-            return;
-          }
-          tab.close();
-        }
-      } catch (err) {
-        console.error("Failed to generate fresh document URL:", err);
-        if (tab) {
-          if (currentUrl) {
-            tab.opener = null;
-            tab.location.href = currentUrl;
-            return;
-          }
-          tab.close();
+          setNotice("Couldn't open the file. Please try again.");
         }
       }
       return;
@@ -1108,7 +1055,11 @@ export default function LandlordMessagesView({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) =>
-                                    handleOpenPhoto(e, m.storagePath, m.fileUrl)
+                                    handleOpenAttachment(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                    )
                                   }
                                   className="relative block overflow-hidden rounded-xl border border-black/10 bg-black/5 hover:opacity-90 dark:border-white/10 dark:bg-white/5"
                                 >
@@ -1133,7 +1084,7 @@ export default function LandlordMessagesView({
                                   rel="noopener noreferrer"
                                   download={m.fileName || "document"}
                                   onClick={(e) =>
-                                    handleDownloadDocument(
+                                    handleOpenAttachment(
                                       e,
                                       m.storagePath,
                                       m.fileUrl,
