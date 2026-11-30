@@ -108,3 +108,31 @@ export async function loadConversations(
 
   return { ok: true, conversations };
 }
+
+/**
+ * Counts unread messages waiting for a renter across all their conversations.
+ * Used by the renter layout Server Component to drive the sidebar badge.
+ */
+export async function countRenterUnreadMessages(
+  supabase: SupabaseClient<Database>,
+  renterId: string,
+): Promise<number> {
+  const { count, error } = await supabase
+    .from("messages")
+    .select("id, conversations!inner(renter_id)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("conversations.renter_id", renterId)
+    .neq("sender_id", renterId)
+    .is("read_at", null);
+
+  if (error) {
+    if (error.code !== "PGRST205") {
+      console.error("Error counting unread messages:", error);
+    }
+    return 0;
+  }
+
+  return count ?? 0;
+}

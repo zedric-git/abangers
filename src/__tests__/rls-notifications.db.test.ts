@@ -193,6 +193,7 @@ describe("notifications: event triggers", () => {
     let visitRequestId: string | null = null;
     let landlordNotifId: string | null = null;
     let renterNotifId: string | null = null;
+    let messageNotifId: string | null = null;
 
     try {
       // 1. RenterA requests a visit on a unique date/time
@@ -223,7 +224,7 @@ describe("notifications: event triggers", () => {
         .ilike("message", `%${testDate}%`);
 
       expect(lNotifErr).toBeNull();
-      expect(landlordNotifs?.length).toBeGreaterThanOrEqual(1);
+      expect(landlordNotifs).toHaveLength(1);
       landlordNotifId = landlordNotifs?.[0]?.id ?? null;
 
       // 3. LandlordA declines the request
@@ -246,7 +247,7 @@ describe("notifications: event triggers", () => {
         .ilike("message", `%${testDate}%`);
 
       expect(rNotifErr).toBeNull();
-      expect(renterNotifs?.length).toBeGreaterThanOrEqual(1);
+      expect(renterNotifs).toHaveLength(1);
       renterNotifId = renterNotifs?.[0]?.id ?? null;
 
       // 5. Test message trigger: create conversation & message
@@ -268,28 +269,36 @@ describe("notifications: event triggers", () => {
         .ilike("message", "%Is this still available?%");
 
       expect(mNotifErr).toBeNull();
-      expect(msgNotifs?.length).toBeGreaterThanOrEqual(1);
-
-      // Clean up the created message notification
-      if (msgNotifs?.[0]?.id) {
-        await landlordA.client
-          .from(NOTIFICATIONS_TABLE)
-          .delete()
-          .eq("id", msgNotifs[0].id);
-      }
+      expect(msgNotifs).toHaveLength(1);
+      messageNotifId = msgNotifs?.[0]?.id ?? null;
     } finally {
-      // Clean up created notifications
+      // Clean up created notifications: verify that user can delete own notification and returns row
       if (landlordNotifId) {
-        await landlordA.client
+        const { data: delLandlord, error: delLErr } = await landlordA.client
           .from(NOTIFICATIONS_TABLE)
           .delete()
-          .eq("id", landlordNotifId);
+          .eq("id", landlordNotifId)
+          .select();
+        expect(delLErr).toBeNull();
+        expect(delLandlord).toHaveLength(1);
       }
       if (renterNotifId) {
-        await renterA.client
+        const { data: delRenter, error: delRErr } = await renterA.client
           .from(NOTIFICATIONS_TABLE)
           .delete()
-          .eq("id", renterNotifId);
+          .eq("id", renterNotifId)
+          .select();
+        expect(delRErr).toBeNull();
+        expect(delRenter).toHaveLength(1);
+      }
+      if (messageNotifId) {
+        const { data: delMsg, error: delMErr } = await landlordA.client
+          .from(NOTIFICATIONS_TABLE)
+          .delete()
+          .eq("id", messageNotifId)
+          .select();
+        expect(delMErr).toBeNull();
+        expect(delMsg).toHaveLength(1);
       }
 
       // Delete temporary listing (cascade-deletes visit_requests, conversations, messages)

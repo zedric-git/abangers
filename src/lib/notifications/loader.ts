@@ -28,6 +28,7 @@ export function formatRelativeNotificationTime(dateString: string): string {
   return new Date(dateString).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
+    timeZone: "Asia/Manila",
   });
 }
 
@@ -93,4 +94,27 @@ export async function loadNotifications(
     console.error("Unexpected error in loadNotifications:", err);
     return { ok: false, notifications: [] };
   }
+}
+
+/**
+ * Counts unread notifications for a user to display in the sidebar badge (S3-06, #120, #309).
+ */
+export async function countUnreadNotifications(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<number> {
+  const { count, error } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("read", false);
+
+  if (error) {
+    if (error.code !== "PGRST205") {
+      console.error("Error counting unread notifications:", error);
+    }
+    return 0;
+  }
+
+  return count ?? 0;
 }

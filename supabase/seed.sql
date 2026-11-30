@@ -663,9 +663,12 @@ on conflict (id) do update
 -- Seed notifications for in-platform notifications (#119, #120, #121)
 -- and DB tests (rls-notifications.db.test.ts):
 --   renter1: 1 unread visit confirmation, 1 read message notification
---   landlord1: 1 unread visit request, 1 unread message notification
+--   landlord1: 1 unread visit request, 1 unread message notification, 1 read visit cancellation
 --   renter2: 1 read visit decline notification
---   landlord2: 1 read visit cancellation notification
+--
+-- Written from the seed visit requests and messages each notification is about,
+-- joining by fixed id so visit_date, listing title, and sender name match the
+-- seed rows exactly, using the trigger's wording.
 --
 -- Any other notifications by seed users are deleted first so re-running
 -- stays idempotent.
@@ -687,6 +690,7 @@ where n.user_id = u.id
     '11b2c3d4-0000-4000-8000-000000000006'
   );
 
+-- Visit request notifications (linked to Section 5 visit_requests by fixed ID)
 insert into public.notifications (
   id,
   user_id,
@@ -698,36 +702,94 @@ insert into public.notifications (
   created_at
 )
 select
-  v.id::uuid,
-  u.id,
-  v.type,
-  v.title,
-  v.message,
-  v.link,
-  v.read,
-  v.created_at
+  cfg.notif_id::uuid,
+  case
+    when cfg.recipient_role = 'renter' then vr.renter_id
+    else vr.landlord_id
+  end,
+  cfg.notif_type,
+  cfg.notif_title,
+  case cfg.notif_type
+    when 'visit_request_confirmed' then
+      left(format('Your visit request for %s on %s has been confirmed.', coalesce(l.title, 'the listing'), vr.visit_date), 1000)
+    when 'visit_request_new' then
+      left(format('You have a new visit request for %s on %s.', coalesce(l.title, 'your listing'), vr.visit_date), 1000)
+    when 'visit_request_declined' then
+      case
+        when vr.decline_reason is not null and btrim(vr.decline_reason) <> '' then
+          left(format('Your visit request for %s on %s was declined: %s', coalesce(l.title, 'the listing'), vr.visit_date, vr.decline_reason), 1000)
+        else
+          left(format('Your visit request for %s on %s was declined.', coalesce(l.title, 'the listing'), vr.visit_date), 1000)
+      end
+    when 'visit_request_cancelled' then
+      left(format('The visit request for %s on %s was cancelled.', coalesce(l.title, 'your listing'), vr.visit_date), 1000)
+  end,
+  cfg.link,
+  cfg.is_read,
+  cfg.created_at
 from (
   values
-    ('11b2c3d4-0000-4000-8000-000000000001', 'renter1@abangers.test', 'visit_request_confirmed',
-     'Visit Request Confirmed', 'Your visit request for Santos Boarding House on 2026-10-23 has been confirmed.',
+    ('11b2c3d4-0000-4000-8000-000000000001', 'c1b2c3d4-0000-4000-8000-000000000002',
+     'renter', 'visit_request_confirmed', 'Visit Request Confirmed',
      '/dashboard/renter/visits', false, now() - interval '1 hour'),
-    ('11b2c3d4-0000-4000-8000-000000000002', 'renter1@abangers.test', 'message_new',
-     'New Message', 'Landlord Rodrigo: Hello! Yes, high-speed Wi-Fi is included in all rooms.',
-     '/dashboard/renter/messages', true, now() - interval '2 hours'),
-    ('11b2c3d4-0000-4000-8000-000000000003', 'landlord1@abangers.test', 'visit_request_new',
-     'New Visit Request', 'You have a new visit request for Santos Boarding House on 2026-10-24.',
+
+    ('11b2c3d4-0000-4000-8000-000000000003', 'c1b2c3d4-0000-4000-8000-000000000001',
+     'landlord', 'visit_request_new', 'New Visit Request',
      '/dashboard/landlord/visit-requests', false, now() - interval '30 minutes'),
-    ('11b2c3d4-0000-4000-8000-000000000004', 'landlord1@abangers.test', 'message_new',
-     'New Message', 'Maria Santos: Hi po! Is the study area open 24/7?',
-     '/dashboard/landlord/messages', false, now() - interval '10 minutes'),
-    ('11b2c3d4-0000-4000-8000-000000000005', 'renter2@abangers.test', 'visit_request_declined',
-     'Visit Request Declined', 'Your visit request for Banilad Garden Studio was declined: Slot is no longer available.',
+
+    ('11b2c3d4-0000-4000-8000-000000000005', 'c1b2c3d4-0000-4000-8000-000000000004',
+     'renter', 'visit_request_declined', 'Visit Request Declined',
      '/dashboard/renter/visits', true, now() - interval '3 hours'),
-    ('11b2c3d4-0000-4000-8000-000000000006', 'landlord2@abangers.test', 'visit_request_cancelled',
-     'Visit Request Cancelled', 'The visit request for Dela Cruz Dorm on 2026-10-25 was cancelled.',
+
+    ('11b2c3d4-0000-4000-8000-000000000006', 'c1b2c3d4-0000-4000-8000-000000000005',
+     'landlord', 'visit_request_cancelled', 'Visit Request Cancelled',
      '/dashboard/landlord/visit-requests', true, now() - interval '4 hours')
-) as v (id, user_email, type, title, message, link, read, created_at)
-join auth.users as u on u.email = v.user_email
+) as cfg (notif_id, request_id, recipient_role, notif_type, notif_title, link, is_read, created_at)
+join public.visit_requests as vr on vr.id = cfg.request_id::uuid
+join public.listings as l on l.id = vr.listing_id
+on conflict (id) do update
+  set user_id    = excluded.user_id,
+      type       = excluded.type,
+      title      = excluded.title,
+      message    = excluded.message,
+      link       = excluded.link,
+      read       = excluded.read,
+      created_at = excluded.created_at;
+
+-- Message notifications (linked to Section 8 messages by fixed ID)
+insert into public.notifications (
+  id,
+  user_id,
+  type,
+  title,
+  message,
+  link,
+  read,
+  created_at
+)
+select
+  cfg.notif_id::uuid,
+  case
+    when m.sender_id = c.renter_id then c.landlord_id
+    else c.renter_id
+  end,
+  'message_new',
+  'New Message',
+  left(format('%s: %s', coalesce(p.full_name, 'New message'), substring(btrim(m.content) from 1 for 150)), 1000),
+  cfg.link,
+  cfg.is_read,
+  cfg.created_at
+from (
+  values
+    ('11b2c3d4-0000-4000-8000-000000000002', 'f1b2c3d4-0000-4000-8000-000000000002',
+     '/dashboard/renter/messages', true, now() - interval '2 hours'),
+
+    ('11b2c3d4-0000-4000-8000-000000000004', 'f1b2c3d4-0000-4000-8000-000000000001',
+     '/dashboard/landlord/messages', false, now() - interval '10 minutes')
+) as cfg (notif_id, message_id, link, is_read, created_at)
+join public.messages as m on m.id = cfg.message_id::uuid
+join public.conversations as c on c.id = m.conversation_id
+left join public.profiles as p on p.id = m.sender_id
 on conflict (id) do update
   set user_id    = excluded.user_id,
       type       = excluded.type,

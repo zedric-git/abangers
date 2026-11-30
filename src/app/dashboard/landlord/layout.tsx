@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { countUnreadNotifications } from "@/lib/notifications/actions";
+import { countUnreadNotifications } from "@/lib/notifications/loader";
 import LandlordDashboardShell from "@/components/LandlordDashboardShell";
 
 /**

@@ -1,10 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { notificationIdSchema } from "@/lib/validations/notification";
-import type { Database } from "@/types/database";
 
 /**
  * Marks a single notification as read for the current authenticated user (S3-06, #120).
@@ -117,27 +115,4 @@ export async function deleteNotificationAction(
   revalidatePath("/dashboard/landlord", "layout");
 
   return { ok: true };
-}
-
-/**
- * Counts unread notifications for a user to display in the sidebar badge (S3-06, #120, #309).
- */
-export async function countUnreadNotifications(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-): Promise<number> {
-  const { count, error } = await supabase
-    .from("notifications")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("read", false);
-
-  if (error) {
-    if (error.code !== "PGRST205") {
-      console.error("Error counting unread notifications:", error);
-    }
-    return 0;
-  }
-
-  return count ?? 0;
 }

@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { countRenterUnreadMessages } from "@/lib/messages/actions";
-import { countUnreadNotifications } from "@/lib/notifications/actions";
+import { countRenterUnreadMessages } from "@/lib/messages/loader";
+import { countUnreadNotifications } from "@/lib/notifications/loader";
 import RenterDashboardShell from "@/components/RenterDashboardShell";
 
 /**

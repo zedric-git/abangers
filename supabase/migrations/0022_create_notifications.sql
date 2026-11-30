@@ -4,7 +4,7 @@
 -- (Story [S3-06] #24), completing sub-issues #119, #120, and #121.
 -- Automatically notifies users when a visit request is submitted, confirmed,
 -- declined, or cancelled, or when a new message is received.
--- Approved Plan: https://github.com/zedric-git/abangers/issues/24
+-- Approved Plan: https://github.com/zedric-git/abangers/issues/24#issuecomment-7223842831
 --
 -- WHAT THIS ADDS:
 --   1. Table: public.notifications with UUID primary key, foreign key to profiles,
@@ -17,6 +17,12 @@
 --      Direct app INSERT is blocked; only security definer triggers create notifications.
 --   6. Event trigger on public.visit_requests for new, confirmed, declined, and cancelled requests.
 --   7. Event trigger on public.messages for new messages to the other participant.
+--
+-- ERRORS THE APP WILL SEE:
+--   42501  not allowed: direct INSERT from application users (only security definer
+--          triggers create notifications), or UPDATE on any column other than read.
+--   no error and no row back: SELECT, UPDATE, or DELETE on someone else's notification
+--          (RLS filters out other users' rows silently).
 
 
 -- ── 1. The notifications table ──────────────────────────────────────────────
@@ -65,17 +71,20 @@ alter table public.notifications enable row level security;
 drop policy if exists "Users can view own notifications" on public.notifications;
 create policy "Users can view own notifications"
   on public.notifications for select
+  to authenticated
   using (auth.uid() = user_id);
 
 drop policy if exists "Users can update own notifications" on public.notifications;
 create policy "Users can update own notifications"
   on public.notifications for update
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 drop policy if exists "Users can delete own notifications" on public.notifications;
 create policy "Users can delete own notifications"
   on public.notifications for delete
+  to authenticated
   using (auth.uid() = user_id);
 
 
@@ -119,7 +128,7 @@ begin
       new.landlord_id,
       'visit_request_new',
       'New Visit Request',
-      format('You have a new visit request for %s on %s.', coalesce(v_listing_title, 'your listing'), new.visit_date),
+      left(format('You have a new visit request for %s on %s.', coalesce(v_listing_title, 'your listing'), new.visit_date), 1000),
       '/dashboard/landlord/visit-requests',
       false
     );
@@ -150,7 +159,7 @@ begin
         new.renter_id,
         'visit_request_confirmed',
         'Visit Request Confirmed',
-        format('Your visit request for %s on %s has been confirmed.', coalesce(v_listing_title, 'the listing'), new.visit_date),
+        left(format('Your visit request for %s on %s has been confirmed.', coalesce(v_listing_title, 'the listing'), new.visit_date), 1000),
         '/dashboard/renter/visits',
         false
       );
@@ -169,9 +178,9 @@ begin
         'Visit Request Declined',
         case
           when new.decline_reason is not null and btrim(new.decline_reason) <> '' then
-            format('Your visit request for %s on %s was declined: %s', coalesce(v_listing_title, 'the listing'), new.visit_date, new.decline_reason)
+            left(format('Your visit request for %s on %s was declined: %s', coalesce(v_listing_title, 'the listing'), new.visit_date, new.decline_reason), 1000)
           else
-            format('Your visit request for %s on %s was declined.', coalesce(v_listing_title, 'the listing'), new.visit_date)
+            left(format('Your visit request for %s on %s was declined.', coalesce(v_listing_title, 'the listing'), new.visit_date), 1000)
         end,
         '/dashboard/renter/visits',
         false
@@ -189,7 +198,7 @@ begin
         new.landlord_id,
         'visit_request_cancelled',
         'Visit Request Cancelled',
-        format('The visit request for %s on %s was cancelled.', coalesce(v_listing_title, 'your listing'), new.visit_date),
+        left(format('The visit request for %s on %s was cancelled.', coalesce(v_listing_title, 'your listing'), new.visit_date), 1000),
         '/dashboard/landlord/visit-requests',
         false
       );
@@ -263,7 +272,7 @@ begin
     v_recipient_id,
     'message_new',
     'New Message',
-    format('%s: %s', coalesce(v_sender_name, 'New message'), v_preview),
+    left(format('%s: %s', coalesce(v_sender_name, 'New message'), v_preview), 1000),
     v_link,
     false
   );

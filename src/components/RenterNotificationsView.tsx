@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarCheck,
@@ -35,6 +36,7 @@ export default function RenterNotificationsView({
     "all",
   );
   const [isProcessing, setIsProcessing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Sync state if server revalidates initialNotifications
   const [prevProps, setPrevProps] = useState({
@@ -54,15 +56,27 @@ export default function RenterNotificationsView({
     return true;
   });
 
-  // Mark all as read
+  // Mark all as read with optimistic rollback and error message
   const handleMarkAllAsRead = async () => {
     if (unreadCount === 0 || isProcessing) return;
     setIsProcessing(true);
+    setActionError(null);
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
 
     try {
-      await markAllNotificationsAsReadAction();
-      router.refresh();
+      const res = await markAllNotificationsAsReadAction();
+      if (!res.ok) {
+        setNotifications(previous);
+        setActionError(
+          res.message || "Failed to mark all as read. Please try again.",
+        );
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setNotifications(previous);
+      setActionError("Unable to reach the server. Please try again.");
     } finally {
       setIsProcessing(false);
     }
@@ -71,22 +85,45 @@ export default function RenterNotificationsView({
   // Notification click: marks as read and navigates
   const handleNotificationClick = async (item: NotificationItem) => {
     if (item.unread) {
+      const previous = notifications;
       setNotifications((prev) =>
         prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
       );
-      markNotificationAsReadAction(item.id);
+      try {
+        const res = await markNotificationAsReadAction(item.id);
+        if (!res.ok) {
+          setNotifications(previous);
+          setActionError(res.message || "Could not mark notification as read.");
+        }
+      } catch {
+        setNotifications(previous);
+        setActionError("Unable to reach the server. Please try again.");
+      }
     }
     if (item.actionUrl) {
       router.push(item.actionUrl);
     }
   };
 
-  // Delete single notification
+  // Delete single notification with optimistic rollback and error message
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    setActionError(null);
+    const previous = notifications;
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-    await deleteNotificationAction(id);
-    router.refresh();
+
+    try {
+      const res = await deleteNotificationAction(id);
+      if (!res.ok) {
+        setNotifications(previous);
+        setActionError(res.message || "Could not delete notification.");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setNotifications(previous);
+      setActionError("Unable to reach the server. Please try again.");
+    }
   };
 
   const getCategoryIcon = (category: NotificationItem["category"]) => {
@@ -106,6 +143,34 @@ export default function RenterNotificationsView({
         return "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300";
     }
   };
+
+  const getEmptyStateContent = () => {
+    switch (filter) {
+      case "unread":
+        return {
+          title: "No unread notifications",
+          description: "You're all caught up with your latest updates.",
+        };
+      case "visit":
+        return {
+          title: "No visit updates yet",
+          description:
+            "Updates about scheduled visit requests will appear here.",
+        };
+      case "message":
+        return {
+          title: "No message notifications yet",
+          description: "New direct messages from chats will appear here.",
+        };
+      default:
+        return {
+          title: "No notifications yet. You're all caught up!",
+          description: "New alerts and updates will appear here.",
+        };
+    }
+  };
+
+  const emptyContent = getEmptyStateContent();
 
   return (
     <div className="w-full space-y-6">
@@ -147,14 +212,28 @@ export default function RenterNotificationsView({
         )}
       </div>
 
-      {/* Error Banner */}
+      {/* Action Error Banner */}
+      {actionError && (
+        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-xs font-semibold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Load Error Banner */}
       {loadError && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>
-            Unable to load notifications right now. Showing cached alerts if
-            available.
-          </span>
+          <span>Unable to load notifications right now.</span>
         </div>
       )}
 
@@ -181,84 +260,114 @@ export default function RenterNotificationsView({
         ))}
       </div>
 
-      {/* Notifications List */}
-      {filtered.length > 0 ? (
-        <div className="space-y-3">
-          {filtered.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => handleNotificationClick(item)}
-              className={`group relative flex cursor-pointer flex-col gap-3 rounded-2xl border p-4.5 transition-all sm:flex-row sm:items-center sm:justify-between ${
-                item.unread
-                  ? "border-purple-200 bg-purple-50/20 hover:border-purple-300 dark:border-purple-900/40 dark:bg-purple-950/15 dark:hover:border-purple-800"
-                  : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-              }`}
-            >
-              <div className="flex items-start gap-3.5">
-                {/* Category Icon */}
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${getCategoryStyle(
-                    item.category,
-                  )}`}
-                >
-                  {getCategoryIcon(item.category)}
+      {/* Notifications List (Suppressed on Load Error) */}
+      {!loadError &&
+        (filtered.length > 0 ? (
+          <div className="space-y-3">
+            {filtered.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => handleNotificationClick(item)}
+                className={`group relative flex cursor-pointer flex-col gap-3 rounded-2xl border p-4.5 transition-all sm:flex-row sm:items-center sm:justify-between ${
+                  item.unread
+                    ? "border-purple-200 bg-purple-50/20 hover:border-purple-300 dark:border-purple-900/40 dark:bg-purple-950/15 dark:hover:border-purple-800"
+                    : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  {/* Category Icon */}
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${getCategoryStyle(
+                      item.category,
+                    )}`}
+                  >
+                    {getCategoryIcon(item.category)}
+                  </div>
+
+                  {/* Content */}
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                        {item.title}
+                      </h3>
+                      {item.unread && (
+                        <span className="h-2 w-2 rounded-full bg-purple-600 dark:bg-purple-400" />
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                      {item.description}
+                    </p>
+                    <div className="flex items-center gap-1 text-[11px] text-zinc-400">
+                      <Clock className="h-3 w-3" />
+                      {item.time}
+                    </div>
+                  </div>
                 </div>
 
-                {/* Content */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
-                      {item.title}
-                    </h3>
-                    {item.unread && (
-                      <span className="h-2 w-2 rounded-full bg-purple-600 dark:bg-purple-400" />
-                    )}
-                  </div>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                    {item.description}
-                  </p>
-                  <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                    <Clock className="h-3 w-3" />
-                    {item.time}
-                  </div>
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  {item.actionUrl && (
+                    <Link
+                      href={item.actionUrl}
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        if (item.unread) {
+                          const previous = notifications;
+                          setNotifications((prev) =>
+                            prev.map((n) =>
+                              n.id === item.id ? { ...n, unread: false } : n,
+                            ),
+                          );
+                          try {
+                            const res = await markNotificationAsReadAction(
+                              item.id,
+                            );
+                            if (!res.ok) {
+                              setNotifications(previous);
+                              setActionError(
+                                res.message ||
+                                  "Could not mark notification as read.",
+                              );
+                            }
+                          } catch {
+                            setNotifications(previous);
+                            setActionError(
+                              "Unable to reach the server. Please try again.",
+                            );
+                          }
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
+                    >
+                      {item.actionLabel || "View"}
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    title="Delete notification"
+                    onClick={(e) => handleDelete(item.id, e)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-400 shadow-2xs hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-rose-900/40 dark:hover:bg-rose-950/20 dark:hover:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 self-end sm:self-center">
-                {item.actionUrl && (
-                  <span className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors group-hover:bg-purple-700">
-                    {item.actionLabel || "View"}
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                )}
-                <button
-                  type="button"
-                  title="Delete notification"
-                  onClick={(e) => handleDelete(item.id, e)}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-400 shadow-2xs hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-rose-900/40 dark:hover:bg-rose-950/20 dark:hover:text-rose-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-zinc-200 bg-white py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-            <Bell className="h-6 w-6" />
+            ))}
           </div>
-          <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-            No notifications yet. You&apos;re all caught up!
-          </h3>
-          <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
-            {filter === "all"
-              ? "New alerts and updates will appear here."
-              : "No notifications in this filter category."}
-          </p>
-        </div>
-      )}
+        ) : (
+          <div className="rounded-2xl border border-dashed border-zinc-200 bg-white py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
+              <Bell className="h-6 w-6" />
+            </div>
+            <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              {emptyContent.title}
+            </h3>
+            <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
+              {emptyContent.description}
+            </p>
+          </div>
+        ))}
     </div>
   );
 }

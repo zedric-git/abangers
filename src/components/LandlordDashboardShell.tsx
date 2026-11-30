@@ -92,6 +92,14 @@ export default function LandlordDashboardShell({
   const isMessagesRoute = pathname.startsWith("/dashboard/landlord/messages");
 
   return (
+    // bg-background (not bg-white/dark:bg-black + transition-colors): it
+    // fades via the single shared --background transition in globals.css,
+    // so it always matches the sidebar's active tab exactly.
+    // h-dvh (not h-screen): on a phone 100vh is the height with the
+    // browser's address bar hidden, so the bottom of the dashboard would
+    // sit under the bar while it shows (#245).
+    // fixed inset-0: container pinned to viewport bounds so the desktop
+    // window itself never scrolls and never reveals blank space below the sidebar.
     <div className="bg-background fixed inset-0 flex h-dvh flex-col overflow-hidden font-sans md:flex-row">
       {/* Signed out (e.g. Back after logging out) → home page (#252) */}
       <SignedInOnly />
