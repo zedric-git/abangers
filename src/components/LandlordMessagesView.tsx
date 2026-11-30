@@ -399,6 +399,36 @@ export default function LandlordMessagesView({
     setDeleteModalConv(null);
   };
 
+  // Mark active conversation messages as read and revalidate layout badge
+  useEffect(() => {
+    if (!activeConvId) return;
+    const targetConv = conversations.find((c) => c.id === activeConvId);
+    if (targetConv && targetConv.unreadCount > 0) {
+      markMessagesAsReadAction(activeConvId)
+        .then((res) => {
+          if (res.ok) {
+            setConversations((prev) =>
+              prev.map((c) =>
+                c.id === activeConvId
+                  ? {
+                      ...c,
+                      unreadCount: 0,
+                      messages: c.messages.map((m) =>
+                        !m.isMe
+                          ? { ...m, readAt: new Date().toISOString() }
+                          : m,
+                      ),
+                    }
+                  : c,
+              ),
+            );
+            router.refresh();
+          }
+        })
+        .catch(console.error);
+    }
+  }, [activeConvId, conversations, router]);
+
   // Handle conversation selection
   const handleSelectConv = (id: string) => {
     setActiveConvId(id);
@@ -423,7 +453,11 @@ export default function LandlordMessagesView({
             : c,
         ),
       );
-      markMessagesAsReadAction(id).catch(console.error);
+      markMessagesAsReadAction(id)
+        .then((res) => {
+          if (res.ok) router.refresh();
+        })
+        .catch(console.error);
     }
   };
 
@@ -565,6 +599,7 @@ export default function LandlordMessagesView({
           return c;
         }),
       );
+      router.refresh();
     } catch (err) {
       console.error("Send message error:", err);
       if (file) failedFilesRef.current.set(tempId, file);
@@ -685,6 +720,7 @@ export default function LandlordMessagesView({
           return c;
         }),
       );
+      router.refresh();
     } catch (err) {
       console.error("Retry failed:", err);
       setConversations((prev) =>

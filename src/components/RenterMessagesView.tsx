@@ -58,6 +58,10 @@ function createTempMessageId(): string {
   return `temp-${Date.now()}`;
 }
 
+function createTempConversationId(): string {
+  return `temp-conv-${Date.now()}`;
+}
+
 function getNowIso(): string {
   return new Date().toISOString();
 }
@@ -423,6 +427,36 @@ export default function RenterMessagesView({
     setDeleteModalConv(null);
   };
 
+  // Mark active conversation messages as read and revalidate layout badge
+  useEffect(() => {
+    if (!activeConvId) return;
+    const targetConv = conversations.find((c) => c.id === activeConvId);
+    if (targetConv && targetConv.unreadCount > 0) {
+      markMessagesAsReadAction(activeConvId)
+        .then((res) => {
+          if (res.ok) {
+            setConversations((prev) =>
+              prev.map((c) =>
+                c.id === activeConvId
+                  ? {
+                      ...c,
+                      unreadCount: 0,
+                      messages: c.messages.map((m) =>
+                        !m.isMe
+                          ? { ...m, readAt: new Date().toISOString() }
+                          : m,
+                      ),
+                    }
+                  : c,
+              ),
+            );
+            router.refresh();
+          }
+        })
+        .catch(console.error);
+    }
+  }, [activeConvId, conversations, router]);
+
   // Handle conversation selection
   const handleSelectConv = (id: string) => {
     setNewThreadListing(null);
@@ -448,7 +482,11 @@ export default function RenterMessagesView({
             : c,
         ),
       );
-      markMessagesAsReadAction(id).catch(console.error);
+      markMessagesAsReadAction(id)
+        .then((res) => {
+          if (res.ok) router.refresh();
+        })
+        .catch(console.error);
     }
   };
 
@@ -459,10 +497,8 @@ export default function RenterMessagesView({
     const file = selectedFile;
     if ((!text && !file) || isSending) return;
 
-    let targetConvId = activeConvId;
     const targetListingId = newThreadListing?.id;
-
-    if (!targetConvId && !targetListingId) return;
+    if (!activeConvId && !targetListingId) return;
 
     setIsSending(true);
     setInputText("");
@@ -477,17 +513,11 @@ export default function RenterMessagesView({
     const tempId = createTempMessageId();
     const nowIso = getNowIso();
 
-    // If starting a new thread with an attachment, ensure conversation row exists first
-    // so the storage RLS policy allows uploading into <convId>/<filename>
-    if (!targetConvId && targetListingId) {
-      const ensured = await ensureConversationAction(targetListingId);
-      if (!ensured.ok || !ensured.conversationId) {
-        setIsSending(false);
-        setNotice(ensured.message || "Failed to start conversation.");
-        return;
-      }
-      targetConvId = ensured.conversationId;
-    }
+    const isStartingNewThread =
+      !activeConvId && Boolean(targetListingId) && Boolean(newThreadListing);
+    const newListing = newThreadListing;
+    const tempConvId = isStartingNewThread ? createTempConversationId() : null;
+    const initialConvId = activeConvId || tempConvId;
 
     const optimisticMsg: MessageItem = {
       id: tempId,
@@ -500,10 +530,42 @@ export default function RenterMessagesView({
       fileUrl: filePreviewUrl || undefined,
     };
 
-    if (targetConvId) {
+    if (isStartingNewThread && newListing && tempConvId) {
+      const optimisticConv: ConversationItem = {
+        id: tempConvId,
+        listingId: newListing.id,
+        listing: {
+          id: newListing.id,
+          title: newListing.title,
+          address: newListing.address,
+          city: newListing.city,
+          monthlyRent: newListing.monthlyRent,
+          coverPhoto: newListing.coverPhoto,
+        },
+        otherParty: {
+          id: newListing.landlord.id,
+          name: newListing.landlord.name,
+          role: "landlord",
+          phoneNumber: newListing.landlord.phoneNumber,
+          avatarUrl: null,
+        },
+        unreadCount: 0,
+        lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
+        lastMessageTime: nowIso,
+        updatedAt: nowIso,
+        messages: [optimisticMsg],
+      };
+
+      setConversations((prev) => [
+        optimisticConv,
+        ...prev.filter((c) => c.id !== tempConvId),
+      ]);
+      setActiveConvId(tempConvId);
+      setNewThreadListing(null);
+    } else if (initialConvId) {
       setConversations((prev) =>
         prev.map((c) => {
-          if (c.id === targetConvId) {
+          if (c.id === initialConvId) {
             return {
               ...c,
               lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
@@ -519,32 +581,47 @@ export default function RenterMessagesView({
 
     let storagePath: string | undefined;
     let fileName: string | undefined;
+    let actualConvId = initialConvId;
 
-    if (file && targetConvId) {
+    // If starting a new thread with an attachment, ensure conversation row exists first
+    // so the storage RLS policy allows uploading into <convId>/<filename>
+    if (file && isStartingNewThread && targetListingId) {
+      const ensured = await ensureConversationAction(targetListingId);
+      if (!ensured.ok || !ensured.conversationId) {
+        setIsSending(false);
+        setNotice(ensured.message || "Failed to start conversation.");
+        return;
+      }
+      actualConvId = ensured.conversationId;
+    }
+
+    if (file && actualConvId) {
       const supabase = createClient();
       const uploadRes = await uploadChatAttachment(
         supabase,
-        targetConvId,
+        actualConvId,
         file,
       );
       if (!uploadRes.ok) {
         // Upload failed: mark as failed ("Not sent") with Retry. File is not saved anywhere else.
         failedFilesRef.current.set(tempId, file);
-        if (targetConvId) {
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id === targetConvId) {
-                return {
-                  ...c,
-                  messages: c.messages.map((m) =>
-                    m.id === tempId ? { ...m, failed: true } : m,
-                  ),
-                };
-              }
-              return c;
-            }),
-          );
-        }
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (
+              c.id === initialConvId ||
+              c.id === tempConvId ||
+              c.id === actualConvId
+            ) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId ? { ...m, failed: true } : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
         setNotice(uploadRes.error);
         setIsSending(false);
         return;
@@ -555,15 +632,19 @@ export default function RenterMessagesView({
 
     try {
       const result = await sendMessageAction(
-        targetConvId
+        isStartingNewThread && targetListingId && !file
           ? {
-              conversationId: targetConvId,
+              listingId: targetListingId,
               content: text,
               storagePath,
               fileName,
             }
           : {
-              listingId: targetListingId,
+              conversationId:
+                actualConvId && !actualConvId.startsWith("temp-conv-")
+                  ? actualConvId
+                  : undefined,
+              listingId: isStartingNewThread ? targetListingId : undefined,
               content: text,
               storagePath,
               fileName,
@@ -572,21 +653,23 @@ export default function RenterMessagesView({
 
       if (!result.ok) {
         if (file) failedFilesRef.current.set(tempId, file);
-        if (targetConvId) {
-          setConversations((prev) =>
-            prev.map((c) => {
-              if (c.id === targetConvId) {
-                return {
-                  ...c,
-                  messages: c.messages.map((m) =>
-                    m.id === tempId ? { ...m, failed: true } : m,
-                  ),
-                };
-              }
-              return c;
-            }),
-          );
-        }
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (
+              c.id === initialConvId ||
+              c.id === tempConvId ||
+              c.id === actualConvId
+            ) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId ? { ...m, failed: true } : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
         setNotice(result.message);
         return;
       }
@@ -600,104 +683,72 @@ export default function RenterMessagesView({
         if (url) signedFileUrl = url;
       }
 
-      if (newThreadListing) {
-        const newConv: ConversationItem = {
-          id: returnedConvId,
-          listingId: newThreadListing.id,
-          listing: {
-            id: newThreadListing.id,
-            title: newThreadListing.title,
-            address: newThreadListing.address,
-            city: newThreadListing.city,
-            monthlyRent: newThreadListing.monthlyRent,
-            coverPhoto: newThreadListing.coverPhoto,
-          },
-          otherParty: {
-            id: newThreadListing.landlord.id,
-            name: newThreadListing.landlord.name,
-            role: "landlord",
-            phoneNumber: newThreadListing.landlord.phoneNumber,
-            avatarUrl: null,
-          },
-          unreadCount: 0,
-          lastMessage:
-            realMsg.content ||
-            (realMsg.file_name
-              ? `Attachment: ${realMsg.file_name}`
-              : "Attachment"),
-          lastMessageTime: realMsg.created_at,
-          updatedAt: realMsg.created_at,
-          messages: [
-            {
-              id: realMsg.id,
-              senderId: realMsg.sender_id,
-              isMe: true,
-              content: realMsg.content,
-              readAt: null,
-              createdAt: realMsg.created_at,
-              storagePath: realMsg.storage_path,
-              fileName: realMsg.file_name,
-              fileUrl: signedFileUrl,
-            },
-          ],
-        };
-
-        setConversations((prev) => [
-          newConv,
-          ...prev.filter((c) => c.id !== returnedConvId),
-        ]);
-        setActiveConvId(returnedConvId);
-        setNewThreadListing(null);
-        window.history.replaceState(
-          null,
-          "",
-          `/dashboard/renter/messages?conversation=${returnedConvId}`,
-        );
-      } else if (targetConvId) {
-        setConversations((prev) =>
-          prev.map((c) => {
-            if (c.id === targetConvId) {
-              return {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === tempId
-                    ? {
-                        id: realMsg.id,
-                        senderId: realMsg.sender_id,
-                        isMe: true,
-                        content: realMsg.content,
-                        readAt: realMsg.read_at,
-                        createdAt: realMsg.created_at,
-                        storagePath: realMsg.storage_path,
-                        fileName: realMsg.file_name,
-                        fileUrl: signedFileUrl,
-                      }
-                    : m,
-                ),
-              };
-            }
-            return c;
-          }),
-        );
-      }
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (
+            c.id === initialConvId ||
+            c.id === tempConvId ||
+            c.id === actualConvId ||
+            c.id === returnedConvId
+          ) {
+            return {
+              ...c,
+              id: returnedConvId,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `Attachment: ${realMsg.file_name}`
+                  : "Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
+              messages: c.messages.map((m) =>
+                m.id === tempId
+                  ? {
+                      ...m,
+                      id: realMsg.id,
+                      senderId: realMsg.sender_id,
+                      isMe: true,
+                      content: realMsg.content,
+                      readAt: realMsg.read_at,
+                      createdAt: realMsg.created_at,
+                      storagePath: realMsg.storage_path,
+                      fileName: realMsg.file_name,
+                      fileUrl: signedFileUrl,
+                    }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      setActiveConvId(returnedConvId);
+      window.history.replaceState(
+        null,
+        "",
+        `/dashboard/renter/messages?conversation=${returnedConvId}`,
+      );
+      router.refresh();
     } catch (err) {
       console.error("Send message error:", err);
       if (file) failedFilesRef.current.set(tempId, file);
-      if (targetConvId) {
-        setConversations((prev) =>
-          prev.map((c) => {
-            if (c.id === targetConvId) {
-              return {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === tempId ? { ...m, failed: true } : m,
-                ),
-              };
-            }
-            return c;
-          }),
-        );
-      }
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (
+            c.id === initialConvId ||
+            c.id === tempConvId ||
+            c.id === actualConvId
+          ) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === tempId ? { ...m, failed: true } : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
       setNotice("We couldn't send your message. Please try again.");
     } finally {
       setIsSending(false);
