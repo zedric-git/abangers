@@ -108,3 +108,9 @@ export const declineVisitSchema = visitRequestIdSchema.extend({
 });
 
 export type DeclineVisitInput = z.infer<typeof declineVisitSchema>;
+
+export const cancelVisitSchema = visitRequestIdSchema.extend({
+  expectedStatus: z.enum(["pending", "confirmed"]),
+});
+
+export type CancelVisitInput = z.infer<typeof cancelVisitSchema>;
