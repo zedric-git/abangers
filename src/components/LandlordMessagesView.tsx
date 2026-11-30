@@ -185,10 +185,15 @@ export default function LandlordMessagesView({
   useEffect(() => {
     const timer = setTimeout(() => {
       setPinnedConvIds(loadStoredPinnedIds(currentUserId));
-      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
+      const deleted = loadStoredDeletedIds(currentUserId);
+      setDeletedConvIds(deleted);
+      if (activeConvId && deleted.includes(activeConvId)) {
+        const remaining = conversations.filter((c) => !deleted.includes(c.id));
+        setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
+      }
     }, 0);
     return () => clearTimeout(timer);
-  }, [currentUserId]);
+  }, [currentUserId, activeConvId, conversations]);
 
   // Right-click context menu
   const [contextMenu, setContextMenu] = useState<{
@@ -326,7 +331,9 @@ export default function LandlordMessagesView({
   }, [currentUserId, router]);
 
   // Active conversation state
-  const activeConv = conversations.find((c) => c.id === activeConvId);
+  const activeConv = conversations.find(
+    (c) => c.id === activeConvId && !deletedConvIds.includes(c.id),
+  );
 
   // Notice is only shown if not dismissed AND if we don't have a matching active conversation
   const displayNotice =
@@ -344,7 +351,9 @@ export default function LandlordMessagesView({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversations, activeConvId]);
 
-  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+  const totalUnread = conversations
+    .filter((c) => !deletedConvIds.includes(c.id))
+    .reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Context menu handlers
   const handleContextMenu = (e: React.MouseEvent, convId: string) => {

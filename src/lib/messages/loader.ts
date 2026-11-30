@@ -25,7 +25,7 @@ export async function loadConversations(
   const otherPartyFk = role === "renter" ? LANDLORD_FK : RENTER_FK;
   const filterColumn = role === "renter" ? "renter_id" : "landlord_id";
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("conversations")
     .select(
       `
@@ -40,6 +40,43 @@ export async function loadConversations(
     )
     .eq(filterColumn, userId)
     .order("updated_at", { ascending: false });
+
+  // If the remote DB has not yet applied migration 0023 (while PR #329 is in review),
+  // fallback gracefully to querying baseline message columns so conversations still load!
+  if (
+    error &&
+    (error.code === "42703" ||
+      error.message?.includes("storage_path") ||
+      error.message?.includes("file_name"))
+  ) {
+    const fallback = await supabase
+      .from("conversations")
+      .select(
+        `
+        id,
+        listing_id,
+        created_at,
+        updated_at,
+        listing:${LISTING_FK}(id, title, address, city, monthly_rent, cover_image, images),
+        otherParty:${otherPartyFk}(id, full_name, contact_number),
+        messages(id, sender_id, content, read_at, created_at)
+      `,
+      )
+      .eq(filterColumn, userId)
+      .order("updated_at", { ascending: false });
+
+    if (fallback.data) {
+      data = fallback.data.map((row) => ({
+        ...row,
+        messages: (row.messages || []).map((m) => ({
+          ...m,
+          storage_path: null,
+          file_name: null,
+        })),
+      })) as unknown as typeof data;
+    }
+    error = fallback.error;
+  }
 
   if (error) {
     console.error(`Failed to load ${role} conversations:`, error);
