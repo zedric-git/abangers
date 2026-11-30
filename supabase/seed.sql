@@ -630,33 +630,41 @@ and id not in (
 );
 
 -- Seed messages: one read message and one unread message per conversation.
-insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at)
+insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at, storage_path, file_name)
 select
   v.id::uuid,
   v.conversation_id::uuid,
   u.id,
   v.content,
   case when v.is_read then now() - interval '1 hour' else null end,
-  v.created_at
+  v.created_at,
+  v.storage_path,
+  v.file_name
 from (
   values
     ('f1b2c3d4-0000-4000-8000-000000000001', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours'),
+     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours',
+     null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000002', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes'),
+     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes',
+     'e1b2c3d4-0000-4000-8000-000000000001/sample-attachment.jpg', 'sample-attachment.jpg'),
 
     ('f1b2c3d4-0000-4000-8000-000000000003', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour'),
+     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour',
+     null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000004', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes')
-) as v (id, conversation_id, sender_email, content, is_read, created_at)
+     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes',
+     null::text, null::text)
+) as v (id, conversation_id, sender_email, content, is_read, created_at, storage_path, file_name)
 join auth.users as u on u.email = v.sender_email
 on conflict (id) do update
   set conversation_id = excluded.conversation_id,
       sender_id       = excluded.sender_id,
       content         = excluded.content,
       read_at         = excluded.read_at,
-      created_at      = excluded.created_at;
+      created_at      = excluded.created_at,
+      storage_path    = excluded.storage_path,
+      file_name       = excluded.file_name;
 
 
 -- ── 9. Notifications (S3-06, #24) ───────────────────────────────────

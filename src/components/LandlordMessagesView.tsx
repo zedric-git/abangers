@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import {
   Search,
   Send,
@@ -14,12 +15,17 @@ import {
   Building,
   AlertTriangle,
   Trash2,
+  Paperclip,
+  FileText,
+  Download,
 } from "lucide-react";
 import type { ConversationItem, MessageItem } from "@/types/messages";
 import {
   sendMessageAction,
   markMessagesAsReadAction,
+  getAttachmentSignedUrlAction,
 } from "@/lib/messages/actions";
+import { uploadChatAttachment } from "@/lib/messages/upload-attachment";
 import {
   loadStoredPinnedIds,
   saveStoredPinnedIds,
@@ -28,12 +34,37 @@ import {
 } from "@/lib/messages/persistence";
 import { createClient } from "@/lib/supabase/client";
 
+import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
+  MAX_ATTACHMENT_SIZE,
+} from "@/lib/validations/message";
+
 interface LandlordMessagesViewProps {
   initialConversations: ConversationItem[];
   initialActiveConversationId?: string;
   notice?: string | null;
   currentUserId: string;
   loadError?: boolean;
+}
+
+function isImageAttachment(fileName?: string | null): boolean {
+  if (!fileName) return false;
+  return /\.(jpe?g|jpe|jfif|png|webp)$/i.test(fileName);
+}
+
+function getAttachmentLabel(fileName?: string | null): string {
+  if (!fileName) return "Attachment";
+  const ext = fileName.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return "PDF Document";
+  return "Attachment";
+}
+
+function createTempMessageId(): string {
+  return `temp-${Date.now()}`;
+}
+
+function getNowIso(): string {
+  return new Date().toISOString();
 }
 
 function formatMessageTime(isoString: string): string {
@@ -92,8 +123,67 @@ export default function LandlordMessagesView({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [inputText, setInputText] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const filePreviewUrlRef = useRef<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const failedFilesRef = useRef<Map<string, File>>(new Map());
+  const refreshedImageIdsRef = useRef<Set<string>>(new Set());
   const [isSending, setIsSending] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+
+  useEffect(() => {
+    filePreviewUrlRef.current = filePreviewUrl;
+  }, [filePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (filePreviewUrlRef.current) {
+        URL.revokeObjectURL(filePreviewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (
+      !(ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)
+    ) {
+      setFileError(
+        "Only JPEG, PNG, WebP images and PDF documents are allowed.",
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > MAX_ATTACHMENT_SIZE) {
+      setFileError("File size must be 10 MB or less.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setFileError(null);
+    setSelectedFile(file);
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    if (file.type.startsWith("image/")) {
+      setFilePreviewUrl(URL.createObjectURL(file));
+    } else {
+      setFilePreviewUrl(null);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    if (filePreviewUrl) {
+      URL.revokeObjectURL(filePreviewUrl);
+      setFilePreviewUrl(null);
+    }
+    setSelectedFile(null);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const [pinnedConvIds, setPinnedConvIds] = useState<string[]>([]);
   const [deletedConvIds, setDeletedConvIds] = useState<string[]>([]);
@@ -164,7 +254,7 @@ export default function LandlordMessagesView({
           schema: "public",
           table: "messages",
         },
-        (payload) => {
+        async (payload) => {
           const newRow = payload.new as {
             id: string;
             conversation_id: string;
@@ -172,9 +262,20 @@ export default function LandlordMessagesView({
             content: string;
             read_at: string | null;
             created_at: string;
+            storage_path?: string | null;
+            file_name?: string | null;
           };
 
           const isMe = newRow.sender_id === currentUserId;
+          let fileUrl: string | undefined;
+
+          if (newRow.storage_path) {
+            const signed = await getAttachmentSignedUrlAction(
+              newRow.storage_path,
+            );
+            if (signed) fileUrl = signed;
+          }
+
           const newMsg: MessageItem = {
             id: newRow.id,
             senderId: newRow.sender_id,
@@ -182,6 +283,9 @@ export default function LandlordMessagesView({
             content: newRow.content,
             readAt: newRow.read_at,
             createdAt: newRow.created_at,
+            storagePath: newRow.storage_path,
+            fileName: newRow.file_name,
+            fileUrl,
           };
 
           const exists = conversationsRef.current.some(
@@ -201,9 +305,12 @@ export default function LandlordMessagesView({
                 }
                 const updated = [...c.messages, newMsg];
                 const isActive = activeConvIdRef.current === c.id;
+                const lastPreview =
+                  newMsg.content ||
+                  (newMsg.fileName ? `📎 ${newMsg.fileName}` : "📎 Attachment");
                 return {
                   ...c,
-                  lastMessage: newMsg.content,
+                  lastMessage: lastPreview,
                   lastMessageTime: newMsg.createdAt,
                   updatedAt: newMsg.createdAt,
                   unreadCount:
@@ -316,17 +423,23 @@ export default function LandlordMessagesView({
     }
   };
 
-  // Message submission handler (Text only)
-  const handleSendMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  // Message submission handler (Text and/or Attachment)
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
     const text = inputText.trim();
-    if (!text || isSending || !activeConvId) return;
+    const file = selectedFile;
+    if ((!text && !file) || isSending || !activeConvId) return;
 
+    const previewUrl = filePreviewUrl;
     setIsSending(true);
     setInputText("");
+    setSelectedFile(null);
+    setFileError(null);
+    setFilePreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
 
-    const tempId = `temp-${Date.now()}`;
-    const nowIso = new Date().toISOString();
+    const tempId = createTempMessageId();
+    const nowIso = getNowIso();
 
     const optimisticMsg: MessageItem = {
       id: tempId,
@@ -335,6 +448,8 @@ export default function LandlordMessagesView({
       content: text,
       readAt: null,
       createdAt: nowIso,
+      fileName: file?.name,
+      fileUrl: previewUrl || undefined,
     };
 
     setConversations((prev) =>
@@ -342,7 +457,7 @@ export default function LandlordMessagesView({
         if (c.id === activeConvId) {
           return {
             ...c,
-            lastMessage: text,
+            lastMessage: text || (file ? `📎 ${file.name}` : ""),
             lastMessageTime: nowIso,
             updatedAt: nowIso,
             messages: [...c.messages, optimisticMsg],
@@ -352,13 +467,18 @@ export default function LandlordMessagesView({
       }),
     );
 
-    try {
-      const result = await sendMessageAction({
-        conversationId: activeConvId,
-        content: text,
-      });
+    let storagePath: string | undefined;
+    let fileName: string | undefined;
 
-      if (!result.ok) {
+    if (file) {
+      const supabase = createClient();
+      const uploadRes = await uploadChatAttachment(
+        supabase,
+        activeConvId,
+        file,
+      );
+      if (!uploadRes.ok) {
+        failedFilesRef.current.set(tempId, file);
         setConversations((prev) =>
           prev.map((c) => {
             if (c.id === activeConvId) {
@@ -372,16 +492,67 @@ export default function LandlordMessagesView({
             return c;
           }),
         );
+        setNotice(uploadRes.error);
+        setIsSending(false);
+        return;
+      }
+      storagePath = uploadRes.storagePath;
+      fileName = uploadRes.fileName;
+    }
+
+    try {
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: text,
+        storagePath,
+        fileName,
+      });
+
+      if (!result.ok) {
+        if (file) failedFilesRef.current.set(tempId, file);
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
         setNotice(result.message);
         return;
       }
 
+      if (previewUrl && previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      failedFilesRef.current.delete(tempId);
+
       const { message: realMsg } = result.data;
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
+      if (realMsg.storage_path && !signedFileUrl) {
+        const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
+        if (url) signedFileUrl = url;
+      }
+
       setConversations((prev) =>
         prev.map((c) => {
           if (c.id === activeConvId) {
             return {
               ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
               messages: c.messages.map((m) =>
                 m.id === tempId
                   ? {
@@ -391,6 +562,9 @@ export default function LandlordMessagesView({
                       content: realMsg.content,
                       readAt: realMsg.read_at,
                       createdAt: realMsg.created_at,
+                      storagePath: realMsg.storage_path,
+                      fileName: realMsg.file_name,
+                      fileUrl: signedFileUrl,
                     }
                   : m,
               ),
@@ -399,15 +573,19 @@ export default function LandlordMessagesView({
           return c;
         }),
       );
+      router.refresh();
     } catch (err) {
       console.error("Send message error:", err);
+      if (file) failedFilesRef.current.set(tempId, file);
       setConversations((prev) =>
         prev.map((c) => {
           if (c.id === activeConvId) {
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === tempId ? { ...m, failed: true } : m,
+                m.id === tempId
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
               ),
             };
           }
@@ -425,13 +603,35 @@ export default function LandlordMessagesView({
     if (!activeConvId || isSending) return;
     setIsSending(true);
 
+    const pendingFile = failedFilesRef.current.get(msg.id);
+    let storagePath = msg.storagePath;
+    let fileName = msg.fileName;
+
+    if (pendingFile && !storagePath) {
+      const supabase = createClient();
+      const uploadRes = await uploadChatAttachment(
+        supabase,
+        activeConvId,
+        pendingFile,
+      );
+      if (!uploadRes.ok) {
+        setIsSending(false);
+        setNotice(uploadRes.error);
+        return;
+      }
+      storagePath = uploadRes.storagePath;
+      fileName = uploadRes.fileName;
+    }
+
     setConversations((prev) =>
       prev.map((c) => {
         if (c.id === activeConvId) {
           return {
             ...c,
             messages: c.messages.map((m) =>
-              m.id === msg.id ? { ...m, failed: false } : m,
+              m.id === msg.id
+                ? { ...m, failed: false, storagePath, fileName }
+                : m,
             ),
           };
         }
@@ -443,6 +643,8 @@ export default function LandlordMessagesView({
       const result = await sendMessageAction({
         conversationId: activeConvId,
         content: msg.content,
+        storagePath: storagePath || undefined,
+        fileName: fileName || undefined,
       });
 
       if (!result.ok) {
@@ -452,7 +654,9 @@ export default function LandlordMessagesView({
               return {
                 ...c,
                 messages: c.messages.map((m) =>
-                  m.id === msg.id ? { ...m, failed: true } : m,
+                  m.id === msg.id
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
                 ),
               };
             }
@@ -463,12 +667,30 @@ export default function LandlordMessagesView({
         return;
       }
 
+      if (msg.fileUrl && msg.fileUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(msg.fileUrl);
+      }
+      failedFilesRef.current.delete(msg.id);
+
       const { message: realMsg } = result.data;
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
+      if (realMsg.storage_path && !signedFileUrl) {
+        const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
+        if (url) signedFileUrl = url;
+      }
+
       setConversations((prev) =>
         prev.map((c) => {
           if (c.id === activeConvId) {
             return {
               ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
               messages: c.messages.map((m) =>
                 m.id === msg.id
                   ? {
@@ -478,6 +700,9 @@ export default function LandlordMessagesView({
                       content: realMsg.content,
                       readAt: realMsg.read_at,
                       createdAt: realMsg.created_at,
+                      storagePath: realMsg.storage_path,
+                      fileName: realMsg.file_name,
+                      fileUrl: signedFileUrl,
                     }
                   : m,
               ),
@@ -486,6 +711,7 @@ export default function LandlordMessagesView({
           return c;
         }),
       );
+      router.refresh();
     } catch (err) {
       console.error("Retry failed:", err);
       setConversations((prev) =>
@@ -494,7 +720,9 @@ export default function LandlordMessagesView({
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === msg.id ? { ...m, failed: true } : m,
+                m.id === msg.id
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
               ),
             };
           }
@@ -504,6 +732,67 @@ export default function LandlordMessagesView({
       setNotice("We couldn't send your message. Please try again.");
     } finally {
       setIsSending(false);
+    }
+  };
+
+  // Refresh photo signed URL when expired (e.g. after 10 minutes)
+  const handleImageError = async (
+    messageId: string,
+    storagePath?: string | null,
+  ) => {
+    if (!storagePath || refreshedImageIdsRef.current.has(messageId)) return;
+    refreshedImageIdsRef.current.add(messageId);
+    try {
+      const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+      if (freshUrl) {
+        setConversations((prev) =>
+          prev.map((c) => ({
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === messageId ? { ...m, fileUrl: freshUrl } : m,
+            ),
+          })),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to refresh image signed URL:", err);
+    }
+  };
+
+  // Open photo or document in new tab with a fresh signed URL
+  const handleOpenAttachment = async (
+    e: React.MouseEvent,
+    storagePath?: string | null,
+    currentUrl?: string | null,
+  ) => {
+    e.preventDefault();
+    if (currentUrl && currentUrl.startsWith("blob:")) {
+      window.open(currentUrl, "_blank");
+      return;
+    }
+    if (storagePath) {
+      const tab = window.open("", "_blank");
+      try {
+        const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+        if (freshUrl && tab) {
+          tab.opener = null;
+          tab.location.href = freshUrl;
+          return;
+        } else if (tab) {
+          tab.close();
+          setNotice("Couldn't open the file. Please try again.");
+        }
+      } catch (err) {
+        console.error("Failed to generate fresh attachment URL:", err);
+        if (tab) {
+          tab.close();
+          setNotice("Couldn't open the file. Please try again.");
+        }
+      }
+      return;
+    }
+    if (currentUrl) {
+      window.open(currentUrl, "_blank");
     }
   };
 
@@ -661,7 +950,7 @@ export default function LandlordMessagesView({
 
       {/* ── Right Column: Chat Thread ────────────────────────────────── */}
       <div
-        className={`flex flex-1 flex-col bg-white dark:bg-zinc-900 ${
+        className={`flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900 ${
           !activeConvId ? "hidden md:flex" : "flex"
         }`}
       >
@@ -757,7 +1046,83 @@ export default function LandlordMessagesView({
                               : ""
                           }`}
                         >
-                          <div>{m.content}</div>
+                          {/* Attachment rendering */}
+                          {m.fileUrl ? (
+                            isImageAttachment(m.fileName) ? (
+                              <div className={m.content ? "mb-2" : ""}>
+                                <a
+                                  href={m.fileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) =>
+                                    handleOpenAttachment(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                    )
+                                  }
+                                  className="relative block overflow-hidden rounded-xl border border-black/10 bg-black/5 hover:opacity-90 dark:border-white/10 dark:bg-white/5"
+                                >
+                                  <Image
+                                    src={m.fileUrl}
+                                    alt={m.fileName || "Chat photo"}
+                                    width={320}
+                                    height={240}
+                                    unoptimized
+                                    onError={() =>
+                                      handleImageError(m.id, m.storagePath)
+                                    }
+                                    className="max-h-60 w-auto rounded-xl object-contain"
+                                  />
+                                </a>
+                              </div>
+                            ) : (
+                              <div className={m.content ? "mb-2" : ""}>
+                                <a
+                                  href={m.fileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={m.fileName || "document"}
+                                  onClick={(e) =>
+                                    handleOpenAttachment(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                    )
+                                  }
+                                  className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${
+                                    isMe
+                                      ? "bg-purple-700/70 text-white hover:bg-purple-700"
+                                      : "bg-zinc-200/80 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-700/60 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                                  }`}
+                                >
+                                  <FileText className="h-6 w-6 shrink-0 text-red-400" />
+                                  <div className="min-w-0 flex-1 truncate text-left">
+                                    <p className="truncate text-xs font-semibold">
+                                      {m.fileName || "Document"}
+                                    </p>
+                                    <p className="text-[10px] opacity-75">
+                                      {getAttachmentLabel(m.fileName)}
+                                    </p>
+                                  </div>
+                                  <Download className="h-4 w-4 shrink-0 opacity-75" />
+                                </a>
+                              </div>
+                            )
+                          ) : m.storagePath ? (
+                            <div
+                              className={`flex items-center gap-2 text-xs italic ${
+                                m.content ? "mb-2" : ""
+                              }`}
+                            >
+                              <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {m.fileName || "Attachment"}
+                              </span>
+                            </div>
+                          ) : null}
+
+                          {m.content && <div>{m.content}</div>}
                         </div>
 
                         {/* Timestamp & Delivery State */}
@@ -865,21 +1230,82 @@ export default function LandlordMessagesView({
 
             {/* Input Form */}
             <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+              {/* Attachment Preview */}
+              {selectedFile && (
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    {filePreviewUrl ? (
+                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-purple-200 dark:border-purple-800">
+                        <Image
+                          src={filePreviewUrl}
+                          alt="Preview"
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <FileText className="h-5 w-5 shrink-0 text-red-500" />
+                    )}
+                    <div className="min-w-0 flex-1 truncate">
+                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveFile}
+                    className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
+                    title="Remove attachment"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+              {fileError && (
+                <div className="mb-2 text-xs text-rose-600 dark:text-rose-400">
+                  {fileError}
+                </div>
+              )}
               <form
                 onSubmit={handleSendMessage}
                 className="flex items-center gap-2"
               >
                 <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelect}
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSending}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  title="Attach photo or PDF document"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
+                <input
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Type your message..."
+                  placeholder={
+                    selectedFile
+                      ? "Add a caption (optional)..."
+                      : "Type your message..."
+                  }
                   disabled={isSending}
                   className="h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
-                  disabled={!inputText.trim() || isSending}
+                  disabled={(!inputText.trim() && !selectedFile) || isSending}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />

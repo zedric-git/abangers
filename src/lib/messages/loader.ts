@@ -11,12 +11,11 @@ const LANDLORD_FK = "profiles!conversations_landlord_id_fkey";
 const RENTER_FK = "profiles!conversations_renter_id_fkey";
 
 /**
- * Loads all conversations and their messages for a given user (#116),
+ * Loads all conversations and their messages for a given user (#116, #329),
  * ordered by updated_at desc.
  *
  * Scoped to either renter_id or landlord_id depending on the user's role.
- * Returns { ok: false, conversations: [] } on query failure so the page
- * can display a friendly load error instead of an empty inbox.
+ * Generates 10-minute signed URLs for any photo or document attachments.
  */
 export async function loadConversations(
   supabase: SupabaseClient<Database>,
@@ -36,7 +35,7 @@ export async function loadConversations(
       updated_at,
       listing:${LISTING_FK}(id, title, address, city, monthly_rent, cover_image, images),
       otherParty:${otherPartyFk}(id, full_name, contact_number),
-      messages(id, sender_id, content, read_at, created_at)
+      messages(id, sender_id, content, storage_path, file_name, read_at, created_at)
     `,
     )
     .eq(filterColumn, userId)
@@ -45,6 +44,35 @@ export async function loadConversations(
   if (error) {
     console.error(`Failed to load ${role} conversations:`, error);
     return { ok: false, conversations: [] };
+  }
+
+  // Collect all storage paths to create short-lived signed URLs in a single batch
+  const allStoragePaths: string[] = [];
+  for (const row of data || []) {
+    for (const m of row.messages || []) {
+      if (m.storage_path) {
+        allStoragePaths.push(m.storage_path);
+      }
+    }
+  }
+
+  const signedUrlMap = new Map<string, string>();
+  if (allStoragePaths.length > 0) {
+    try {
+      const { data: signedList } = await supabase.storage
+        .from("chat-attachments")
+        .createSignedUrls(allStoragePaths, 600); // 10 minutes (600s)
+
+      if (signedList) {
+        for (const item of signedList) {
+          if (item.signedUrl && item.path) {
+            signedUrlMap.set(item.path, item.signedUrl);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Failed to generate attachment signed URLs:", err);
+    }
   }
 
   const conversations: ConversationItem[] = (data || []).map((row) => {
@@ -60,7 +88,12 @@ export async function loadConversations(
         id: m.id,
         senderId: m.sender_id,
         isMe: m.sender_id === userId,
-        content: m.content,
+        content: m.content || "",
+        storagePath: m.storage_path ?? null,
+        fileName: m.file_name ?? null,
+        fileUrl: m.storage_path
+          ? (signedUrlMap.get(m.storage_path) ?? null)
+          : null,
         readAt: m.read_at,
         createdAt: m.created_at,
       }));
@@ -93,14 +126,23 @@ export async function loadConversations(
       avatarUrl: null,
     };
 
+    let lastMessageText: string | null = null;
+    if (lastMsg) {
+      if (lastMsg.content && lastMsg.content.trim()) {
+        lastMessageText = lastMsg.content;
+      } else if (lastMsg.fileName) {
+        lastMessageText = `📎 ${lastMsg.fileName}`;
+      }
+    }
+
     return {
       id: row.id,
       listingId: row.listing_id,
       listing,
       otherParty,
       unreadCount,
-      lastMessage: lastMsg?.content ?? null,
-      lastMessageTime: lastMsg?.createdAt ?? null,
+      lastMessage: lastMessageText,
+      lastMessageTime: lastMsg ? lastMsg.createdAt : null,
       updatedAt: row.updated_at,
       messages: sortedMessages,
     };

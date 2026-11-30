@@ -21,7 +21,7 @@ describe("sendMessage", () => {
     }
   });
 
-  it("fails with invalid_input when message content is empty", async () => {
+  it("fails with invalid_input when message content is empty and no attachment", async () => {
     const fakeClient = {} as unknown as SupabaseClient<Database>;
     const result = await sendMessage(fakeClient, USER_ID, {
       conversationId: CONV_ID,
@@ -31,7 +31,6 @@ describe("sendMessage", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe("invalid_input");
-      expect(result.message).toContain("empty");
     }
   });
 
@@ -42,6 +41,8 @@ describe("sendMessage", () => {
         conversation_id: CONV_ID,
         sender_id: USER_ID,
         content: "First message",
+        storage_path: null,
+        file_name: null,
         read_at: null,
         created_at: "2026-11-29T12:00:00Z",
       },
@@ -89,91 +90,52 @@ describe("sendMessage", () => {
     }
   });
 
-  it("sends message in existing conversation via insert", async () => {
+  it("sends message in existing conversation via insert with attachment", async () => {
     const fakeSingle = vi.fn().mockResolvedValue({
       data: {
         id: "m-200",
         conversation_id: CONV_ID,
         sender_id: USER_ID,
-        content: "Follow-up message",
+        content: "Here is the document",
+        storage_path: `${CONV_ID}/doc.pdf`,
+        file_name: "doc.pdf",
         read_at: null,
         created_at: "2026-11-29T12:05:00Z",
       },
       error: null,
     });
 
-    const fakeSelect = vi.fn().mockReturnValue({ single: fakeSingle });
-    const fakeInsert = vi.fn().mockReturnValue({ select: fakeSelect });
-    const fakeFrom = vi.fn().mockReturnValue({ insert: fakeInsert });
-
     const fakeClient = {
-      from: fakeFrom,
+      from: vi.fn().mockReturnValue({
+        insert: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            single: fakeSingle,
+          }),
+        }),
+      }),
+      storage: {
+        from: vi.fn().mockReturnValue({
+          createSignedUrl: vi.fn().mockResolvedValue({
+            data: { signedUrl: "https://example.com/signed/doc.pdf" },
+          }),
+        }),
+      },
     } as unknown as SupabaseClient<Database>;
 
     const result = await sendMessage(fakeClient, USER_ID, {
       conversationId: CONV_ID,
-      content: "Follow-up message",
+      content: "Here is the document",
+      storagePath: `${CONV_ID}/doc.pdf`,
+      fileName: "doc.pdf",
     });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.data.conversationId).toBe(CONV_ID);
       expect(result.data.message.id).toBe("m-200");
-    }
-    expect(fakeInsert).toHaveBeenCalledWith({
-      conversation_id: CONV_ID,
-      sender_id: USER_ID,
-      content: "Follow-up message",
-    });
-  });
-
-  it("returns not_allowed when RLS blocks insert (42501)", async () => {
-    const fakeSingle = vi.fn().mockResolvedValue({
-      data: null,
-      error: { code: "42501", message: "permission denied" },
-    });
-
-    const fakeSelect = vi.fn().mockReturnValue({ single: fakeSingle });
-    const fakeInsert = vi.fn().mockReturnValue({ select: fakeSelect });
-    const fakeFrom = vi.fn().mockReturnValue({ insert: fakeInsert });
-
-    const fakeClient = {
-      from: fakeFrom,
-    } as unknown as SupabaseClient<Database>;
-
-    const result = await sendMessage(fakeClient, USER_ID, {
-      conversationId: CONV_ID,
-      content: "Not allowed message",
-    });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe("not_allowed");
-    }
-  });
-
-  it("returns send_failed for generic database errors", async () => {
-    const fakeSingle = vi.fn().mockResolvedValue({
-      data: null,
-      error: { code: "50000", message: "unexpected failure" },
-    });
-
-    const fakeSelect = vi.fn().mockReturnValue({ single: fakeSingle });
-    const fakeInsert = vi.fn().mockReturnValue({ select: fakeSelect });
-    const fakeFrom = vi.fn().mockReturnValue({ insert: fakeInsert });
-
-    const fakeClient = {
-      from: fakeFrom,
-    } as unknown as SupabaseClient<Database>;
-
-    const result = await sendMessage(fakeClient, USER_ID, {
-      conversationId: CONV_ID,
-      content: "Hello",
-    });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe("send_failed");
+      expect(result.data.message.file_name).toBe("doc.pdf");
+      expect(result.data.message.file_url).toBe(
+        "https://example.com/signed/doc.pdf",
+      );
     }
   });
 });

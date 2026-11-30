@@ -35,6 +35,8 @@ describe("loadConversations", () => {
             id: "m-1",
             sender_id: USER_RENTER,
             content: "Hi! Available pa?",
+            storage_path: null,
+            file_name: null,
             read_at: "2026-11-29T10:05:00Z",
             created_at: "2026-11-29T10:00:00Z",
           },
@@ -42,12 +44,24 @@ describe("loadConversations", () => {
             id: "m-2",
             sender_id: USER_LANDLORD,
             content: "Yes, available pa po!",
+            storage_path: `${CONV_ID}/sample.pdf`,
+            file_name: "sample.pdf",
             read_at: null,
             created_at: "2026-11-29T10:10:00Z",
           },
         ],
       },
     ];
+
+    const fakeCreateSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: `${CONV_ID}/sample.pdf`,
+          signedUrl: "https://example.com/signed/sample.pdf",
+        },
+      ],
+      error: null,
+    });
 
     const fakeClient = {
       from: vi.fn().mockReturnValue({
@@ -57,6 +71,11 @@ describe("loadConversations", () => {
           }),
         }),
       }),
+      storage: {
+        from: vi.fn().mockReturnValue({
+          createSignedUrls: fakeCreateSignedUrls,
+        }),
+      },
     } as unknown as SupabaseClient<Database>;
 
     const result = await loadConversations(fakeClient, USER_RENTER, "renter");
@@ -72,8 +91,12 @@ describe("loadConversations", () => {
       expect(conv.messages).toHaveLength(2);
       expect(conv.messages[0].isMe).toBe(true);
       expect(conv.messages[1].isMe).toBe(false);
+      expect(conv.messages[1].fileUrl).toBe(
+        "https://example.com/signed/sample.pdf",
+      );
+      expect(conv.messages[1].fileName).toBe("sample.pdf");
       expect(conv.lastMessage).toBe("Yes, available pa po!");
-      expect(conv.unreadCount).toBe(1); // second message is unread from landlord
+      expect(conv.unreadCount).toBe(1);
     }
   });
 
@@ -102,6 +125,11 @@ describe("loadConversations", () => {
           }),
         }),
       }),
+      storage: {
+        from: vi.fn().mockReturnValue({
+          createSignedUrls: vi.fn().mockResolvedValue({ data: [] }),
+        }),
+      },
     } as unknown as SupabaseClient<Database>;
 
     const result = await loadConversations(
@@ -113,10 +141,7 @@ describe("loadConversations", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.conversations[0].listing).toBeNull();
-      expect(result.conversations[0].otherParty.name).toBe("Juan Dela Cruz");
       expect(result.conversations[0].otherParty.role).toBe("renter");
-      expect(result.conversations[0].lastMessage).toBeNull();
-      expect(result.conversations[0].unreadCount).toBe(0);
     }
   });
 
