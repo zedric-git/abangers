@@ -500,10 +500,7 @@ export type Database = {
     };
     Functions: {
       send_first_message: {
-        Args: {
-          p_content?: string;
-          p_listing_id: string;
-        };
+        Args: { p_content?: string; p_listing_id: string };
         Returns: {
           content: string | null;
           conversation_id: string;
@@ -513,6 +510,12 @@ export type Database = {
           read_at: string | null;
           sender_id: string;
           storage_path: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "messages";
+          isOneToOne: true;
+          isSetofReturn: false;
         };
       };
     };
