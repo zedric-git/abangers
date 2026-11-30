@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -55,37 +55,46 @@ function format12hLabel(hhmm: string): string {
   if (Number.isNaN(h)) return hhmm;
   const ampm = h >= 12 ? "PM" : "AM";
   const h12 = h % 12 || 12;
-  return `${String(h12).padStart(2, "0")}:${m} ${ampm}`;
+  return `${h12}:${m} ${ampm}`;
 }
 
-function parseTypedHour(raw: string): string | null {
+function parseTypedHour(
+  raw: string,
+  defaultPeriod?: "am" | "pm",
+): string | null {
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed) return null;
 
-  // Match 24h e.g. "09:00", "14:00", "9", "14"
-  const match24 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?$/);
-  if (match24) {
-    const h = parseInt(match24[1], 10);
-    const m = match24[2] ?? "00";
-    if (h >= 0 && h <= 23) {
-      return `${String(h).padStart(2, "0")}:${m}`;
-    }
-  }
-
-  // Match 12h e.g. "9am", "9:00 am", "5pm", "12 pm"
-  const match12 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/);
+  // 1. Explicit 12h: e.g. "9am", "9:00 am", "5pm", "12 pm", "5p", "9a"
+  const match12 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])m?$/);
   if (match12) {
     let h = parseInt(match12[1], 10);
     const m = match12[2] ?? "00";
-    const period = match12[3];
+    const period = match12[3]; // 'a' or 'p'
     if (h >= 1 && h <= 12) {
-      if (period === "pm" && h < 12) h += 12;
-      if (period === "am" && h === 12) h = 0;
+      if (period === "p" && h < 12) h += 12;
+      if (period === "a" && h === 12) h = 0;
       return `${String(h).padStart(2, "0")}:${m}`;
     }
   }
 
-  return trimmed;
+  // 2. 24h format: e.g. "14:00", "09:00", "14", "17" (>= 13 is unambiguously 24h)
+  const match24 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?$/);
+  if (match24) {
+    let h = parseInt(match24[1], 10);
+    const m = match24[2] ?? "00";
+    if (h >= 13 && h <= 23) {
+      return `${String(h).padStart(2, "0")}:${m}`;
+    }
+    if (h >= 0 && h <= 12) {
+      if (defaultPeriod === "pm" && h >= 1 && h <= 11) {
+        h += 12;
+      }
+      return `${String(h).padStart(2, "0")}:${m}`;
+    }
+  }
+
+  return null;
 }
 
 function TimeCombobox({
@@ -104,8 +113,69 @@ function TimeCombobox({
   onChange: (val: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [typedText, setTypedText] = useState("");
+  const [prevValue, setPrevValue] = useState(value);
+  const [typedText, setTypedText] = useState(() => format12hLabel(value));
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Sync state during render when value changes (e.g. from Reset or load)
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setTypedText(format12hLabel(value));
+  }
+
+  const defaultPeriod: "am" | "pm" = id === "end_time" ? "pm" : "am";
+
+  const filteredOptions = useMemo(() => {
+    if (!isOpen) return WHOLE_HOUR_OPTIONS;
+    const q = typedText.trim().toLowerCase();
+    const currentFormatted = format12hLabel(value).toLowerCase();
+
+    // When text is empty or matches current value, show ALL options so dropdown is full
+    if (!q || q === currentFormatted) {
+      return WHOLE_HOUR_OPTIONS;
+    }
+
+    const qClean = q.replace(/[:\s]/g, "");
+
+    return WHOLE_HOUR_OPTIONS.filter((opt) => {
+      const labelLower = opt.label.toLowerCase();
+      const labelClean = labelLower.replace(/[:\s]/g, "");
+      const valueClean = opt.value.replace(/[:\s]/g, "");
+      const hourNum = parseInt(opt.value, 10);
+      const hour12 = hourNum % 12 || 12;
+
+      return (
+        labelLower.includes(q) ||
+        labelClean.includes(qClean) ||
+        opt.value.includes(q) ||
+        valueClean.includes(qClean) ||
+        String(hourNum) === qClean ||
+        String(hour12) === qClean
+      );
+    });
+  }, [isOpen, typedText, value]);
+
+  const commitTypedValue = useCallback(
+    (textToCommit: string) => {
+      const trimmed = textToCommit.trim();
+      const currentFormatted = format12hLabel(value).toLowerCase();
+
+      if (!trimmed || trimmed.toLowerCase() === currentFormatted) {
+        setTypedText(format12hLabel(value));
+        return;
+      }
+
+      const parsed = parseTypedHour(trimmed, defaultPeriod);
+      if (parsed && WHOLE_HOUR_OPTIONS.some((o) => o.value === parsed)) {
+        onChange(parsed);
+        setTypedText(format12hLabel(parsed));
+      } else {
+        // Revert if unrecognized
+        setTypedText(format12hLabel(value));
+      }
+    },
+    [defaultPeriod, onChange, value],
+  );
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -114,34 +184,17 @@ function TimeCombobox({
         !containerRef.current.contains(e.target as Node)
       ) {
         setIsOpen(false);
-        const parsed = parseTypedHour(typedText);
-        if (parsed) {
-          onChange(parsed);
-        }
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [typedText, onChange]);
+  }, []);
 
   const handleSelect = (hhmm: string) => {
     onChange(hhmm);
     setTypedText(format12hLabel(hhmm));
     setIsOpen(false);
   };
-
-  const filteredOptions = useMemo(() => {
-    if (!isOpen) return WHOLE_HOUR_OPTIONS;
-    const q = typedText.trim().toLowerCase();
-    if (!q) return WHOLE_HOUR_OPTIONS;
-    return WHOLE_HOUR_OPTIONS.filter(
-      (opt) =>
-        opt.label.toLowerCase().includes(q) ||
-        opt.value.toLowerCase().includes(q),
-    );
-  }, [isOpen, typedText]);
-
-  const displayInputValue = isOpen ? typedText : format12hLabel(value);
 
   return (
     <div className="relative space-y-1.5" ref={containerRef}>
@@ -155,33 +208,31 @@ function TimeCombobox({
         <input
           id={id}
           type="text"
-          value={displayInputValue}
+          value={isOpen ? typedText : format12hLabel(value)}
           disabled={disabled}
           onChange={(e) => {
             setTypedText(e.target.value);
             setIsOpen(true);
-            const parsed = parseTypedHour(e.target.value);
-            if (parsed && WHOLE_HOUR_OPTIONS.some((o) => o.value === parsed)) {
-              onChange(parsed);
-            }
           }}
-          onFocus={() => {
+          onFocus={(e) => {
             setTypedText(format12hLabel(value));
             setIsOpen(true);
+            e.target.select();
+          }}
+          onBlur={() => {
+            commitTypedValue(typedText);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              const parsed = parseTypedHour(typedText);
-              if (parsed) {
-                onChange(parsed);
-              }
+              commitTypedValue(typedText);
               setIsOpen(false);
             } else if (e.key === "Escape") {
               setIsOpen(false);
+              setTypedText(format12hLabel(value));
             }
           }}
-          placeholder="e.g. 9:00 AM or 09:00"
+          placeholder="e.g. 9:00 AM or 17:00"
           className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 pr-9 text-xs font-semibold text-zinc-800 placeholder-zinc-400 transition-all focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
         />
         <button
@@ -230,7 +281,23 @@ function TimeCombobox({
             ))
           ) : (
             <div className="p-3 text-center text-xs text-zinc-400">
-              No matching hours. Type e.g. 9am or 14:00.
+              <p className="font-medium text-zinc-600 dark:text-zinc-300">
+                No matching hours
+              </p>
+              <p className="mt-0.5 text-[11px] text-zinc-400">
+                Type e.g. &ldquo;9 AM&rdquo;, &ldquo;5 PM&rdquo;, or
+                &ldquo;17:00&rdquo;
+              </p>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setTypedText("");
+                }}
+                className="mt-2 text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-400"
+              >
+                Show all hours
+              </button>
             </div>
           )}
         </div>
