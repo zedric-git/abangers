@@ -44,7 +44,17 @@ interface LandlordMessagesViewProps {
 
 function isImageAttachment(fileName?: string | null): boolean {
   if (!fileName) return true;
-  return /\.(jpe?g|png|webp)$/i.test(fileName);
+  return /\.(jpe?g|jpe|jfif|png|webp)$/i.test(fileName);
+}
+
+function getAttachmentLabel(fileName?: string | null): string {
+  if (!fileName) return "Document";
+  const ext = fileName.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return "PDF Document";
+  if (ext === "doc" || ext === "docx") return "Word Document";
+  if (ext === "xls" || ext === "xlsx") return "Spreadsheet";
+  if (ext === "ppt" || ext === "pptx") return "Presentation";
+  return ext ? `${ext.toUpperCase()} File` : "Document";
 }
 
 function createTempMessageId(): string {
@@ -1018,7 +1028,7 @@ export default function LandlordMessagesView({
                                   href={m.fileUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  download={m.fileName || "document.pdf"}
+                                  download={m.fileName || "document"}
                                   className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${
                                     isMe
                                       ? "bg-purple-700/70 text-white hover:bg-purple-700"
@@ -1028,10 +1038,10 @@ export default function LandlordMessagesView({
                                   <FileText className="h-6 w-6 shrink-0 text-red-400" />
                                   <div className="min-w-0 flex-1 truncate text-left">
                                     <p className="truncate text-xs font-semibold">
-                                      {m.fileName || "Document.pdf"}
+                                      {m.fileName || "Document"}
                                     </p>
                                     <p className="text-[10px] opacity-75">
-                                      PDF Document
+                                      {getAttachmentLabel(m.fileName)}
                                     </p>
                                   </div>
                                   <Download className="h-4 w-4 shrink-0 opacity-75" />
