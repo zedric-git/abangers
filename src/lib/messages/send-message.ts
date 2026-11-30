@@ -18,6 +18,9 @@ export interface SentMessageData {
     conversation_id: string;
     sender_id: string;
     content: string;
+    storage_path?: string | null;
+    file_name?: string | null;
+    file_url?: string | null;
     read_at: string | null;
     created_at: string;
   };
@@ -39,9 +42,9 @@ const REASON_MESSAGES: Record<SendMessageReason, string> = {
 
 /**
  * Sends a message in an existing conversation or calls send_first_message
- * to atomically initialize the thread if listingId is given (S3-05.3, #117).
+ * to atomically initialize the thread if listingId is given (S3-05.3, #117, #329).
  *
- * Returns friendly error reasons instead of exposing raw database messages.
+ * Supports photo and document attachments stored in the private chat-attachments bucket.
  */
 export async function sendMessage(
   supabase: SupabaseClient<Database>,
@@ -63,16 +66,17 @@ export async function sendMessage(
     return { ok: false, reason: "invalid_input", message: errorMsg };
   }
 
-  const { conversationId, listingId, content } = parsed.data;
+  const { conversationId, listingId, content, storagePath, fileName } =
+    parsed.data;
 
-  // 1. Initial message in a new thread
+  // 1. Initial message in a new thread (text-only)
   if (!conversationId && listingId) {
-    const { data, error } = await supabase.rpc("send_first_message", {
+    const { data: rpcData, error } = await supabase.rpc("send_first_message", {
       p_listing_id: listingId,
-      p_content: content,
+      p_content: content || "",
     });
 
-    if (error || !data) {
+    if (error || !rpcData) {
       if (error?.code === "23503") {
         return {
           ok: false,
@@ -98,14 +102,17 @@ export async function sendMessage(
       ok: true,
       data: {
         message: {
-          id: data.id,
-          conversation_id: data.conversation_id,
-          sender_id: data.sender_id,
-          content: data.content,
-          read_at: data.read_at,
-          created_at: data.created_at,
+          id: rpcData.id,
+          conversation_id: rpcData.conversation_id,
+          sender_id: rpcData.sender_id,
+          content: rpcData.content ?? "",
+          storage_path: rpcData.storage_path ?? null,
+          file_name: rpcData.file_name ?? null,
+          file_url: null,
+          read_at: rpcData.read_at,
+          created_at: rpcData.created_at,
         },
-        conversationId: data.conversation_id,
+        conversationId: rpcData.conversation_id,
       },
     };
   }
@@ -117,9 +124,13 @@ export async function sendMessage(
       .insert({
         conversation_id: conversationId,
         sender_id: userId,
-        content,
+        content: content || null,
+        ...(storagePath ? { storage_path: storagePath } : {}),
+        ...(fileName ? { file_name: fileName } : {}),
       })
-      .select("id, conversation_id, sender_id, content, read_at, created_at")
+      .select(
+        "id, conversation_id, sender_id, content, storage_path, file_name, read_at, created_at",
+      )
       .single();
 
     if (error || !data) {
@@ -137,10 +148,22 @@ export async function sendMessage(
       };
     }
 
+    let fileUrl: string | null = null;
+    if (data.storage_path) {
+      const { data: signed } = await supabase.storage
+        .from("chat-attachments")
+        .createSignedUrl(data.storage_path, 600);
+      fileUrl = signed?.signedUrl ?? null;
+    }
+
     return {
       ok: true,
       data: {
-        message: data,
+        message: {
+          ...data,
+          content: data.content ?? "",
+          file_url: fileUrl,
+        },
         conversationId,
       },
     };

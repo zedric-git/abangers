@@ -3,6 +3,9 @@ export interface MessageItem {
   senderId: string;
   isMe: boolean;
   content: string;
+  storagePath?: string | null;
+  fileName?: string | null;
+  fileUrl?: string | null; // Short-lived signed URL
   readAt: string | null;
   createdAt: string;
   failed?: boolean;

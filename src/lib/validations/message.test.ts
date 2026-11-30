@@ -35,7 +35,7 @@ describe("sendMessageSchema", () => {
     }
   });
 
-  it("rejects empty or whitespace-only content", () => {
+  it("rejects empty or whitespace-only content when no attachment is provided", () => {
     const emptyResult = sendMessageSchema.safeParse({
       conversationId: VALID_UUID,
       content: "",
@@ -47,6 +47,25 @@ describe("sendMessageSchema", () => {
       content: "    ",
     });
     expect(whitespaceResult.success).toBe(false);
+  });
+
+  it("accepts attachment with empty content", () => {
+    const result = sendMessageSchema.safeParse({
+      conversationId: VALID_UUID,
+      content: "",
+      storagePath: `${VALID_UUID}/123-lease.pdf`,
+      fileName: "lease.pdf",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects attachment when fileName is missing", () => {
+    const result = sendMessageSchema.safeParse({
+      conversationId: VALID_UUID,
+      content: "",
+      storagePath: `${VALID_UUID}/123-lease.pdf`,
+    });
+    expect(result.success).toBe(false);
   });
 
   it("rejects content exceeding MAX_MESSAGE_CONTENT_LENGTH", () => {

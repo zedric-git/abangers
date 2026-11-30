@@ -11,7 +11,9 @@
 //      listing-photos bucket (0013), and sets it as the photo and cover
 //      photo of that landlord's seed listings (seed.sql, section 4). The
 //      listing form requires both, so without it no seed listing could be
-//      saved through Edit (#243).
+//      saved through Edit (#243);
+//   3. a sample chat attachment for seed conversation 1 to the private
+//      chat-attachments bucket (0023, #329).
 //
 // HOW TO RUN: `npm run db:seed` runs this right after seed.sql. On its
 // own: `node supabase/seed-storage.mjs`. It needs NEXT_PUBLIC_SUPABASE_URL
@@ -220,3 +222,14 @@ for (const [email, { supabase, userId }] of [
     `seed-storage: set the sample photo on ${updated.length} of ${email}'s seed listings`,
   );
 }
+
+// ── 3. Seed chat attachment for Conversation 1 (#329) ─────────────────
+const CHAT_ATTACHMENTS_BUCKET = "chat-attachments";
+const SEED_CONVERSATION_1 = "e1b2c3d4-0000-4000-8000-000000000001";
+const sampleChatAttachmentPath = `${SEED_CONVERSATION_1}/sample-attachment.jpg`;
+await uploadSample(
+  landlord1.supabase,
+  CHAT_ATTACHMENTS_BUCKET,
+  sampleChatAttachmentPath,
+  LISTING_PHOTO_FILE,
+);

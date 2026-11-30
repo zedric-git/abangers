@@ -333,28 +333,34 @@ export type Database = {
       };
       messages: {
         Row: {
-          content: string;
+          content: string | null;
           conversation_id: string;
           created_at: string;
+          file_name: string | null;
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path: string | null;
         };
         Insert: {
-          content: string;
+          content?: string | null;
           conversation_id: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id: string;
+          storage_path?: string | null;
         };
         Update: {
-          content?: string;
+          content?: string | null;
           conversation_id?: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id?: string;
+          storage_path?: string | null;
         };
         Relationships: [
           {
@@ -367,6 +373,47 @@ export type Database = {
           {
             foreignKeyName: "messages_sender_id_fkey";
             columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          created_at: string;
+          id: string;
+          link: string | null;
+          message: string;
+          read: boolean;
+          title: string;
+          type: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          message: string;
+          read?: boolean;
+          title: string;
+          type: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          message?: string;
+          read?: boolean;
+          title?: string;
+          type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -496,12 +543,14 @@ export type Database = {
       send_first_message: {
         Args: { p_content?: string; p_listing_id: string };
         Returns: {
-          content: string;
+          content: string | null;
           conversation_id: string;
           created_at: string;
+          file_name: string | null;
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path: string | null;
         };
         SetofOptions: {
           from: "*";

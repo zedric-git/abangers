@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  DECLINE_REASON_MAX_LENGTH,
   declineVisitSchema,
   MAX_ATTENDEES,
   MAX_DECLINE_REASON_LENGTH,
@@ -121,8 +120,9 @@ describe("visitRequestSchema", () => {
 });
 
 describe("declineVisitSchema", () => {
-  it("accepts valid decline reasons", () => {
+  it("accepts a valid decline reason", () => {
     const result = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
       reason:
         "The requested time slot conflicts with scheduled building maintenance.",
     });
@@ -131,6 +131,7 @@ describe("declineVisitSchema", () => {
 
   it("trims whitespace from reasons", () => {
     const result = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
       reason: "   Slot no longer available.   ",
     });
     expect(result.success).toBe(true);
@@ -139,23 +140,32 @@ describe("declineVisitSchema", () => {
     }
   });
 
-  it("rejects reasons shorter than 3 characters", () => {
-    const result = declineVisitSchema.safeParse({
-      reason: "No",
+  it("allows an optional or empty reason and normalizes it to null", () => {
+    const empty = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
+      reason: "",
     });
-    expect(result.success).toBe(false);
-  });
+    expect(empty.success).toBe(true);
+    if (empty.success) expect(empty.data.reason).toBeNull();
 
-  it("rejects whitespace-only reasons", () => {
-    const result = declineVisitSchema.safeParse({
+    const whitespace = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
       reason: "    ",
     });
-    expect(result.success).toBe(false);
+    expect(whitespace.success).toBe(true);
+    if (whitespace.success) expect(whitespace.data.reason).toBeNull();
+
+    const omitted = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
+    });
+    expect(omitted.success).toBe(true);
+    if (omitted.success) expect(omitted.data.reason).toBeNull();
   });
 
-  it(`rejects reasons exceeding ${DECLINE_REASON_MAX_LENGTH} characters`, () => {
-    const tooLong = "A".repeat(DECLINE_REASON_MAX_LENGTH + 1);
+  it(`rejects reasons exceeding ${MAX_DECLINE_REASON_LENGTH} characters`, () => {
+    const tooLong = "A".repeat(MAX_DECLINE_REASON_LENGTH + 1);
     const result = declineVisitSchema.safeParse({
+      visitId: "c1b2c3d4-0000-4000-8000-000000000001",
       reason: tooLong,
     });
     expect(result.success).toBe(false);
