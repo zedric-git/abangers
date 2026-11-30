@@ -207,10 +207,9 @@ describe("chat-attachments storage read and signed link policies", () => {
 
     const hasSeedFile = files?.some((f) => f.name === "sample-attachment.jpg");
     if (!hasSeedFile) {
-      // If seed file was not yet uploaded by seed-storage.mjs, verify that list
-      // works without error for participants.
-      expect(Array.isArray(files)).toBe(true);
-      return;
+      throw new Error(
+        `${samplePath} isn't in the ${BUCKET} bucket. Run: npm run db:seed`,
+      );
     }
 
     // Participant A (renter) can create a signed link and fetch it

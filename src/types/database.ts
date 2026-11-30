@@ -502,11 +502,18 @@ export type Database = {
       send_first_message: {
         Args: {
           p_content?: string;
-          p_file_name?: string;
           p_listing_id: string;
-          p_storage_path?: string;
         };
-        Returns: Json;
+        Returns: {
+          content: string | null;
+          conversation_id: string;
+          created_at: string;
+          file_name: string | null;
+          id: string;
+          read_at: string | null;
+          sender_id: string;
+          storage_path: string | null;
+        };
       };
     };
     Enums: {

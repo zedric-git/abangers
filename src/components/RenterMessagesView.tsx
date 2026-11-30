@@ -28,7 +28,6 @@ import type {
 import {
   sendMessageAction,
   markMessagesAsReadAction,
-  ensureConversationAction,
   getAttachmentSignedUrlAction,
 } from "@/lib/messages/actions";
 import { uploadChatAttachment } from "@/lib/messages/upload-attachment";
@@ -66,10 +65,6 @@ function getAttachmentLabel(fileName?: string | null): string {
 
 function createTempMessageId(): string {
   return `temp-${Date.now()}`;
-}
-
-function createTempConversationId(): string {
-  return `temp-conv-${Date.now()}`;
 }
 
 function getNowIso(): string {
@@ -209,15 +204,10 @@ export default function RenterMessagesView({
   useEffect(() => {
     const timer = setTimeout(() => {
       setPinnedConvIds(loadStoredPinnedIds(currentUserId));
-      const deleted = loadStoredDeletedIds(currentUserId);
-      setDeletedConvIds(deleted);
-      if (activeConvId && deleted.includes(activeConvId)) {
-        const remaining = conversations.filter((c) => !deleted.includes(c.id));
-        setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
-      }
+      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
     }, 0);
     return () => clearTimeout(timer);
-  }, [currentUserId, activeConvId, conversations]);
+  }, [currentUserId]);
 
   // Right-click context menu
   const [contextMenu, setContextMenu] = useState<{
@@ -369,9 +359,7 @@ export default function RenterMessagesView({
 
   // Active conversation state
   const isNewThread = Boolean(!activeConvId && newThreadListing);
-  const activeConv = conversations.find(
-    (c) => c.id === activeConvId && !deletedConvIds.includes(c.id),
-  );
+  const activeConv = conversations.find((c) => c.id === activeConvId);
 
   // Notice is only shown if not dismissed AND if we don't have a matching active conversation
   const displayNotice =
@@ -389,9 +377,7 @@ export default function RenterMessagesView({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversations, activeConvId, newThreadListing]);
 
-  const totalUnread = conversations
-    .filter((c) => !deletedConvIds.includes(c.id))
-    .reduce((acc, c) => acc + c.unreadCount, 0);
+  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Context menu handlers
   const handleContextMenu = (e: React.MouseEvent, convId: string) => {
@@ -429,43 +415,11 @@ export default function RenterMessagesView({
       return next;
     });
     if (activeConvId === convId) {
-      const remaining = conversations.filter(
-        (c) => c.id !== convId && !deletedConvIds.includes(c.id),
-      );
+      const remaining = conversations.filter((c) => c.id !== convId);
       setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
     }
     setDeleteModalConv(null);
   };
-
-  // Mark active conversation messages as read and revalidate layout badge
-  useEffect(() => {
-    if (!activeConvId) return;
-    const targetConv = conversations.find((c) => c.id === activeConvId);
-    if (targetConv && targetConv.unreadCount > 0) {
-      markMessagesAsReadAction(activeConvId)
-        .then((res) => {
-          if (res.ok) {
-            setConversations((prev) =>
-              prev.map((c) =>
-                c.id === activeConvId
-                  ? {
-                      ...c,
-                      unreadCount: 0,
-                      messages: c.messages.map((m) =>
-                        !m.isMe
-                          ? { ...m, readAt: new Date().toISOString() }
-                          : m,
-                      ),
-                    }
-                  : c,
-              ),
-            );
-            router.refresh();
-          }
-        })
-        .catch(console.error);
-    }
-  }, [activeConvId, conversations, router]);
 
   // Handle conversation selection
   const handleSelectConv = (id: string) => {
@@ -492,11 +446,7 @@ export default function RenterMessagesView({
             : c,
         ),
       );
-      markMessagesAsReadAction(id)
-        .then((res) => {
-          if (res.ok) router.refresh();
-        })
-        .catch(console.error);
+      markMessagesAsReadAction(id).catch(console.error);
     }
   };
 
@@ -507,8 +457,35 @@ export default function RenterMessagesView({
     const file = selectedFile;
     if ((!text && !file) || isSending) return;
 
-    const targetListingId = newThreadListing?.id;
-    if (!activeConvId && !targetListingId) return;
+    // Initial message in a new thread: text-only
+    if (!activeConvId && newThreadListing) {
+      if (!text) return;
+      setIsSending(true);
+      setInputText("");
+      try {
+        const result = await sendMessageAction({
+          listingId: newThreadListing.id,
+          content: text,
+        });
+
+        if (!result.ok) {
+          setNotice(result.message);
+          return;
+        }
+
+        setActiveConvId(result.data.conversationId);
+        setNewThreadListing(null);
+        router.refresh();
+      } catch {
+        setNotice("We couldn't send your message. Please try again.");
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
+
+    // Existing conversation
+    if (!activeConvId) return;
 
     setIsSending(true);
     setInputText("");
@@ -523,12 +500,6 @@ export default function RenterMessagesView({
     const tempId = createTempMessageId();
     const nowIso = getNowIso();
 
-    const isStartingNewThread =
-      !activeConvId && Boolean(targetListingId) && Boolean(newThreadListing);
-    const newListing = newThreadListing;
-    const tempConvId = isStartingNewThread ? createTempConversationId() : null;
-    const initialConvId = activeConvId || tempConvId;
-
     const optimisticMsg: MessageItem = {
       id: tempId,
       senderId: currentUserId,
@@ -540,76 +511,29 @@ export default function RenterMessagesView({
       fileUrl: filePreviewUrl || undefined,
     };
 
-    if (isStartingNewThread && newListing && tempConvId) {
-      const optimisticConv: ConversationItem = {
-        id: tempConvId,
-        listingId: newListing.id,
-        listing: {
-          id: newListing.id,
-          title: newListing.title,
-          address: newListing.address,
-          city: newListing.city,
-          monthlyRent: newListing.monthlyRent,
-          coverPhoto: newListing.coverPhoto,
-        },
-        otherParty: {
-          id: newListing.landlord.id,
-          name: newListing.landlord.name,
-          role: "landlord",
-          phoneNumber: newListing.landlord.phoneNumber,
-          avatarUrl: null,
-        },
-        unreadCount: 0,
-        lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
-        lastMessageTime: nowIso,
-        updatedAt: nowIso,
-        messages: [optimisticMsg],
-      };
-
-      setConversations((prev) => [
-        optimisticConv,
-        ...prev.filter((c) => c.id !== tempConvId),
-      ]);
-      setActiveConvId(tempConvId);
-      setNewThreadListing(null);
-    } else if (initialConvId) {
-      setConversations((prev) =>
-        prev.map((c) => {
-          if (c.id === initialConvId) {
-            return {
-              ...c,
-              lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
-              lastMessageTime: nowIso,
-              updatedAt: nowIso,
-              messages: [...c.messages, optimisticMsg],
-            };
-          }
-          return c;
-        }),
-      );
-    }
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id === activeConvId) {
+          return {
+            ...c,
+            lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
+            lastMessageTime: nowIso,
+            updatedAt: nowIso,
+            messages: [...c.messages, optimisticMsg],
+          };
+        }
+        return c;
+      }),
+    );
 
     let storagePath: string | undefined;
     let fileName: string | undefined;
-    let actualConvId = initialConvId;
 
-    // If starting a new thread with an attachment, ensure conversation row exists first
-    // so the storage RLS policy allows uploading into <convId>/<filename>
-    if (file && isStartingNewThread && targetListingId) {
-      const ensured = await ensureConversationAction(targetListingId);
-      if (!ensured.ok || !ensured.conversationId) {
-        setIsSending(false);
-        setNotice(ensured.message || "Failed to start conversation.");
-        return;
-      }
-      actualConvId = ensured.conversationId;
-    }
-
-    if (file && actualConvId) {
+    if (file) {
       const supabase = createClient();
       const uploadRes = await uploadChatAttachment(
         supabase,
-        actualConvId,
+        activeConvId,
         file,
       );
       if (!uploadRes.ok) {
@@ -617,11 +541,7 @@ export default function RenterMessagesView({
         failedFilesRef.current.set(tempId, file);
         setConversations((prev) =>
           prev.map((c) => {
-            if (
-              c.id === initialConvId ||
-              c.id === tempConvId ||
-              c.id === actualConvId
-            ) {
+            if (c.id === activeConvId) {
               return {
                 ...c,
                 messages: c.messages.map((m) =>
@@ -641,35 +561,18 @@ export default function RenterMessagesView({
     }
 
     try {
-      const result = await sendMessageAction(
-        isStartingNewThread && targetListingId && !file
-          ? {
-              listingId: targetListingId,
-              content: text,
-              storagePath,
-              fileName,
-            }
-          : {
-              conversationId:
-                actualConvId && !actualConvId.startsWith("temp-conv-")
-                  ? actualConvId
-                  : undefined,
-              listingId: isStartingNewThread ? targetListingId : undefined,
-              content: text,
-              storagePath,
-              fileName,
-            },
-      );
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: text,
+        storagePath,
+        fileName,
+      });
 
       if (!result.ok) {
         if (file) failedFilesRef.current.set(tempId, file);
         setConversations((prev) =>
           prev.map((c) => {
-            if (
-              c.id === initialConvId ||
-              c.id === tempConvId ||
-              c.id === actualConvId
-            ) {
+            if (c.id === activeConvId) {
               return {
                 ...c,
                 messages: c.messages.map((m) =>
@@ -684,7 +587,7 @@ export default function RenterMessagesView({
         return;
       }
 
-      const { message: realMsg, conversationId: returnedConvId } = result.data;
+      const { message: realMsg } = result.data;
 
       // Fetch signed URL for uploaded attachment
       let signedFileUrl: string | undefined = filePreviewUrl || undefined;
@@ -695,15 +598,9 @@ export default function RenterMessagesView({
 
       setConversations((prev) =>
         prev.map((c) => {
-          if (
-            c.id === initialConvId ||
-            c.id === tempConvId ||
-            c.id === actualConvId ||
-            c.id === returnedConvId
-          ) {
+          if (c.id === activeConvId) {
             return {
               ...c,
-              id: returnedConvId,
               lastMessage:
                 realMsg.content ||
                 (realMsg.file_name
@@ -732,23 +629,12 @@ export default function RenterMessagesView({
           return c;
         }),
       );
-      setActiveConvId(returnedConvId);
-      window.history.replaceState(
-        null,
-        "",
-        `/dashboard/renter/messages?conversation=${returnedConvId}`,
-      );
-      router.refresh();
     } catch (err) {
       console.error("Send message error:", err);
       if (file) failedFilesRef.current.set(tempId, file);
       setConversations((prev) =>
         prev.map((c) => {
-          if (
-            c.id === initialConvId ||
-            c.id === tempConvId ||
-            c.id === actualConvId
-          ) {
+          if (c.id === activeConvId) {
             return {
               ...c,
               messages: c.messages.map((m) =>
@@ -903,19 +789,7 @@ export default function RenterMessagesView({
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
-  const showNewThreadInList =
-    isNewThread &&
-    Boolean(newThreadListing) &&
-    (!searchQuery.trim() ||
-      newThreadListing?.landlord.name
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase()) ||
-      newThreadListing?.title
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase()));
-
-  const hasNoConversations =
-    visibleConversations.length === 0 && !showNewThreadInList;
+  const hasNoConversations = visibleConversations.length === 0;
 
   return (
     <div className="flex h-[calc(100vh-8rem)] w-full overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
@@ -978,106 +852,74 @@ export default function RenterMessagesView({
               </p>
             </div>
           ) : (
-            <>
-              {showNewThreadInList && newThreadListing && (
+            visibleConversations.map((conv) => {
+              const isSelected = conv.id === activeConvId && !isNewThread;
+              const isPinned = pinnedConvIds.includes(conv.id);
+
+              return (
                 <div
-                  onClick={() => {
-                    setActiveConvId(null);
-                  }}
-                  className="group relative flex cursor-pointer items-start gap-3 rounded-2xl bg-purple-50 p-3 ring-1 ring-purple-600/30 transition-colors dark:bg-purple-950/30"
+                  key={conv.id}
+                  onClick={() => handleSelectConv(conv.id)}
+                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                  className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
+                    isSelected
+                      ? "bg-purple-50 dark:bg-purple-950/30"
+                      : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
+                  }`}
                 >
+                  {/* Avatar */}
                   <div className="relative shrink-0">
                     <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
-                      {getAvatarInitials(newThreadListing.landlord.name)}
+                      {getAvatarInitials(conv.otherParty.name)}
                     </div>
+                    {conv.unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
+                        {conv.unreadCount}
+                      </span>
+                    )}
                   </div>
+
+                  {/* Info */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {newThreadListing.landlord.name}
-                      </span>
-                      <span className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold text-purple-700 dark:bg-purple-900/60 dark:text-purple-300">
-                        New Thread
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                      Inquiring about {newThreadListing.title}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-zinc-400 italic dark:text-zinc-500">
-                      Send a message to start chatting...
-                    </p>
-                  </div>
-                </div>
-              )}
-              {visibleConversations.map((conv) => {
-                const isSelected = conv.id === activeConvId && !isNewThread;
-                const isPinned = pinnedConvIds.includes(conv.id);
-
-                return (
-                  <div
-                    key={conv.id}
-                    onClick={() => handleSelectConv(conv.id)}
-                    onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                    className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
-                      isSelected
-                        ? "bg-purple-50 dark:bg-purple-950/30"
-                        : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
-                    }`}
-                  >
-                    {/* Avatar */}
-                    <div className="relative shrink-0">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
-                        {getAvatarInitials(conv.otherParty.name)}
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                          {conv.otherParty.name}
+                        </span>
+                        {isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
+                        )}
                       </div>
-                      {conv.unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
-                          {conv.unreadCount}
+                      {conv.lastMessageTime && (
+                        <span
+                          suppressHydrationWarning
+                          className="shrink-0 text-[10px] text-zinc-400"
+                        >
+                          {formatRelativeTime(conv.lastMessageTime)}
                         </span>
                       )}
                     </div>
 
-                    {/* Info */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                            {conv.otherParty.name}
-                          </span>
-                          {isPinned && (
-                            <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
-                          )}
-                        </div>
-                        {conv.lastMessageTime && (
-                          <span
-                            suppressHydrationWarning
-                            className="shrink-0 text-[10px] text-zinc-400"
-                          >
-                            {formatRelativeTime(conv.lastMessageTime)}
-                          </span>
-                        )}
-                      </div>
-
-                      {conv.listing && (
-                        <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                          <Building className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{conv.listing.title}</span>
-                        </p>
-                      )}
-
-                      <p
-                        className={`truncate text-xs ${
-                          conv.unreadCount > 0
-                            ? "font-bold text-zinc-900 dark:text-zinc-100"
-                            : "text-zinc-500 dark:text-zinc-400"
-                        }`}
-                      >
-                        {conv.lastMessage || "No messages yet"}
+                    {conv.listing && (
+                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                        <Building className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{conv.listing.title}</span>
                       </p>
-                    </div>
+                    )}
+
+                    <p
+                      className={`truncate text-xs ${
+                        conv.unreadCount > 0
+                          ? "font-bold text-zinc-900 dark:text-zinc-100"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {conv.lastMessage || "No messages yet"}
+                    </p>
                   </div>
-                );
-              })}
-            </>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -1151,82 +993,21 @@ export default function RenterMessagesView({
 
             {/* Message Input Form */}
             <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-              {/* Attachment Preview */}
-              {selectedFile && (
-                <div className="mb-2 flex items-center justify-between rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
-                  <div className="flex items-center gap-2 truncate">
-                    {filePreviewUrl ? (
-                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-purple-200 dark:border-purple-800">
-                        <Image
-                          src={filePreviewUrl}
-                          alt="Preview"
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <FileText className="h-5 w-5 shrink-0 text-red-500" />
-                    )}
-                    <div className="min-w-0 truncate">
-                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                        {selectedFile.name}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleRemoveFile}
-                    className="rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
-                    title="Remove attachment"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-              {fileError && (
-                <div className="mb-2 text-xs text-rose-600 dark:text-rose-400">
-                  {fileError}
-                </div>
-              )}
               <form
                 onSubmit={handleSendMessage}
                 className="flex items-center gap-2"
               >
                 <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileSelect}
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSending}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  title="Attach photo or PDF document"
-                >
-                  <Paperclip className="h-4 w-4" />
-                </button>
-                <input
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder={
-                    selectedFile
-                      ? "Add a caption (optional)..."
-                      : "Type your message..."
-                  }
+                  placeholder="Type your message..."
                   disabled={isSending}
                   className="h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
-                  disabled={(!inputText.trim() && !selectedFile) || isSending}
+                  disabled={!inputText.trim() || isSending}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />

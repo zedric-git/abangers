@@ -37,8 +37,14 @@ describe("sendMessage", () => {
   it("sends first message via rpc send_first_message", async () => {
     const fakeRpc = vi.fn().mockResolvedValue({
       data: {
+        id: "m-100",
         conversation_id: CONV_ID,
-        message_id: "m-100",
+        sender_id: USER_ID,
+        content: "First message",
+        storage_path: null,
+        file_name: null,
+        read_at: null,
+        created_at: "2026-11-29T12:00:00Z",
       },
       error: null,
     });
@@ -60,8 +66,6 @@ describe("sendMessage", () => {
     expect(fakeRpc).toHaveBeenCalledWith("send_first_message", {
       p_listing_id: LISTING_ID,
       p_content: "First message",
-      p_storage_path: null,
-      p_file_name: null,
     });
   });
 

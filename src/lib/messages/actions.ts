@@ -65,62 +65,6 @@ export async function markMessagesAsReadAction(
 }
 
 /**
- * Ensures a conversation row exists between the signed-in renter and listing's landlord.
- * Used so the storage RLS policy can verify conversation membership when uploading attachments (#329).
- */
-export async function ensureConversationAction(
-  listingId: string,
-): Promise<{ ok: boolean; conversationId?: string; message?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { ok: false, message: "Not signed in." };
-  }
-
-  // Check if conversation already exists
-  const { data: existing } = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("listing_id", listingId)
-    .eq("renter_id", user.id)
-    .maybeSingle();
-
-  if (existing?.id) {
-    return { ok: true, conversationId: existing.id };
-  }
-
-  // Fetch listing landlord
-  const { data: listing, error: listError } = await supabase
-    .from("listings")
-    .select("landlord_id")
-    .eq("id", listingId)
-    .maybeSingle();
-
-  if (listError || !listing) {
-    return { ok: false, message: "Listing not found." };
-  }
-
-  const { data: created, error: createError } = await supabase
-    .from("conversations")
-    .insert({
-      listing_id: listingId,
-      renter_id: user.id,
-      landlord_id: listing.landlord_id,
-    })
-    .select("id")
-    .single();
-
-  if (createError || !created) {
-    return { ok: false, message: "Could not initialize conversation." };
-  }
-
-  return { ok: true, conversationId: created.id };
-}
-
-/**
  * Creates a 10-minute short-lived signed URL for an attachment in chat-attachments.
  */
 export async function getAttachmentSignedUrlAction(

@@ -16,7 +16,7 @@
 --      - Message must have non-empty text OR an attachment.
 --      - If attachment is present, file_name is required.
 --      - storage_path must match conversation_id folder.
---   5. Updates `send_first_message` function to accept optional attachment parameters.
+--   5. Updates `notify_on_message_event` to handle attachment-only notifications.
 
 
 -- ── 1. The chat-attachments bucket ──────────────────────────────────────────
@@ -97,82 +97,73 @@ alter table public.messages
   );
 
 
--- ── 4. Atomic send_first_message function ────────────────────────────────────
+-- ── 4. Update message notification trigger ──────────────────────────────────
 
-drop function if exists public.send_first_message(uuid, text);
-drop function if exists public.send_first_message(uuid, text, text, text);
-
-create or replace function public.send_first_message(
-  p_listing_id uuid,
-  p_content text default null,
-  p_storage_path text default null,
-  p_file_name text default null
-)
-returns jsonb
+create or replace function public.notify_on_message_event()
+returns trigger
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
-  v_caller_id uuid;
-  v_caller_role text;
+  v_renter_id uuid;
   v_landlord_id uuid;
-  v_conversation_id uuid;
-  v_message_id uuid;
+  v_recipient_id uuid;
+  v_link text;
+  v_sender_name text;
+  v_preview text;
 begin
-  v_caller_id := auth.uid();
-  if v_caller_id is null then
-    raise exception 'Not signed in' using errcode = '42501';
+  -- Skip during database seeding and migrations when there is no authenticated caller
+  if auth.uid() is null then
+    return new;
   end if;
 
-  select role into v_caller_role
-  from public.profiles
-  where id = v_caller_id;
-
-  if v_caller_role is distinct from 'renter' then
-    raise exception 'Only renters can start conversations' using errcode = '42501';
-  end if;
-
-  select landlord_id into v_landlord_id
-  from public.listings
-  where id = p_listing_id;
-
-  if v_landlord_id is null then
-    raise exception 'Listing not found' using errcode = '23503';
-  end if;
-
-  -- Find existing or create new conversation
-  select id into v_conversation_id
+  select renter_id, landlord_id into v_renter_id, v_landlord_id
   from public.conversations
-  where listing_id = p_listing_id and renter_id = v_caller_id;
+  where id = new.conversation_id;
 
-  if v_conversation_id is null then
-    insert into public.conversations (listing_id, renter_id, landlord_id)
-    values (p_listing_id, v_caller_id, v_landlord_id)
-    returning id into v_conversation_id;
+  if not found then
+    return new;
   end if;
 
-  -- Insert the first message
-  insert into public.messages (
-    conversation_id,
-    sender_id,
-    content,
-    storage_path,
-    file_name
-  ) values (
-    v_conversation_id,
-    v_caller_id,
-    coalesce(p_content, ''),
-    p_storage_path,
-    p_file_name
-  )
-  returning id into v_message_id;
+  if new.sender_id = v_renter_id then
+    v_recipient_id := v_landlord_id;
+    v_link := '/dashboard/landlord/messages';
+  elsif new.sender_id = v_landlord_id then
+    v_recipient_id := v_renter_id;
+    v_link := '/dashboard/renter/messages';
+  else
+    return new;
+  end if;
 
-  return jsonb_build_object(
-    'conversation_id', v_conversation_id,
-    'message_id', v_message_id
+  select full_name into v_sender_name
+  from public.profiles
+  where id = new.sender_id;
+
+  if new.content is not null and btrim(new.content) <> '' then
+    v_preview := substring(btrim(new.content) from 1 for 150);
+  elsif new.file_name is not null and new.file_name ~* '\.(jpe?g|jpe|jfif|png|webp)$' then
+    v_preview := 'Sent a photo';
+  else
+    v_preview := 'Sent an attachment';
+  end if;
+
+  insert into public.notifications (
+    user_id,
+    type,
+    title,
+    message,
+    link,
+    read
+  ) values (
+    v_recipient_id,
+    'message_new',
+    'New Message',
+    left(format('%s: %s', coalesce(v_sender_name, 'New message'), v_preview), 1000),
+    v_link,
+    false
   );
+
+  return new;
 end;
 $$;
-
-grant execute on function public.send_first_message(uuid, text, text, text) to authenticated;

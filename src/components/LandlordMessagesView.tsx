@@ -195,15 +195,10 @@ export default function LandlordMessagesView({
   useEffect(() => {
     const timer = setTimeout(() => {
       setPinnedConvIds(loadStoredPinnedIds(currentUserId));
-      const deleted = loadStoredDeletedIds(currentUserId);
-      setDeletedConvIds(deleted);
-      if (activeConvId && deleted.includes(activeConvId)) {
-        const remaining = conversations.filter((c) => !deleted.includes(c.id));
-        setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
-      }
+      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
     }, 0);
     return () => clearTimeout(timer);
-  }, [currentUserId, activeConvId, conversations]);
+  }, [currentUserId]);
 
   // Right-click context menu
   const [contextMenu, setContextMenu] = useState<{
@@ -341,9 +336,7 @@ export default function LandlordMessagesView({
   }, [currentUserId, router]);
 
   // Active conversation state
-  const activeConv = conversations.find(
-    (c) => c.id === activeConvId && !deletedConvIds.includes(c.id),
-  );
+  const activeConv = conversations.find((c) => c.id === activeConvId);
 
   // Notice is only shown if not dismissed AND if we don't have a matching active conversation
   const displayNotice =
@@ -361,9 +354,7 @@ export default function LandlordMessagesView({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversations, activeConvId]);
 
-  const totalUnread = conversations
-    .filter((c) => !deletedConvIds.includes(c.id))
-    .reduce((acc, c) => acc + c.unreadCount, 0);
+  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Context menu handlers
   const handleContextMenu = (e: React.MouseEvent, convId: string) => {
@@ -401,43 +392,11 @@ export default function LandlordMessagesView({
       return next;
     });
     if (activeConvId === convId) {
-      const remaining = conversations.filter(
-        (c) => c.id !== convId && !deletedConvIds.includes(c.id),
-      );
+      const remaining = conversations.filter((c) => c.id !== convId);
       setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
     }
     setDeleteModalConv(null);
   };
-
-  // Mark active conversation messages as read and revalidate layout badge
-  useEffect(() => {
-    if (!activeConvId) return;
-    const targetConv = conversations.find((c) => c.id === activeConvId);
-    if (targetConv && targetConv.unreadCount > 0) {
-      markMessagesAsReadAction(activeConvId)
-        .then((res) => {
-          if (res.ok) {
-            setConversations((prev) =>
-              prev.map((c) =>
-                c.id === activeConvId
-                  ? {
-                      ...c,
-                      unreadCount: 0,
-                      messages: c.messages.map((m) =>
-                        !m.isMe
-                          ? { ...m, readAt: new Date().toISOString() }
-                          : m,
-                      ),
-                    }
-                  : c,
-              ),
-            );
-            router.refresh();
-          }
-        })
-        .catch(console.error);
-    }
-  }, [activeConvId, conversations, router]);
 
   // Handle conversation selection
   const handleSelectConv = (id: string) => {
@@ -463,11 +422,7 @@ export default function LandlordMessagesView({
             : c,
         ),
       );
-      markMessagesAsReadAction(id)
-        .then((res) => {
-          if (res.ok) router.refresh();
-        })
-        .catch(console.error);
+      markMessagesAsReadAction(id).catch(console.error);
     }
   };
 
