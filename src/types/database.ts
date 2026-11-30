@@ -333,28 +333,34 @@ export type Database = {
       };
       messages: {
         Row: {
-          content: string;
+          content: string | null;
           conversation_id: string;
           created_at: string;
+          file_name: string | null;
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path: string | null;
         };
         Insert: {
-          content: string;
+          content?: string | null;
           conversation_id: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id: string;
+          storage_path?: string | null;
         };
         Update: {
-          content?: string;
+          content?: string | null;
           conversation_id?: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id?: string;
+          storage_path?: string | null;
         };
         Relationships: [
           {
@@ -494,7 +500,12 @@ export type Database = {
     };
     Functions: {
       send_first_message: {
-        Args: { p_content?: string; p_listing_id: string };
+        Args: {
+          p_content?: string | null;
+          p_listing_id: string;
+          p_storage_path?: string | null;
+          p_file_name?: string | null;
+        };
         Returns: {
           content: string;
           conversation_id: string;
@@ -502,6 +513,8 @@ export type Database = {
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path?: string | null;
+          file_name?: string | null;
         };
         SetofOptions: {
           from: "*";

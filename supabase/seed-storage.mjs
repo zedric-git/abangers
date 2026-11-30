@@ -220,3 +220,14 @@ for (const [email, { supabase, userId }] of [
     `seed-storage: set the sample photo on ${updated.length} of ${email}'s seed listings`,
   );
 }
+
+// ── 3. Seed chat attachment for Conversation 1 (#329) ─────────────────
+const CHAT_ATTACHMENTS_BUCKET = "chat-attachments";
+const SEED_CONVERSATION_1 = "e1b2c3d4-0000-4000-8000-000000000001";
+const sampleChatAttachmentPath = `${SEED_CONVERSATION_1}/sample-attachment.jpg`;
+await uploadSample(
+  landlord1.supabase,
+  CHAT_ATTACHMENTS_BUCKET,
+  sampleChatAttachmentPath,
+  LISTING_PHOTO_FILE,
+);
