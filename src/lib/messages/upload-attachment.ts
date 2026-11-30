@@ -38,8 +38,9 @@ export async function uploadChatAttachment(
     return { ok: false, message: msg, error: msg };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (!ALLOWED_ATTACHMENT_MIME_TYPES.includes(file.type as any)) {
+  if (
+    !(ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)
+  ) {
     const msg =
       "Only JPEG, PNG, WebP images and PDF documents are allowed as attachments.";
     return { ok: false, message: msg, error: msg };

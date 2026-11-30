@@ -183,6 +183,16 @@ describe("chat-attachments storage upload policies", () => {
   });
 });
 
+/** Whether `path` is in the bucket, as far as `client` can see. */
+async function isInBucket(client: SupabaseClient, path: string) {
+  const slash = path.lastIndexOf("/");
+  const { data, error } = await client.storage
+    .from(BUCKET)
+    .list(path.slice(0, slash));
+  if (error) throw error;
+  return data.some((file) => file.name === path.slice(slash + 1));
+}
+
 describe("chat-attachments storage read and signed link policies", () => {
   let renterA: SeedUser;
   let landlordA: SeedUser;
@@ -197,21 +207,15 @@ describe("chat-attachments storage read and signed link policies", () => {
       signedInAs(RENTER_B_EMAIL),
       signedInAs(LANDLORD_B_EMAIL),
     ]);
-  });
 
-  it("both participants can create signed links and download files", async () => {
-    // Check if seed file is present
-    const { data: files } = await landlordA.client.storage
-      .from(BUCKET)
-      .list(SEED_CONVERSATION_1);
-
-    const hasSeedFile = files?.some((f) => f.name === "sample-attachment.jpg");
-    if (!hasSeedFile) {
+    if (!(await isInBucket(landlordA.client, samplePath))) {
       throw new Error(
         `${samplePath} isn't in the ${BUCKET} bucket. Run: npm run db:seed`,
       );
     }
+  });
 
+  it("both participants can create signed links and download files", async () => {
     // Participant A (renter) can create a signed link and fetch it
     const { data: renterSigned, error: renterSignError } =
       await renterA.client.storage
@@ -235,7 +239,44 @@ describe("chat-attachments storage read and signed link policies", () => {
     expect(landlordFetchRes.status).toBe(200);
   });
 
-  it("third parties and anonymous users cannot list or download conversation attachments", async () => {
+  it("participants cannot replace attachments (upsert gives 403, upload without upsert gives 409)", async () => {
+    // Both need an update policy, which this bucket doesn't have ("403").
+    const { error: upsertError } = await renterA.client.storage
+      .from(BUCKET)
+      .upload(samplePath, tinyJpeg(), { upsert: true });
+    expect(upsertError?.statusCode).toBe("403");
+
+    const { error: updateError } = await renterA.client.storage
+      .from(BUCKET)
+      .update(samplePath, tinyJpeg());
+    expect(updateError?.statusCode).toBe("403");
+
+    const { error: uploadError } = await renterA.client.storage
+      .from(BUCKET)
+      .upload(samplePath, tinyJpeg());
+    expect(uploadError?.statusCode).toBe("409");
+  });
+
+  it("participants cannot remove attachments", async () => {
+    try {
+      // No delete policy: Storage finds nothing it's allowed to delete, so
+      // it removes nothing and returns an empty list (not an error).
+      const { data, error } = await renterA.client.storage
+        .from(BUCKET)
+        .remove([samplePath]);
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+      expect(await isInBucket(renterA.client, samplePath)).toBe(true);
+    } finally {
+      if (!(await isInBucket(renterA.client, samplePath))) {
+        await renterA.client.storage
+          .from(BUCKET)
+          .upload(samplePath, tinyJpeg());
+      }
+    }
+  });
+
+  it("third parties and anonymous users cannot list, download, or create signed links for conversation attachments", async () => {
     // Third-party renter gets empty list (RLS hides files)
     const { data: renterFiles } = await renterB.client.storage
       .from(BUCKET)
@@ -269,5 +310,24 @@ describe("chat-attachments storage read and signed link policies", () => {
       .storage.from(BUCKET)
       .download(samplePath);
     expect(anonDownErr).not.toBeNull();
+
+    // Third parties and anonymous users cannot create signed links
+    const { data: renterSigned, error: renterSignErr } =
+      await renterB.client.storage.from(BUCKET).createSignedUrl(samplePath, 60);
+    expect(renterSignErr).not.toBeNull();
+    expect(renterSigned?.signedUrl).toBeFalsy();
+
+    const { data: landlordSigned, error: landlordSignErr } =
+      await landlordB.client.storage
+        .from(BUCKET)
+        .createSignedUrl(samplePath, 60);
+    expect(landlordSignErr).not.toBeNull();
+    expect(landlordSigned?.signedUrl).toBeFalsy();
+
+    const { data: anonSigned, error: anonSignErr } = await newClient()
+      .storage.from(BUCKET)
+      .createSignedUrl(samplePath, 60);
+    expect(anonSignErr).not.toBeNull();
+    expect(anonSigned?.signedUrl).toBeFalsy();
   });
 });

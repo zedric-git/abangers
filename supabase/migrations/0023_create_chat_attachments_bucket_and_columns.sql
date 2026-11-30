@@ -4,6 +4,8 @@
 -- in their chat messages (Issue #329). The files are stored in a private bucket,
 -- accessible only to the two participants of the conversation via short-lived signed URLs.
 --
+-- Plan: https://github.com/zedric-git/abangers/issues/329#issuecomment-7268003825
+--
 -- WHAT THIS DOES:
 --   1. Creates the private storage bucket `chat-attachments` with a 10 MB size limit
 --      and allowed MIME types: JPEG, PNG, WebP, and PDF.
@@ -13,10 +15,26 @@
 --      - No UPDATE or DELETE policies (files cannot be replaced or deleted).
 --   3. Adds `storage_path` and `file_name` columns to `public.messages`.
 --   4. Updates CHECK constraints on `public.messages`:
---      - Message must have non-empty text OR an attachment.
---      - If attachment is present, file_name is required.
---      - storage_path must match conversation_id folder.
---   5. Updates `notify_on_message_event` to handle attachment-only notifications.
+--      - Message must have non-empty text OR an attachment (message_has_content_or_attachment).
+--      - If text is present, at most 2,000 characters (message_content_length).
+--      - If attachment is present, file_name is required (message_attachment_requires_filename).
+--      - storage_path must match conversation_id folder (message_storage_path_in_conversation).
+--   5. Updates `notify_on_message_event` to handle attachment-only notifications:
+--      quotes text preview if present, "Sent a photo" for image extensions, or "Sent an attachment".
+--
+-- ERRORS THE APP WILL SEE (for upload-attachment.ts, send-message.ts and loader.ts):
+--   Storage (chat-attachments):
+--     413  Payload Too Large: file exceeds the 10 MB limit.
+--     415  Unsupported Media Type: file type is not JPEG, PNG, WebP, or PDF.
+--     403  Forbidden: caller is not a participant in the conversation folder,
+--          uploading outside a folder, or trying to replace/delete a file (upsert: true).
+--     404  Not Found: file does not exist, or caller is a third party / anon (RLS hides it).
+--     409  Conflict: uploading without upsert to a path that already has a file.
+--   Database (public.messages):
+--     23514  CHECK constraint violation: empty text without attachment, content > 2,000 chars,
+--            attachment without file_name, or storage_path outside conversation folder.
+--     42501  RLS violation: caller is not a participant in the conversation.
+--     23503  Foreign key violation: invalid conversation_id or sender_id.
 
 
 -- ── 1. The chat-attachments bucket ──────────────────────────────────────────

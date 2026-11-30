@@ -34,6 +34,11 @@ import {
 } from "@/lib/messages/persistence";
 import { createClient } from "@/lib/supabase/client";
 
+import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
+  MAX_ATTACHMENT_SIZE,
+} from "@/lib/validations/message";
+
 interface LandlordMessagesViewProps {
   initialConversations: ConversationItem[];
   initialActiveConversationId?: string;
@@ -43,18 +48,15 @@ interface LandlordMessagesViewProps {
 }
 
 function isImageAttachment(fileName?: string | null): boolean {
-  if (!fileName) return true;
+  if (!fileName) return false;
   return /\.(jpe?g|jpe|jfif|png|webp)$/i.test(fileName);
 }
 
 function getAttachmentLabel(fileName?: string | null): string {
-  if (!fileName) return "Document";
+  if (!fileName) return "Attachment";
   const ext = fileName.split(".").pop()?.toLowerCase();
   if (ext === "pdf") return "PDF Document";
-  if (ext === "doc" || ext === "docx") return "Word Document";
-  if (ext === "xls" || ext === "xlsx") return "Spreadsheet";
-  if (ext === "ppt" || ext === "pptx") return "Presentation";
-  return ext ? `${ext.toUpperCase()} File` : "Document";
+  return "Attachment";
 }
 
 function createTempMessageId(): string {
@@ -142,19 +144,13 @@ export default function LandlordMessagesView({
     };
   }, []);
 
-  const ALLOWED_MIME_TYPES = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf",
-  ];
-  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+    if (
+      !(ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)
+    ) {
       setFileError(
         "Only JPEG, PNG, WebP images and PDF documents are allowed.",
       );
@@ -162,7 +158,7 @@ export default function LandlordMessagesView({
       return;
     }
 
-    if (file.size > MAX_FILE_SIZE) {
+    if (file.size > MAX_ATTACHMENT_SIZE) {
       setFileError("File size must be 10 MB or less.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
@@ -310,9 +306,7 @@ export default function LandlordMessagesView({
                 const isActive = activeConvIdRef.current === c.id;
                 const lastPreview =
                   newMsg.content ||
-                  (newMsg.fileName
-                    ? `Attachment: ${newMsg.fileName}`
-                    : "Attachment");
+                  (newMsg.fileName ? `📎 ${newMsg.fileName}` : "📎 Attachment");
                 return {
                   ...c,
                   lastMessage: lastPreview,
@@ -433,15 +427,13 @@ export default function LandlordMessagesView({
     const file = selectedFile;
     if ((!text && !file) || isSending || !activeConvId) return;
 
+    const previewUrl = filePreviewUrl;
     setIsSending(true);
     setInputText("");
     setSelectedFile(null);
     setFileError(null);
+    setFilePreviewUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    if (filePreviewUrl) {
-      URL.revokeObjectURL(filePreviewUrl);
-      setFilePreviewUrl(null);
-    }
 
     const tempId = createTempMessageId();
     const nowIso = getNowIso();
@@ -454,7 +446,7 @@ export default function LandlordMessagesView({
       readAt: null,
       createdAt: nowIso,
       fileName: file?.name,
-      fileUrl: filePreviewUrl || undefined,
+      fileUrl: previewUrl || undefined,
     };
 
     setConversations((prev) =>
@@ -462,7 +454,7 @@ export default function LandlordMessagesView({
         if (c.id === activeConvId) {
           return {
             ...c,
-            lastMessage: text || (file ? `Attachment: ${file.name}` : ""),
+            lastMessage: text || (file ? `📎 ${file.name}` : ""),
             lastMessageTime: nowIso,
             updatedAt: nowIso,
             messages: [...c.messages, optimisticMsg],
@@ -521,7 +513,9 @@ export default function LandlordMessagesView({
               return {
                 ...c,
                 messages: c.messages.map((m) =>
-                  m.id === tempId ? { ...m, failed: true } : m,
+                  m.id === tempId
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
                 ),
               };
             }
@@ -532,9 +526,14 @@ export default function LandlordMessagesView({
         return;
       }
 
+      if (previewUrl && previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      failedFilesRef.current.delete(tempId);
+
       const { message: realMsg } = result.data;
-      let signedFileUrl: string | undefined = filePreviewUrl || undefined;
-      if (realMsg.storage_path) {
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
+      if (realMsg.storage_path && !signedFileUrl) {
         const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
         if (url) signedFileUrl = url;
       }
@@ -544,6 +543,13 @@ export default function LandlordMessagesView({
           if (c.id === activeConvId) {
             return {
               ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
               messages: c.messages.map((m) =>
                 m.id === tempId
                   ? {
@@ -574,7 +580,9 @@ export default function LandlordMessagesView({
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === tempId ? { ...m, failed: true } : m,
+                m.id === tempId
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
               ),
             };
           }
@@ -610,7 +618,6 @@ export default function LandlordMessagesView({
       }
       storagePath = uploadRes.storagePath;
       fileName = uploadRes.fileName;
-      failedFilesRef.current.delete(msg.id);
     }
 
     setConversations((prev) =>
@@ -619,7 +626,9 @@ export default function LandlordMessagesView({
           return {
             ...c,
             messages: c.messages.map((m) =>
-              m.id === msg.id ? { ...m, failed: false } : m,
+              m.id === msg.id
+                ? { ...m, failed: false, storagePath, fileName }
+                : m,
             ),
           };
         }
@@ -642,7 +651,9 @@ export default function LandlordMessagesView({
               return {
                 ...c,
                 messages: c.messages.map((m) =>
-                  m.id === msg.id ? { ...m, failed: true } : m,
+                  m.id === msg.id
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
                 ),
               };
             }
@@ -653,8 +664,13 @@ export default function LandlordMessagesView({
         return;
       }
 
+      if (msg.fileUrl && msg.fileUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(msg.fileUrl);
+      }
+      failedFilesRef.current.delete(msg.id);
+
       const { message: realMsg } = result.data;
-      let signedFileUrl: string | undefined = msg.fileUrl || undefined;
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
       if (realMsg.storage_path && !signedFileUrl) {
         const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
         if (url) signedFileUrl = url;
@@ -665,6 +681,13 @@ export default function LandlordMessagesView({
           if (c.id === activeConvId) {
             return {
               ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
               messages: c.messages.map((m) =>
                 m.id === msg.id
                   ? {
@@ -694,7 +717,9 @@ export default function LandlordMessagesView({
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === msg.id ? { ...m, failed: true } : m,
+                m.id === msg.id
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
               ),
             };
           }
@@ -704,6 +729,87 @@ export default function LandlordMessagesView({
       setNotice("We couldn't send your message. Please try again.");
     } finally {
       setIsSending(false);
+    }
+  };
+
+  // Refresh photo signed URL when expired (e.g. after 10 minutes)
+  const handleImageError = async (
+    messageId: string,
+    storagePath?: string | null,
+  ) => {
+    if (!storagePath) return;
+    try {
+      const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+      if (freshUrl) {
+        setConversations((prev) =>
+          prev.map((c) => ({
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === messageId ? { ...m, fileUrl: freshUrl } : m,
+            ),
+          })),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to refresh image signed URL:", err);
+    }
+  };
+
+  // Open photo in new tab with a fresh signed URL
+  const handleOpenPhoto = async (
+    e: React.MouseEvent,
+    storagePath?: string | null,
+    currentUrl?: string | null,
+  ) => {
+    e.preventDefault();
+    if (currentUrl && currentUrl.startsWith("blob:")) {
+      window.open(currentUrl, "_blank");
+      return;
+    }
+    if (storagePath) {
+      try {
+        const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+        if (freshUrl) {
+          window.open(freshUrl, "_blank");
+          return;
+        }
+      } catch (err) {
+        console.error("Failed to generate fresh photo URL:", err);
+      }
+    }
+    if (currentUrl) {
+      window.open(currentUrl, "_blank");
+    }
+  };
+
+  // Download document with a fresh signed URL
+  const handleDownloadDocument = async (
+    e: React.MouseEvent,
+    storagePath?: string | null,
+    currentUrl?: string | null,
+    fileName?: string | null,
+  ) => {
+    e.preventDefault();
+    let urlToOpen = currentUrl;
+    if (storagePath) {
+      try {
+        const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+        if (freshUrl) {
+          urlToOpen = freshUrl;
+        }
+      } catch (err) {
+        console.error("Failed to generate fresh document URL:", err);
+      }
+    }
+    if (urlToOpen) {
+      const link = document.createElement("a");
+      link.href = urlToOpen;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      if (fileName) link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
   };
 
@@ -965,6 +1071,9 @@ export default function LandlordMessagesView({
                                   href={m.fileUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={(e) =>
+                                    handleOpenPhoto(e, m.storagePath, m.fileUrl)
+                                  }
                                   className="relative block overflow-hidden rounded-xl border border-black/10 bg-black/5 hover:opacity-90 dark:border-white/10 dark:bg-white/5"
                                 >
                                   <Image
@@ -973,6 +1082,9 @@ export default function LandlordMessagesView({
                                     width={320}
                                     height={240}
                                     unoptimized
+                                    onError={() =>
+                                      handleImageError(m.id, m.storagePath)
+                                    }
                                     className="max-h-60 w-auto rounded-xl object-contain"
                                   />
                                 </a>
@@ -984,6 +1096,14 @@ export default function LandlordMessagesView({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   download={m.fileName || "document"}
+                                  onClick={(e) =>
+                                    handleDownloadDocument(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                      m.fileName,
+                                    )
+                                  }
                                   className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${
                                     isMe
                                       ? "bg-purple-700/70 text-white hover:bg-purple-700"
@@ -1126,8 +1246,8 @@ export default function LandlordMessagesView({
             <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
               {/* Attachment Preview */}
               {selectedFile && (
-                <div className="mb-2 flex items-center justify-between rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
-                  <div className="flex items-center gap-2 truncate">
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     {filePreviewUrl ? (
                       <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-purple-200 dark:border-purple-800">
                         <Image
@@ -1141,7 +1261,7 @@ export default function LandlordMessagesView({
                     ) : (
                       <FileText className="h-5 w-5 shrink-0 text-red-500" />
                     )}
-                    <div className="min-w-0 truncate">
+                    <div className="min-w-0 flex-1 truncate">
                       <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
                         {selectedFile.name}
                       </p>
@@ -1153,7 +1273,7 @@ export default function LandlordMessagesView({
                   <button
                     type="button"
                     onClick={handleRemoveFile}
-                    className="rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
+                    className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
                     title="Remove attachment"
                   >
                     <X className="h-4 w-4" />
