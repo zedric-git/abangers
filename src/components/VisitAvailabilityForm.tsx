@@ -260,6 +260,26 @@ export function VisitAvailabilityForm({
   const [invalidHoursModalOpen, setInvalidHoursModalOpen] = useState(false);
   const invalidHoursConfirmRef = useRef<HTMLButtonElement>(null);
 
+  const [savedOverride, setSavedOverride] =
+    useState<VisitAvailabilityInput | null>(null);
+
+  const baselineSchedule: VisitAvailabilityInput = useMemo(() => {
+    if (savedOverride) return savedOverride;
+    return initialAvailability
+      ? {
+          available_days: [...initialAvailability.available_days].sort(
+            (a, b) => a - b,
+          ),
+          start_time: normalizeTimeHHMM(initialAvailability.start_time),
+          end_time: normalizeTimeHHMM(initialAvailability.end_time),
+        }
+      : {
+          available_days: [],
+          start_time: "09:00",
+          end_time: "17:00",
+        };
+  }, [initialAvailability, savedOverride]);
+
   const hasSavedSchedule = initialAvailability !== null;
 
   const {
@@ -267,7 +287,7 @@ export function VisitAvailabilityForm({
     handleSubmit,
     setValue,
     reset,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting },
   } = useForm<VisitAvailabilityInput>({
     resolver: zodResolver(visitAvailabilitySchema),
     defaultValues: initialAvailability
@@ -283,9 +303,25 @@ export function VisitAvailabilityForm({
         },
   });
 
+  const watchedDays = useWatch({ control, name: "available_days" });
+  const selectedDays = useMemo(() => watchedDays ?? [], [watchedDays]);
+  const startTime = useWatch({ control, name: "start_time" }) ?? "09:00";
+  const endTime = useWatch({ control, name: "end_time" }) ?? "17:00";
+
+  const isActuallyDirty = useMemo(() => {
+    if (startTime !== baselineSchedule.start_time) return true;
+    if (endTime !== baselineSchedule.end_time) return true;
+    if (selectedDays.length !== baselineSchedule.available_days.length)
+      return true;
+    const sortedSelected = [...selectedDays].sort((a, b) => a - b);
+    return sortedSelected.some(
+      (d, i) => d !== baselineSchedule.available_days[i],
+    );
+  }, [startTime, endTime, selectedDays, baselineSchedule]);
+
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(isActuallyDirty);
+  }, [isActuallyDirty, onDirtyChange]);
 
   useEffect(() => {
     if (saveSuccess) {
@@ -296,11 +332,6 @@ export function VisitAvailabilityForm({
     }
   }, [saveSuccess]);
 
-  const watchedDays = useWatch({ control, name: "available_days" });
-  const selectedDays = useMemo(() => watchedDays ?? [], [watchedDays]);
-  const startTime = useWatch({ control, name: "start_time" }) ?? "09:00";
-  const endTime = useWatch({ control, name: "end_time" }) ?? "17:00";
-
   const toggleDay = (day: number) => {
     setSaveError(null);
     setSaveSuccess(null);
@@ -308,7 +339,10 @@ export function VisitAvailabilityForm({
     const next = exists
       ? selectedDays.filter((d) => d !== day)
       : [...selectedDays, day].sort((a, b) => a - b);
-    setValue("available_days", next, { shouldValidate: true });
+    setValue("available_days", next, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const setPreset = (preset: "weekdays" | "all" | "clear") => {
@@ -317,7 +351,10 @@ export function VisitAvailabilityForm({
     let next: number[] = [];
     if (preset === "weekdays") next = [1, 2, 3, 4, 5];
     else if (preset === "all") next = [1, 2, 3, 4, 5, 6, 7];
-    setValue("available_days", next, { shouldValidate: true });
+    setValue("available_days", next, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleTimeChange = (type: "start" | "end", val: string) => {
@@ -325,6 +362,7 @@ export function VisitAvailabilityForm({
     setSaveSuccess(null);
     setValue(type === "start" ? "start_time" : "end_time", val, {
       shouldValidate: true,
+      shouldDirty: true,
     });
     const nextStart = type === "start" ? val : startTime;
     const nextEnd = type === "end" ? val : endTime;
@@ -333,6 +371,24 @@ export function VisitAvailabilityForm({
     if (!Number.isNaN(sh) && !Number.isNaN(eh) && eh <= sh) {
       setInvalidHoursModalOpen(true);
     }
+  };
+
+  const handleReset = () => {
+    reset(baselineSchedule);
+    setValue("available_days", baselineSchedule.available_days, {
+      shouldDirty: false,
+      shouldValidate: true,
+    });
+    setValue("start_time", baselineSchedule.start_time, {
+      shouldDirty: false,
+      shouldValidate: true,
+    });
+    setValue("end_time", baselineSchedule.end_time, {
+      shouldDirty: false,
+      shouldValidate: true,
+    });
+    setSaveError(null);
+    setSaveSuccess(null);
   };
 
   const calculatedHours = useMemo(() => {
@@ -370,6 +426,13 @@ export function VisitAvailabilityForm({
         setSaveSuccess(
           "Visiting hours saved. Renters can now request visits during these times.",
         );
+        const savedSnapshot: VisitAvailabilityInput = {
+          available_days: [...values.available_days].sort((a, b) => a - b),
+          start_time: values.start_time,
+          end_time: values.end_time,
+        };
+        setSavedOverride(savedSnapshot);
+        reset(savedSnapshot);
         router.refresh();
       } else {
         setSaveError(result.message);
@@ -583,22 +646,52 @@ export function VisitAvailabilityForm({
               </div>
 
               {/* Calculated Window Banner */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-100 bg-purple-50/50 p-3 text-xs text-purple-900 dark:border-purple-900/40 dark:bg-purple-950/30 dark:text-purple-200">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs transition-colors ${
+                  calculatedHours > 0
+                    ? "border-purple-100 bg-purple-50/50 text-purple-900 dark:border-purple-900/40 dark:bg-purple-950/30 dark:text-purple-200"
+                    : "border-rose-200 bg-rose-50/90 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
+                }`}
+              >
                 <span className="flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
+                  {calculatedHours > 0 ? (
+                    <Clock className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  )}
                   <span>
                     Calculated Window:{" "}
-                    <strong>
+                    <strong
+                      className={
+                        calculatedHours > 0
+                          ? "text-purple-950 dark:text-purple-100"
+                          : "font-bold text-rose-700 dark:text-rose-300"
+                      }
+                    >
                       {calculatedHours > 0
                         ? `${calculatedHours} hour${calculatedHours > 1 ? "s" : ""}`
                         : "Invalid window"}
                     </strong>{" "}
-                    {calculatedHours > 0
-                      ? `(${calculatedHours} bookable 1-hour slots per day)`
-                      : "(End time must be after start time)"}
+                    <span
+                      className={
+                        calculatedHours > 0
+                          ? "text-purple-700 dark:text-purple-300"
+                          : "text-rose-600 dark:text-rose-300"
+                      }
+                    >
+                      {calculatedHours > 0
+                        ? `(${calculatedHours} bookable 1-hour slots per day)`
+                        : "(End time must be after start time)"}
+                    </span>
                   </span>
                 </span>
-                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <span
+                  className={`text-[11px] ${
+                    calculatedHours > 0
+                      ? "text-zinc-500 dark:text-zinc-400"
+                      : "font-medium text-rose-600 dark:text-rose-400"
+                  }`}
+                >
                   Whole hours only
                 </span>
               </div>
@@ -643,12 +736,8 @@ export function VisitAvailabilityForm({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={isSubmitting || !isDirty}
-                onClick={() => {
-                  reset();
-                  setSaveError(null);
-                  setSaveSuccess(null);
-                }}
+                disabled={isSubmitting || !isActuallyDirty}
+                onClick={handleReset}
                 className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
