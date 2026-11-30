@@ -12,9 +12,16 @@ import {
   Clock,
   Info,
   Loader2,
+  RotateCcw,
   Save,
 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { saveVisitAvailabilityAction } from "@/app/dashboard/landlord/visit-requests/actions";
 import {
   normalizeTimeHHMM,
@@ -28,6 +35,7 @@ import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 interface VisitAvailabilityFormProps {
   initialAvailability: LandlordVisitAvailability | null;
   loadError?: boolean;
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const FULL_DAY_NAMES: Record<number, string> = {
@@ -244,10 +252,13 @@ function TimeCombobox({
 export function VisitAvailabilityForm({
   initialAvailability,
   loadError = false,
+  onDirtyChange,
 }: VisitAvailabilityFormProps) {
   const router = useRouter();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [invalidHoursModalOpen, setInvalidHoursModalOpen] = useState(false);
+  const invalidHoursConfirmRef = useRef<HTMLButtonElement>(null);
 
   const hasSavedSchedule = initialAvailability !== null;
 
@@ -255,7 +266,8 @@ export function VisitAvailabilityForm({
     control,
     handleSubmit,
     setValue,
-    formState: { errors, isSubmitting },
+    reset,
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<VisitAvailabilityInput>({
     resolver: zodResolver(visitAvailabilitySchema),
     defaultValues: initialAvailability
@@ -270,6 +282,19 @@ export function VisitAvailabilityForm({
           end_time: "17:00",
         },
   });
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (saveSuccess) {
+      const timer = setTimeout(() => {
+        setSaveSuccess(null);
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [saveSuccess]);
 
   const watchedDays = useWatch({ control, name: "available_days" });
   const selectedDays = useMemo(() => watchedDays ?? [], [watchedDays]);
@@ -295,6 +320,21 @@ export function VisitAvailabilityForm({
     setValue("available_days", next, { shouldValidate: true });
   };
 
+  const handleTimeChange = (type: "start" | "end", val: string) => {
+    setSaveError(null);
+    setSaveSuccess(null);
+    setValue(type === "start" ? "start_time" : "end_time", val, {
+      shouldValidate: true,
+    });
+    const nextStart = type === "start" ? val : startTime;
+    const nextEnd = type === "end" ? val : endTime;
+    const [sh] = nextStart.split(":").map(Number);
+    const [eh] = nextEnd.split(":").map(Number);
+    if (!Number.isNaN(sh) && !Number.isNaN(eh) && eh <= sh) {
+      setInvalidHoursModalOpen(true);
+    }
+  };
+
   const calculatedHours = useMemo(() => {
     const [sh] = startTime.split(":").map(Number);
     const [eh] = endTime.split(":").map(Number);
@@ -316,6 +356,14 @@ export function VisitAvailabilityForm({
   const onSubmit = async (values: VisitAvailabilityInput) => {
     setSaveError(null);
     setSaveSuccess(null);
+
+    const [sh] = values.start_time.split(":").map(Number);
+    const [eh] = values.end_time.split(":").map(Number);
+    if (!Number.isNaN(sh) && !Number.isNaN(eh) && eh <= sh) {
+      setInvalidHoursModalOpen(true);
+      return;
+    }
+
     try {
       const result = await saveVisitAvailabilityAction(values);
       if (result.ok) {
@@ -521,11 +569,7 @@ export function VisitAvailabilityForm({
                   value={startTime}
                   disabled={isSubmitting}
                   error={errors.start_time?.message}
-                  onChange={(val) => {
-                    setSaveError(null);
-                    setSaveSuccess(null);
-                    setValue("start_time", val, { shouldValidate: true });
-                  }}
+                  onChange={(val) => handleTimeChange("start", val)}
                 />
 
                 <TimeCombobox
@@ -534,11 +578,7 @@ export function VisitAvailabilityForm({
                   value={endTime}
                   disabled={isSubmitting}
                   error={errors.end_time?.message}
-                  onChange={(val) => {
-                    setSaveError(null);
-                    setSaveSuccess(null);
-                    setValue("end_time", val, { shouldValidate: true });
-                  }}
+                  onChange={(val) => handleTimeChange("end", val)}
                 />
               </div>
 
@@ -600,21 +640,87 @@ export function VisitAvailabilityForm({
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Changes take effect immediately for upcoming renter slot pickers.
             </p>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-6 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              <span>{isSubmitting ? "Saving..." : "Save Visiting Hours"}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isSubmitting || !isDirty}
+                onClick={() => {
+                  reset();
+                  setSaveError(null);
+                  setSaveSuccess(null);
+                }}
+                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-6 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                <span>
+                  {isSubmitting ? "Saving..." : "Save Visiting Hours"}
+                </span>
+              </button>
+            </div>
           </div>
         </>
       )}
+
+      {/* Invalid Hours Error Dialog (Recommendation B) */}
+      <AlertDialog
+        open={invalidHoursModalOpen}
+        onOpenChange={setInvalidHoursModalOpen}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            invalidHoursConfirmRef.current?.focus();
+          }}
+          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+              <AlertCircle className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Invalid Visiting Hours Window
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+                Your Latest End Time (
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {format12hLabel(endTime)}
+                </strong>
+                ) must be after your Earliest Start Time (
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {format12hLabel(startTime)}
+                </strong>
+                ). Physical property visits run in 60-minute slots, so please
+                choose an end time later in the day.
+              </AlertDialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              ref={invalidHoursConfirmRef}
+              type="button"
+              onClick={() => setInvalidHoursModalOpen(false)}
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
+            >
+              Adjust Hours
+            </button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }
