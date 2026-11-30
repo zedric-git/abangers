@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   Calendar,
+  Check,
   CheckCircle2,
   Info,
   Loader2,
@@ -33,6 +34,16 @@ interface VisitAvailabilityFormProps {
   initialAvailability: LandlordVisitAvailability | null;
   loadError?: boolean;
 }
+
+const FULL_DAY_NAMES: Record<number, string> = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday",
+};
 
 /**
  * Landlord visit availability settings form (S3-01.3 / #106).
@@ -171,27 +182,53 @@ export function VisitAvailabilityForm({
               <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Available Days for Physical Visits
               </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {WEEKDAY_OPTIONS.map(({ day, label }) => {
+              <div className="grid grid-cols-2 gap-2.5">
+                {WEEKDAY_OPTIONS.map(({ day }) => {
                   const checked = selectedDays.includes(day);
+                  const isSunday = day === 7;
                   return (
-                    <label
+                    <button
                       key={day}
-                      className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-semibold transition-colors ${
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      disabled={isSubmitting}
+                      onClick={() => toggleDay(day)}
+                      className={`group relative flex items-center justify-between rounded-2xl border-2 p-3 text-left transition-all ${
+                        isSunday ? "col-span-2" : ""
+                      } ${
                         checked
-                          ? "border-purple-500/50 bg-purple-50/70 text-purple-800 dark:border-purple-500/50 dark:bg-purple-950/40 dark:text-purple-200"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-300"
+                          ? "border-purple-600 bg-purple-50/70 text-zinc-950 shadow-2xs dark:border-purple-500 dark:bg-purple-950/40 dark:text-zinc-50"
+                          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50/80 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400 dark:hover:border-zinc-700"
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={isSubmitting}
-                        onChange={() => toggleDay(day)}
-                        className="rounded accent-purple-600"
-                      />
-                      <span>{label}</span>
-                    </label>
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold tracking-tight">
+                          {FULL_DAY_NAMES[day]}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold transition-colors ${
+                            checked
+                              ? "text-purple-600 dark:text-purple-400"
+                              : "text-zinc-400 dark:text-zinc-500"
+                          }`}
+                        >
+                          {checked ? "Available" : "Unavailable"}
+                        </span>
+                      </div>
+
+                      <div
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg transition-all ${
+                          checked
+                            ? "bg-purple-600 text-white shadow-2xs dark:bg-purple-500"
+                            : "border-2 border-zinc-300 bg-white group-hover:border-purple-400 dark:border-zinc-700 dark:bg-zinc-800"
+                        }`}
+                      >
+                        {checked && (
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        )}
+                      </div>
+                    </button>
                   );
                 })}
               </div>
