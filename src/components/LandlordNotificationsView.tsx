@@ -82,24 +82,28 @@ export default function LandlordNotificationsView({
     }
   };
 
+  // Mark single notification as read with optimistic rollback and error message
+  const markAsRead = async (item: NotificationItem) => {
+    if (!item.unread) return;
+    const previous = notifications;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
+    );
+    try {
+      const res = await markNotificationAsReadAction(item.id);
+      if (!res.ok) {
+        setNotifications(previous);
+        setActionError(res.message || "Could not mark notification as read.");
+      }
+    } catch {
+      setNotifications(previous);
+      setActionError("Unable to reach the server. Please try again.");
+    }
+  };
+
   // Notification click: marks as read and navigates
   const handleNotificationClick = async (item: NotificationItem) => {
-    if (item.unread) {
-      const previous = notifications;
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
-      );
-      try {
-        const res = await markNotificationAsReadAction(item.id);
-        if (!res.ok) {
-          setNotifications(previous);
-          setActionError(res.message || "Could not mark notification as read.");
-        }
-      } catch {
-        setNotifications(previous);
-        setActionError("Unable to reach the server. Please try again.");
-      }
-    }
+    await markAsRead(item);
     if (item.actionUrl) {
       router.push(item.actionUrl);
     }
@@ -309,33 +313,9 @@ export default function LandlordNotificationsView({
                   {item.actionUrl && (
                     <Link
                       href={item.actionUrl}
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         e.stopPropagation();
-                        if (item.unread) {
-                          const previous = notifications;
-                          setNotifications((prev) =>
-                            prev.map((n) =>
-                              n.id === item.id ? { ...n, unread: false } : n,
-                            ),
-                          );
-                          try {
-                            const res = await markNotificationAsReadAction(
-                              item.id,
-                            );
-                            if (!res.ok) {
-                              setNotifications(previous);
-                              setActionError(
-                                res.message ||
-                                  "Could not mark notification as read.",
-                              );
-                            }
-                          } catch {
-                            setNotifications(previous);
-                            setActionError(
-                              "Unable to reach the server. Please try again.",
-                            );
-                          }
-                        }
+                        void markAsRead(item);
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
                     >

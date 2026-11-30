@@ -778,15 +778,15 @@ select
   left(format('%s: %s', coalesce(p.full_name, 'New message'), substring(btrim(m.content) from 1 for 150)), 1000),
   cfg.link,
   cfg.is_read,
-  cfg.created_at
+  m.created_at
 from (
   values
     ('11b2c3d4-0000-4000-8000-000000000002', 'f1b2c3d4-0000-4000-8000-000000000002',
-     '/dashboard/renter/messages', true, now() - interval '2 hours'),
+     '/dashboard/renter/messages', true),
 
     ('11b2c3d4-0000-4000-8000-000000000004', 'f1b2c3d4-0000-4000-8000-000000000001',
-     '/dashboard/landlord/messages', false, now() - interval '10 minutes')
-) as cfg (notif_id, message_id, link, is_read, created_at)
+     '/dashboard/landlord/messages', false)
+) as cfg (notif_id, message_id, link, is_read)
 join public.messages as m on m.id = cfg.message_id::uuid
 join public.conversations as c on c.id = m.conversation_id
 left join public.profiles as p on p.id = m.sender_id
