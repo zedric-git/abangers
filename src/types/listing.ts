@@ -19,6 +19,8 @@ export type Listing = Database["public"]["Tables"]["listings"]["Row"];
  * The amenity and house rule columns feed the filters, and the coordinates
  * place the pins on the map view. Contact details (contact_info) are left
  * out: they're reserved for signed-in detail views (#19).
+ * Guests can't read any other column: the database grants anon only these
+ * (PUBLIC_LISTING_COLUMNS in src/lib/public-listings.ts, migration 0024).
  */
 export type ListingPreview = Pick<
   Listing,

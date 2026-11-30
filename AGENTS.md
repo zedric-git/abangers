@@ -118,6 +118,21 @@ https://github.com/users/zedric-git/projects/3
   generated `listings` row). Rows use `null` for empty columns; convert
   with `listingRowToFormValues` before passing to the listing form or
   `ListingDetailView`.
+- **Guests can read only some of a listing's columns, never
+  `contact_info` (#338).** `anon` (a request with the anon key and no
+  account) can select only the columns in `PUBLIC_LISTING_COLUMNS`
+  (`src/lib/public-listings.ts`), which `0024` grants one by one;
+  signed-in users can read every column. So a guest's query names its
+  columns: `select("*")` (or `.select()` with nothing in it),
+  `contact_info`, `landlord_id` or `updated_at` as a guest is `42501`,
+  though the generated types allow it. A column grant doesn't cover
+  columns added later, so a new `listings` column starts out hidden from
+  guests. If guests should see it, the migration that adds it also runs
+  `grant select (<column>) on public.listings to anon;`, and the column
+  goes into `PUBLIC_LISTING_COLUMNS` and `ListingPreview`
+  (`rls-listings.db.test.ts` fails if that list names a column guests
+  can't read). Never grant `select` on the whole table to `anon` again:
+  that gives `contact_info` back.
 - **Landlord verification lives in `landlord_verifications`, not
   `profiles`.** Any signed-in user can read `profiles` and landlords can
   edit it, so a status column there would be public and self-approvable.
