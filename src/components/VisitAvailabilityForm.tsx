@@ -104,6 +104,7 @@ function TimeCombobox({
   disabled,
   error,
   onChange,
+  onOffMinutesError,
 }: {
   id: string;
   label: string;
@@ -111,6 +112,7 @@ function TimeCombobox({
   disabled?: boolean;
   error?: string;
   onChange: (val: string) => void;
+  onOffMinutesError?: (typedVal: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [prevValue, setPrevValue] = useState(value);
@@ -200,6 +202,20 @@ function TimeCombobox({
         return;
       }
 
+      // Detect fractional/off-minutes like "4:30", "8:15 pm", "14:45"
+      const offMinuteMatch = trimmed.match(
+        /^(\d{1,2}):(\d{1,2})\s*([ap])?m?$/i,
+      );
+      if (
+        offMinuteMatch &&
+        offMinuteMatch[2] !== "00" &&
+        offMinuteMatch[2] !== "0"
+      ) {
+        onOffMinutesError?.(trimmed);
+        setTypedText(format12hLabel(value));
+        return;
+      }
+
       const parsed = parseTypedHour(trimmed, defaultPeriod);
       if (parsed && WHOLE_HOUR_OPTIONS.some((o) => o.value === parsed)) {
         onChange(parsed);
@@ -209,7 +225,7 @@ function TimeCombobox({
         setTypedText(format12hLabel(value));
       }
     },
-    [defaultPeriod, onChange, value],
+    [defaultPeriod, onChange, onOffMinutesError, value],
   );
 
   useEffect(() => {
@@ -361,6 +377,15 @@ export function VisitAvailabilityForm({
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [invalidHoursModalOpen, setInvalidHoursModalOpen] = useState(false);
   const invalidHoursConfirmRef = useRef<HTMLButtonElement>(null);
+
+  const [offMinutesModalOpen, setOffMinutesModalOpen] = useState(false);
+  const [offMinutesTypedValue, setOffMinutesTypedValue] = useState("");
+  const offMinutesConfirmRef = useRef<HTMLButtonElement>(null);
+
+  const handleOffMinutesError = (typedVal: string) => {
+    setOffMinutesTypedValue(typedVal);
+    setOffMinutesModalOpen(true);
+  };
 
   const [savedOverride, setSavedOverride] =
     useState<VisitAvailabilityInput | null>(null);
@@ -735,6 +760,7 @@ export function VisitAvailabilityForm({
                   disabled={isSubmitting}
                   error={errors.start_time?.message}
                   onChange={(val) => handleTimeChange("start", val)}
+                  onOffMinutesError={handleOffMinutesError}
                 />
 
                 <TimeCombobox
@@ -744,6 +770,7 @@ export function VisitAvailabilityForm({
                   disabled={isSubmitting}
                   error={errors.end_time?.message}
                   onChange={(val) => handleTimeChange("end", val)}
+                  onOffMinutesError={handleOffMinutesError}
                 />
               </div>
 
@@ -908,6 +935,51 @@ export function VisitAvailabilityForm({
               className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
             >
               Adjust Hours
+            </button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Off-Minutes Warning Dialog */}
+      <AlertDialog
+        open={offMinutesModalOpen}
+        onOpenChange={setOffMinutesModalOpen}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            offMinutesConfirmRef.current?.focus();
+          }}
+          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+              <Clock className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Whole Hours Only
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+                You entered{" "}
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  &ldquo;{offMinutesTypedValue}&rdquo;
+                </strong>
+                . Physical visits in Abangers run in 60-minute whole-hour slots
+                (such as 4:00 PM or 5:00 PM). Fractional minutes like :15 or :30
+                cannot be booked by renters.
+              </AlertDialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              ref={offMinutesConfirmRef}
+              type="button"
+              onClick={() => setOffMinutesModalOpen(false)}
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
+            >
+              Choose a Whole Hour
             </button>
           </div>
         </AlertDialogContent>
