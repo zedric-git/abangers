@@ -88,8 +88,8 @@ export default function LandlordListingsView({
           </span>
         </div>
 
-        {/* 5 Pill Buttons spanning grid width */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+        {/* 6 Pill Buttons spanning grid width */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
           {LISTINGS_TABS.map(({ value, label }) => {
             const isActive = !isFilterDisabled && tab === value;
             const count = tabCounts[value];

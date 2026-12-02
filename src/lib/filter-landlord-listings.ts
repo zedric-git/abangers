@@ -12,29 +12,51 @@ import type { Listing } from "@/types/listing";
  */
 
 export type ListingsTab =
-  "all" | "active" | "with_inquiries" | "occupied" | "archived";
+  "all" | "active" | "with_inquiries" | "occupied" | "archived" | "draft";
 
-/** The 5 tabs spanning the grid width in the prototype. */
+/** The 6 tabs spanning the grid width in the prototype. */
 export const LISTINGS_TABS: { value: ListingsTab; label: string }[] = [
   { value: "all", label: "All Listings" },
   { value: "active", label: "Active" },
   { value: "with_inquiries", label: "With Inquiries" },
   { value: "occupied", label: "Occupied" },
   { value: "archived", label: "Archived" },
+  { value: "draft", label: "Drafts" },
 ];
 
 /** The columns the toolbar looks at; the tests pass just these. */
 export type FilterableListing = Pick<
   Listing,
   "title" | "address" | "city" | "availability_status"
->;
+> & {
+  visibility?: string | null;
+};
 
-/** Whether `listing` belongs on `tab`. Active and Occupied are status groups. */
+/**
+ * Whether `listing` belongs on `tab`.
+ *
+ * - "all" includes all listings owned by the landlord (published, drafts, and archived).
+ * - "archived" includes only listings with visibility = "archived".
+ * - "draft" includes only listings with visibility = "draft".
+ * - "active" and "occupied" count ONLY published listings (defaulting to published if missing).
+ *   Drafts and archived listings never count as Active or Occupied, matching the
+ *   dashboard's Active Listings card.
+ */
 function isOnTab(listing: FilterableListing, tab: ListingsTab): boolean {
   if (tab === "all") {
     return true;
   }
-  if (tab === "with_inquiries" || tab === "archived") {
+  const visibility = listing.visibility ?? "published";
+  if (tab === "archived") {
+    return visibility === "archived";
+  }
+  if (tab === "draft") {
+    return visibility === "draft";
+  }
+  if (visibility !== "published") {
+    return false;
+  }
+  if (tab === "with_inquiries") {
     return false;
   }
   return listingStatusView(listing.availability_status).group === tab;
@@ -77,6 +99,7 @@ export function countListingsByTab(
     active: listings.filter((listing) => isOnTab(listing, "active")).length,
     with_inquiries: 0,
     occupied: listings.filter((listing) => isOnTab(listing, "occupied")).length,
-    archived: 0,
+    archived: listings.filter((listing) => isOnTab(listing, "archived")).length,
+    draft: listings.filter((listing) => isOnTab(listing, "draft")).length,
   };
 }

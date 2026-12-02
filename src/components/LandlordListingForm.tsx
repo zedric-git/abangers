@@ -15,8 +15,10 @@ import {
   Eye,
   Pencil,
   Send,
+  FileText,
 } from "lucide-react";
 import {
+  draftListingSchema,
   listingSchema,
   ListingInput,
   PROPERTY_TYPES,
@@ -42,6 +44,8 @@ import {
 import {
   createListingAction,
   updateListingAction,
+  saveDraftListingAction,
+  publishListingAction,
 } from "@/app/dashboard/landlord/listings/actions";
 import {
   parseHouseRules,
@@ -96,6 +100,7 @@ interface LandlordListingFormProps {
   initialValues?: Partial<ListingInput>;
   listingId?: string;
   isEditing?: boolean;
+  initialVisibility?: string | null;
   defaultContactName?: string;
   defaultContactPhone?: string;
 }
@@ -104,12 +109,15 @@ export default function LandlordListingForm({
   initialValues,
   listingId,
   isEditing = false,
+  initialVisibility = "published",
   defaultContactName,
   defaultContactPhone,
 }: LandlordListingFormProps) {
   const router = useRouter();
   const [step, setStep] = useState<"form" | "preview">("form");
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const isDraft = initialVisibility === "draft";
   // Why Publish / Save failed, shown in ListingSaveErrorModal (#221).
   const [saveError, setSaveError] = useState<ListingSaveError | null>(null);
   // The Publish / Save button, which gets the focus back when the card closes.
@@ -295,6 +303,45 @@ export default function LandlordListingForm({
     showStep("preview");
   };
 
+  const handleSaveDraft = async () => {
+    setSavingDraft(true);
+    try {
+      const currentValues = getValues();
+      const validation = draftListingSchema.safeParse(currentValues);
+      if (!validation.success) {
+        setSaveError({
+          title: "Couldn't save your draft",
+          message:
+            validation.error.issues[0]?.message ||
+            "Please fill in all baseline required fields (title, rent, address, contact info) to save a draft.",
+          fixOnProfilePage: false,
+        });
+        return;
+      }
+
+      const res = await saveDraftListingAction(validation.data, listingId);
+      if (res.success) {
+        router.push("/dashboard/landlord/listings");
+        router.refresh();
+      } else {
+        setSaveError({
+          title: "Couldn't save your draft",
+          message: res.error,
+          fixOnProfilePage: res.fixOnProfilePage ?? false,
+        });
+      }
+    } catch (err) {
+      console.error("Save draft error:", err);
+      setSaveError({
+        title: "Couldn't save your draft",
+        message: err instanceof Error ? err.message : "Failed to save draft.",
+        fixOnProfilePage: false,
+      });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const handleSave = async (data: ListingInput) => {
     setSubmitting(true);
 
@@ -305,7 +352,13 @@ export default function LandlordListingForm({
     try {
       let res;
       if (isEditing && listingId) {
-        res = await updateListingAction(listingId, data);
+        if (isDraft) {
+          // PM note: opening a draft in Edit and pressing the form's main button
+          // saves values and publishes via publishListingAction.
+          res = await publishListingAction(listingId, data);
+        } else {
+          res = await updateListingAction(listingId, data);
+        }
       } else {
         res = await createListingAction(data);
       }
@@ -318,6 +371,8 @@ export default function LandlordListingForm({
         // closing the card puts the landlord back next to Edit Listing
         // and Publish (#221).
         setSaveError({
+          title:
+            isEditing && isDraft ? "Couldn't publish your listing" : undefined,
           message: res.error,
           fixOnProfilePage: res.fixOnProfilePage ?? false,
         });
@@ -325,6 +380,8 @@ export default function LandlordListingForm({
     } catch (err) {
       console.error("Form submit error:", err);
       setSaveError({
+        title:
+          isEditing && isDraft ? "Couldn't publish your listing" : undefined,
         message: err instanceof Error ? err.message : "Failed to save listing.",
         fixOnProfilePage: false,
       });
@@ -421,6 +478,26 @@ export default function LandlordListingForm({
               <Pencil className="h-4 w-4" />
               Edit Listing
             </button>
+            {(!isEditing || isDraft) && (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={savingDraft || submitting}
+                className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                {savingDraft ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-purple-600" />
+                    Saving Draft...
+                  </>
+                ) : (
+                  <>
+                    <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    Save as Draft
+                  </>
+                )}
+              </button>
+            )}
             <button
               ref={saveButtonRef}
               type="button"
@@ -431,12 +508,20 @@ export default function LandlordListingForm({
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Saving Changes...
+                  {isEditing
+                    ? isDraft
+                      ? "Publishing Draft..."
+                      : "Saving Changes..."
+                    : "Publishing Listing..."}
                 </>
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  {isEditing ? "Save Listing Changes" : "Publish Listing Now"}
+                  {isEditing
+                    ? isDraft
+                      ? "Publish Listing"
+                      : "Save Listing Changes"
+                    : "Publish Listing Now"}
                 </>
               )}
             </button>
@@ -1137,6 +1222,26 @@ export default function LandlordListingForm({
 
             {/* Bottom Form Action Buttons */}
             <div className="flex items-center justify-end gap-3 pt-2">
+              {(!isEditing || isDraft) && (
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  disabled={savingDraft || submitting}
+                  className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                >
+                  {savingDraft ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin text-purple-600" />
+                      Saving Draft...
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                      Save as Draft
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 type="submit"
                 className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-6 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
