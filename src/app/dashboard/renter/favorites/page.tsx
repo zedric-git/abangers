@@ -61,7 +61,10 @@ export default async function RenterFavoritesPage({
   return (
     <div className="space-y-6">
       {showMissingListingNote && <MissingListingNote />}
-      <RenterFavoritesList initialListings={result.listings} />
+      <RenterFavoritesList
+        initialListings={result.listings}
+        initialItems={result.items}
+      />
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import {
   availabilityStatusSchema,
+  draftListingSchema,
+  listingRowToFormValues,
   listingSchema,
   ListingInput,
 } from "@/lib/validations/listing";
@@ -21,6 +23,9 @@ export type ActionResult<T = unknown> =
       // Profile page (complete the profile, or verify the account), so the
       // listing form's error card can link there (#221).
       fixOnProfilePage?: boolean;
+      // Set by publishListingAction when publishing an incomplete draft fails,
+      // directing the landlord to the edit form to complete required fields (#277).
+      needsEdit?: boolean;
     };
 
 // Shown when an update, status change or delete matched no row: the
@@ -351,6 +356,401 @@ export async function updateListingStatusAction(
     return {
       success: false,
       error: errorMessage,
+    };
+  }
+}
+
+/**
+ * Server action to archive a listing (S3-11.2, #275, #277).
+ * Filters strictly by visibility = 'published' so drafts cannot be archived.
+ * RLS ensures landlords can only archive their own listings.
+ */
+export async function archiveListingAction(
+  listingId: string,
+): Promise<ActionResult<{ id: string; visibility: "archived" }>> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      return {
+        success: false,
+        error: "Unauthorized. You must be logged in to archive a listing.",
+      };
+    }
+
+    // Filter strictly by visibility = 'published'. No row back means it
+    // changed in the meantime or isn't published.
+    const { data, error } = await supabase
+      .from("listings")
+      .update({ visibility: "archived" })
+      .eq("id", listingId)
+      .eq("landlord_id", user.id)
+      .eq("visibility", "published")
+      .select("id, visibility")
+      .maybeSingle();
+
+    if (error) {
+      console.error("archiveListingAction error:", error);
+      return {
+        success: false,
+        error: error.message || "Failed to archive listing.",
+      };
+    }
+
+    if (!data) {
+      return {
+        success: false,
+        error:
+          "Only published listings can be archived, or this listing no longer exists.",
+      };
+    }
+
+    return {
+      success: true,
+      data: { id: data.id, visibility: "archived" },
+    };
+  } catch (err) {
+    console.error("archiveListingAction error:", err);
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "An unexpected error occurred.",
+    };
+  }
+}
+
+/**
+ * Server action to restore an archived listing (S3-11.2, #275, #277).
+ * Filters strictly by visibility = 'archived' so drafts cannot be published without check.
+ * RLS ensures landlords can only restore their own listings.
+ */
+export async function restoreListingAction(
+  listingId: string,
+): Promise<ActionResult<{ id: string; visibility: "published" }>> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      return {
+        success: false,
+        error: "Unauthorized. You must be logged in to restore a listing.",
+      };
+    }
+
+    // Filter strictly by visibility = 'archived'. No row back means it
+    // changed in the meantime or isn't archived.
+    const { data, error } = await supabase
+      .from("listings")
+      .update({ visibility: "published" })
+      .eq("id", listingId)
+      .eq("landlord_id", user.id)
+      .eq("visibility", "archived")
+      .select("id, visibility")
+      .maybeSingle();
+
+    if (error) {
+      console.error("restoreListingAction error:", error);
+      return {
+        success: false,
+        error: error.message || "Failed to restore listing.",
+      };
+    }
+
+    if (!data) {
+      return {
+        success: false,
+        error:
+          "Only archived listings can be restored, or this listing no longer exists.",
+      };
+    }
+
+    return {
+      success: true,
+      data: { id: data.id, visibility: "published" },
+    };
+  } catch (err) {
+    console.error("restoreListingAction error:", err);
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "An unexpected error occurred.",
+    };
+  }
+}
+
+/**
+ * Server action to save a listing as draft (S3-11.4, #251).
+ * Validates input against draftListingSchema and creates or updates
+ * with visibility = 'draft'.
+ */
+export async function saveDraftListingAction(
+  rawInput: unknown,
+  listingId?: string,
+): Promise<ActionResult<{ id: string }>> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      return {
+        success: false,
+        error: "Unauthorized. You must be logged in to save a draft.",
+      };
+    }
+
+    // Only landlords with complete profile and approved verification can save drafts
+    const permission = await checkCanCreateListings(supabase, user.id);
+    if (!permission.ok) {
+      return {
+        success: false,
+        error: permission.message,
+        fixOnProfilePage: isFixedOnProfilePage(permission.reason),
+      };
+    }
+
+    const validation = draftListingSchema.safeParse(rawInput);
+    if (!validation.success) {
+      return {
+        success: false,
+        error: validation.error.issues[0]?.message || INVALID_LISTING_MESSAGE,
+      };
+    }
+
+    const validatedData = validation.data;
+    if (
+      validatedData.available_rooms !== undefined &&
+      validatedData.available_rooms <= 0
+    ) {
+      validatedData.availability_status = "fully_occupied";
+    }
+
+    if (listingId) {
+      const { data, error: updateError } = await supabase
+        .from("listings")
+        .update({
+          ...validatedData,
+          visibility: "draft",
+        })
+        .eq("id", listingId)
+        .eq("landlord_id", user.id)
+        .eq("visibility", "draft")
+        .select("id")
+        .maybeSingle();
+
+      if (updateError) {
+        console.error("Database update draft error:", updateError);
+        return {
+          success: false,
+          error: updateError.message || "Failed to update draft in database.",
+        };
+      }
+
+      if (!data) {
+        return { success: false, error: LISTING_NOT_FOUND_MESSAGE };
+      }
+
+      return {
+        success: true,
+        data: { id: data.id },
+      };
+    }
+
+    const { data, error: insertError } = await supabase
+      .from("listings")
+      .insert({
+        ...validatedData,
+        landlord_id: user.id,
+        visibility: "draft",
+      })
+      .select("id")
+      .single();
+
+    if (insertError) {
+      console.error("Database insert draft error:", insertError);
+      if (insertError.code === "42501") {
+        return {
+          success: false,
+          error: CANNOT_CREATE_LISTINGS_MESSAGE,
+          fixOnProfilePage: true,
+        };
+      }
+      return {
+        success: false,
+        error: insertError.message || "Failed to create draft in database.",
+      };
+    }
+
+    return {
+      success: true,
+      data: { id: data.id },
+    };
+  } catch (err) {
+    console.error("saveDraftListingAction error:", err);
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "An unexpected error occurred.",
+    };
+  }
+}
+
+/**
+ * Server action to publish a draft listing (#251, #277).
+ * Validates against full listingSchema. If rawInput is passed, updates
+ * with the new form values. If rawInput is not passed, validates the
+ * existing draft from the database.
+ */
+export async function publishListingAction(
+  listingId: string,
+  rawInput?: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      return {
+        success: false,
+        error: "Unauthorized. You must be logged in to publish a listing.",
+      };
+    }
+
+    if (rawInput !== undefined) {
+      // Validating and publishing directly from the edit form
+      const validation = listingSchema.safeParse(rawInput);
+      if (!validation.success) {
+        return {
+          success: false,
+          error: validation.error.issues[0]?.message || INVALID_LISTING_MESSAGE,
+          needsEdit: true,
+        };
+      }
+
+      const validatedData = validation.data;
+      if (validatedData.available_rooms <= 0) {
+        validatedData.availability_status = "fully_occupied";
+      }
+
+      const { data, error: updateError } = await supabase
+        .from("listings")
+        .update({
+          ...validatedData,
+          visibility: "published",
+        })
+        .eq("id", listingId)
+        .eq("landlord_id", user.id)
+        .eq("visibility", "draft")
+        .select("id")
+        .maybeSingle();
+
+      if (updateError) {
+        console.error("publishListingAction update error:", updateError);
+        return {
+          success: false,
+          error: updateError.message || "Failed to publish listing.",
+        };
+      }
+
+      if (!data) {
+        return { success: false, error: LISTING_NOT_FOUND_MESSAGE };
+      }
+
+      return {
+        success: true,
+        data: { id: data.id },
+      };
+    }
+
+    // 1-click Publish from the listing card: read draft from DB and validate
+    const { data: listing, error: readError } = await supabase
+      .from("listings")
+      .select("*")
+      .eq("id", listingId)
+      .eq("landlord_id", user.id)
+      .eq("visibility", "draft")
+      .maybeSingle();
+
+    if (readError) {
+      console.error("publishListingAction read error:", readError);
+      return {
+        success: false,
+        error: readError.message || "Failed to load draft listing.",
+      };
+    }
+
+    if (!listing) {
+      return {
+        success: false,
+        error: "Draft listing not found or is no longer a draft.",
+      };
+    }
+
+    const formValues = listingRowToFormValues(listing);
+    const validation = listingSchema.safeParse(formValues);
+    if (!validation.success) {
+      const issue = validation.error.issues[0]?.message;
+      return {
+        success: false,
+        error:
+          issue ||
+          "This draft is missing required fields. Please edit the draft before publishing.",
+        needsEdit: true,
+      };
+    }
+
+    const { data: updated, error: publishError } = await supabase
+      .from("listings")
+      .update({ visibility: "published" })
+      .eq("id", listingId)
+      .eq("landlord_id", user.id)
+      .eq("visibility", "draft")
+      .select("id")
+      .maybeSingle();
+
+    if (publishError) {
+      console.error("publishListingAction publish error:", publishError);
+      return {
+        success: false,
+        error: publishError.message || "Failed to publish listing.",
+      };
+    }
+
+    if (!updated) {
+      return {
+        success: false,
+        error:
+          "Listing could not be published. It may have already been updated.",
+      };
+    }
+
+    return {
+      success: true,
+      data: { id: updated.id },
+    };
+  } catch (err) {
+    console.error("publishListingAction error:", err);
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "An unexpected error occurred.",
     };
   }
 }
