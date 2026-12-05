@@ -41,7 +41,7 @@ export const MAX_DECLINE_REASON_LENGTH = 500;
  * A time of day: HH:MM, or HH:MM:SS, which is how Postgres sends a time
  * column back (e.g. "10:00:00").
  */
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
 /** Seconds since midnight, so "10:00" and "10:00:00" compare as equal. */
 export function timeToSeconds(time: string): number {

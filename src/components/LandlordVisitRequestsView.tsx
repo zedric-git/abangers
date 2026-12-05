@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   Building2,
   CheckCircle2,
   ChevronLeft,
@@ -41,6 +42,7 @@ import {
   MAX_DECLINE_REASON_LENGTH,
   declineVisitSchema,
 } from "@/lib/validations/visit-request";
+import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 import type { LandlordVisitRequest } from "@/types/visit-request";
 import { VisitAvailabilityForm } from "./VisitAvailabilityForm";
 
@@ -59,6 +61,10 @@ interface LandlordVisitRequestsViewProps {
   initialRequests: LandlordVisitRequest[];
   /** When true, renders an error alert banner instead of empty state. */
   loadError?: boolean;
+  /** Saved visiting hours from landlord_visit_availability, or null if not set. */
+  initialAvailability?: LandlordVisitAvailability | null;
+  /** When true, renders a load error state inside the availability form. */
+  availabilityLoadError?: boolean;
 }
 
 const AVATAR_COLORS = [
@@ -108,6 +114,8 @@ function formatTime12h(time: string): string {
 export default function LandlordVisitRequestsView({
   initialRequests,
   loadError = false,
+  initialAvailability = null,
+  availabilityLoadError = false,
 }: LandlordVisitRequestsViewProps) {
   const router = useRouter();
   const requests = initialRequests;
@@ -119,6 +127,9 @@ export default function LandlordVisitRequestsView({
     null,
   );
   const [showAvailability, setShowAvailability] = useState(false);
+  const [isAvailabilityDirty, setIsAvailabilityDirty] = useState(false);
+  const [discardAvailabilityOpen, setDiscardAvailabilityOpen] = useState(false);
+  const discardCancelRef = useRef<HTMLButtonElement>(null);
 
   // Action state (#111 / #123)
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -251,17 +262,35 @@ export default function LandlordVisitRequestsView({
     }
   };
 
-  const filtered = requests.filter((r) => {
-    const matchesTab = activeTab === "all" ? true : r.status === activeTab;
-    const matchesProp =
-      propertyFilter === "all" || r.listingId === propertyFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      r.renterName.toLowerCase().includes(q) ||
-      r.listingTitle.toLowerCase().includes(q);
-    return matchesTab && matchesProp && matchesSearch;
-  });
+  const handleAvailabilityToggle = () => {
+    if (showAvailability && isAvailabilityDirty) {
+      setDiscardAvailabilityOpen(true);
+      return;
+    }
+    setShowAvailability((prev) => !prev);
+  };
+
+  const filtered = requests
+    .filter((r) => {
+      const matchesTab = activeTab === "all" ? true : r.status === activeTab;
+      const matchesProp =
+        propertyFilter === "all" || r.listingId === propertyFilter;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        r.renterName.toLowerCase().includes(q) ||
+        r.listingTitle.toLowerCase().includes(q) ||
+        r.visitDate.includes(q) ||
+        formatVisitDate(r.visitDate).toLowerCase().includes(q);
+      return matchesTab && matchesProp && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (activeTab === "confirmed") {
+        const dateCmp = a.visitDate.localeCompare(b.visitDate);
+        return dateCmp !== 0 ? dateCmp : a.startTime.localeCompare(b.startTime);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
 
   const selectedRequest =
     requests.find((r) => r.id === selectedRequestId) ?? null;
@@ -320,18 +349,34 @@ export default function LandlordVisitRequestsView({
 
         <button
           type="button"
-          onClick={() => setShowAvailability((prev) => !prev)}
+          onClick={handleAvailabilityToggle}
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 shadow-2xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
         >
-          <Settings className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+          {showAvailability ? (
+            <ArrowLeft className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+          ) : (
+            <Settings className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+          )}
           <span>
             {showAvailability ? "Back to Requests" : "Configure Visit Slots"}
           </span>
+          {!showAvailability &&
+            !initialAvailability &&
+            !availabilityLoadError && (
+              <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>
+                Needs setup
+              </span>
+            )}
         </button>
       </div>
 
       {showAvailability ? (
-        <VisitAvailabilityForm />
+        <VisitAvailabilityForm
+          initialAvailability={initialAvailability}
+          loadError={availabilityLoadError}
+          onDirtyChange={setIsAvailabilityDirty}
+        />
       ) : (
         <>
           {actionError && (
@@ -405,11 +450,21 @@ export default function LandlordVisitRequestsView({
                 <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
-                  placeholder="Search by renter name or property title..."
+                  placeholder="Search by renter name, property, or date..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
+                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
                 />
+                {searchQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
               <Select value={propertyFilter} onValueChange={setPropertyFilter}>
@@ -796,6 +851,31 @@ export default function LandlordVisitRequestsView({
                   </p>
                 </div>
               )}
+              {selectedRequest.status === "pending" &&
+                (() => {
+                  const conflict = requests.find(
+                    (r) =>
+                      r.id !== selectedRequest.id &&
+                      r.status === "confirmed" &&
+                      r.visitDate === selectedRequest.visitDate &&
+                      r.startTime === selectedRequest.startTime,
+                  );
+                  if (!conflict) return null;
+                  return (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span>
+                        <strong>Schedule overlap:</strong> You already have a
+                        confirmed visit at{" "}
+                        <strong>{conflict.listingTitle}</strong> on this date
+                        and time.
+                      </span>
+                    </div>
+                  );
+                })()}
             </div>
 
             <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">
@@ -1108,6 +1188,57 @@ export default function LandlordVisitRequestsView({
                 <XCircle className="h-4 w-4" />
               )}
               Confirm Decline
+            </button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Discard Unsaved Availability Changes AlertDialog */}
+      <AlertDialog
+        open={discardAvailabilityOpen}
+        onOpenChange={setDiscardAvailabilityOpen}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            discardCancelRef.current?.focus();
+          }}
+          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Discard unsaved changes?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+                You have unsaved changes to your visiting days and hours. If you
+                leave now, your edits will be discarded.
+              </AlertDialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center justify-end gap-2.5">
+            <button
+              ref={discardCancelRef}
+              type="button"
+              onClick={() => setDiscardAvailabilityOpen(false)}
+              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Keep Editing
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDiscardAvailabilityOpen(false);
+                setIsAvailabilityDirty(false);
+                setShowAvailability(false);
+              }}
+              className="inline-flex h-9 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
+            >
+              Discard Changes
             </button>
           </div>
         </AlertDialogContent>
