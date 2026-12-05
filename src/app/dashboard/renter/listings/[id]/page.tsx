@@ -6,6 +6,7 @@ import FavoriteButton from "@/components/FavoriteButton";
 import ListingDetailView from "@/components/ListingDetailView";
 import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
 import SignedInOnly from "@/components/SignedInOnly";
+import { getActiveBookingForListing } from "@/lib/create-booking";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
@@ -101,12 +102,18 @@ export default async function RenterListingDetailPage({
   // renter_id + listing_id), so ask for listing_id: asking for "id" made
   // the lookup fail, and every listing looked unsaved (#309). If the read
   // fails, the button starts at "Save": saving it again is harmless.
-  const { data: favoriteRow, error: favoriteError } = await supabase
-    .from("favorites")
-    .select("listing_id")
-    .eq("renter_id", user.id)
-    .eq("listing_id", listing.id)
-    .maybeSingle();
+  const [favoriteRes, activeBooking] = await Promise.all([
+    supabase
+      .from("favorites")
+      .select("listing_id")
+      .eq("renter_id", user.id)
+      .eq("listing_id", listing.id)
+      .maybeSingle(),
+    getActiveBookingForListing(supabase, user.id, listing.id),
+  ]);
+
+  const favoriteRow = favoriteRes.data;
+  const favoriteError = favoriteRes.error;
 
   if (favoriteError) {
     console.error("Error checking the favorite:", favoriteError);
@@ -116,12 +123,16 @@ export default async function RenterListingDetailPage({
     <div className="space-y-6 pb-12">
       <SignedInOnly />
 
-      {/* Breadcrumb, the way back, and Chat Landlord */}
+      {/* Breadcrumb, the way back, Chat Landlord, and Confirm Reservation */}
       <RenterListingDetailHeader
         listingId={listing.id}
         title={listing.title}
         from={from}
         landlordContact={listing.contact_info}
+        monthlyRent={listing.monthly_rent}
+        availableRooms={listing.available_rooms}
+        availabilityStatus={listing.availability_status}
+        activeBooking={activeBooking}
       />
 
       {/* The listing: its title (shown once, #309), photos and details.

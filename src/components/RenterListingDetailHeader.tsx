@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { ArrowLeft, MessageSquare } from "lucide-react";
+import ConfirmReservationModal from "@/components/ConfirmReservationModal";
+import type { ActiveBookingSummary } from "@/lib/create-booking";
 
 interface RenterListingDetailHeaderProps {
   /** The listing's title, for the breadcrumb. */
   title: string;
-  /** The listing's ID, for linking to in-platform chat. */
+  /** The listing's ID, for linking to in-platform chat and reservations. */
   listingId?: string;
   /** "favorites" when the renter opened the listing from Favorites. */
   from?: string;
   landlordContact?: string | null;
+  monthlyRent?: number;
+  availableRooms?: number;
+  availabilityStatus?: string;
+  activeBooking?: ActiveBookingSummary | null;
 }
 
 /**
@@ -28,6 +34,10 @@ export default function RenterListingDetailHeader({
   title,
   listingId,
   from,
+  monthlyRent = 0,
+  availableRooms = 0,
+  availabilityStatus = "available",
+  activeBooking = null,
 }: RenterListingDetailHeaderProps) {
   const backHref =
     from === "favorites" ? "/dashboard/renter/favorites" : "/dashboard/renter";
@@ -77,7 +87,7 @@ export default function RenterListingDetailHeader({
           </span>
         </p>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Link
             href={chatHref}
             className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
@@ -85,6 +95,17 @@ export default function RenterListingDetailHeader({
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Chat Landlord</span>
           </Link>
+
+          {listingId && (
+            <ConfirmReservationModal
+              listingId={listingId}
+              listingTitle={title}
+              monthlyRent={monthlyRent}
+              availableRooms={availableRooms}
+              availabilityStatus={availabilityStatus}
+              activeBooking={activeBooking}
+            />
+          )}
         </div>
       </div>
     </div>
