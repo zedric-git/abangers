@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -16,12 +16,6 @@ import {
   Save,
 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { saveVisitAvailabilityAction } from "@/app/dashboard/landlord/visit-requests/actions";
 import {
   normalizeTimeHHMM,
@@ -58,311 +52,6 @@ function format12hLabel(hhmm: string): string {
   return `${h12}:${m} ${ampm}`;
 }
 
-function parseTypedHour(
-  raw: string,
-  defaultPeriod?: "am" | "pm",
-): string | null {
-  const trimmed = raw.trim().toLowerCase();
-  if (!trimmed) return null;
-
-  // 1. Explicit 12h: e.g. "9am", "9:00 am", "5pm", "12 pm", "5p", "9a"
-  const match12 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])m?$/);
-  if (match12) {
-    let h = parseInt(match12[1], 10);
-    const m = match12[2] ?? "00";
-    const period = match12[3]; // 'a' or 'p'
-    if (h >= 1 && h <= 12) {
-      if (period === "p" && h < 12) h += 12;
-      if (period === "a" && h === 12) h = 0;
-      return `${String(h).padStart(2, "0")}:${m}`;
-    }
-  }
-
-  // 2. 24h format: e.g. "14:00", "09:00", "14", "17" (>= 13 is unambiguously 24h)
-  const match24 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?$/);
-  if (match24) {
-    let h = parseInt(match24[1], 10);
-    const m = match24[2] ?? "00";
-    if (h >= 13 && h <= 23) {
-      return `${String(h).padStart(2, "0")}:${m}`;
-    }
-    if (h >= 0 && h <= 12) {
-      if (defaultPeriod === "pm" && h >= 1 && h <= 11) {
-        h += 12;
-      }
-      return `${String(h).padStart(2, "0")}:${m}`;
-    }
-  }
-
-  return null;
-}
-
-function TimeCombobox({
-  id,
-  label,
-  value,
-  disabled,
-  error,
-  onChange,
-  onOffMinutesError,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  disabled?: boolean;
-  error?: string;
-  onChange: (val: string) => void;
-  onOffMinutesError?: (typedVal: string) => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [prevValue, setPrevValue] = useState(value);
-  const [typedText, setTypedText] = useState(() => format12hLabel(value));
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Sync state during render when value changes (e.g. from Reset or load)
-  if (value !== prevValue) {
-    setPrevValue(value);
-    setTypedText(format12hLabel(value));
-  }
-
-  const defaultPeriod: "am" | "pm" = id === "end_time" ? "pm" : "am";
-
-  const filteredOptions = useMemo(() => {
-    if (!isOpen) return WHOLE_HOUR_OPTIONS;
-    const q = typedText.trim().toLowerCase();
-    const currentFormatted = format12hLabel(value).toLowerCase();
-
-    // When text is empty or matches current value, show ALL options so dropdown is full
-    if (!q || q === currentFormatted) {
-      return WHOLE_HOUR_OPTIONS;
-    }
-
-    // Filter by period alone: "am" or "pm"
-    if (q === "a" || q === "am") {
-      return WHOLE_HOUR_OPTIONS.filter((opt) =>
-        opt.label.toLowerCase().includes("am"),
-      );
-    }
-    if (q === "p" || q === "pm") {
-      return WHOLE_HOUR_OPTIONS.filter((opt) =>
-        opt.label.toLowerCase().includes("pm"),
-      );
-    }
-
-    // Match typed hour format: e.g. "4", "4:00", "04:00", "4pm", "4p", "16", "16:00"
-    const match = q.match(/^(\d{1,2})(?::(\d{0,2}))?\s*([ap])?m?$/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      const minutes = match[2];
-      const period = match[3]; // 'a' or 'p'
-
-      // If minutes are typed and not "00" / "0", it cannot match whole hours
-      if (
-        minutes !== undefined &&
-        minutes !== "" &&
-        minutes !== "0" &&
-        minutes !== "00"
-      ) {
-        return [];
-      }
-
-      return WHOLE_HOUR_OPTIONS.filter((opt) => {
-        const hour24 = parseInt(opt.value, 10);
-        const hour12 = hour24 % 12 || 12;
-        const optPeriod = hour24 >= 12 ? "p" : "a";
-
-        // If user typed period (e.g. 'a' or 'p'), it must match
-        if (period && optPeriod !== period) {
-          return false;
-        }
-
-        // Match exact 12-hour hour (e.g. 4 matches 4:00 AM and 4:00 PM, never 2:00 PM / 14:00)
-        if (hour12 === num) return true;
-
-        // Match exact 24-hour hour (e.g. 16 matches 4:00 PM, 14 matches 2:00 PM)
-        if (hour24 === num) return true;
-
-        return false;
-      });
-    }
-
-    // Fallback: match by full label without fuzzy partial number overlap
-    return WHOLE_HOUR_OPTIONS.filter((opt) =>
-      opt.label.toLowerCase().includes(q),
-    );
-  }, [isOpen, typedText, value]);
-
-  const commitTypedValue = useCallback(
-    (textToCommit: string) => {
-      const trimmed = textToCommit.trim();
-      const currentFormatted = format12hLabel(value).toLowerCase();
-
-      if (!trimmed || trimmed.toLowerCase() === currentFormatted) {
-        setTypedText(format12hLabel(value));
-        return;
-      }
-
-      // Detect fractional/off-minutes like "4:30", "8:15 pm", "14:45"
-      const offMinuteMatch = trimmed.match(
-        /^(\d{1,2}):(\d{1,2})\s*([ap])?m?$/i,
-      );
-      if (
-        offMinuteMatch &&
-        offMinuteMatch[2] !== "00" &&
-        offMinuteMatch[2] !== "0"
-      ) {
-        onOffMinutesError?.(trimmed);
-        setTypedText(format12hLabel(value));
-        return;
-      }
-
-      const parsed = parseTypedHour(trimmed, defaultPeriod);
-      if (parsed && WHOLE_HOUR_OPTIONS.some((o) => o.value === parsed)) {
-        onChange(parsed);
-        setTypedText(format12hLabel(parsed));
-      } else {
-        // Revert if unrecognized
-        setTypedText(format12hLabel(value));
-      }
-    },
-    [defaultPeriod, onChange, onOffMinutesError, value],
-  );
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleSelect = (hhmm: string) => {
-    onChange(hhmm);
-    setTypedText(format12hLabel(hhmm));
-    setIsOpen(false);
-  };
-
-  return (
-    <div className="relative space-y-1.5" ref={containerRef}>
-      <label
-        htmlFor={id}
-        className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-      >
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          type="text"
-          value={isOpen ? typedText : format12hLabel(value)}
-          disabled={disabled}
-          onChange={(e) => {
-            setTypedText(e.target.value);
-            setIsOpen(true);
-          }}
-          onFocus={(e) => {
-            setTypedText(format12hLabel(value));
-            setIsOpen(true);
-            e.target.select();
-          }}
-          onBlur={() => {
-            commitTypedValue(typedText);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commitTypedValue(typedText);
-              setIsOpen(false);
-            } else if (e.key === "Escape") {
-              setIsOpen(false);
-              setTypedText(format12hLabel(value));
-            }
-          }}
-          placeholder="e.g. 9:00 AM or 17:00"
-          className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 pr-9 text-xs font-semibold text-zinc-800 placeholder-zinc-400 transition-all focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
-        />
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={disabled}
-          onClick={() => {
-            if (!isOpen) {
-              setTypedText(format12hLabel(value));
-            }
-            setIsOpen((prev) => !prev);
-          }}
-          className="absolute top-3 right-2.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-          aria-label={`Toggle ${label} options`}
-        >
-          <ChevronDown className="h-5 w-5" />
-        </button>
-      </div>
-
-      {isOpen && (
-        <div className="absolute right-0 left-0 z-30 mt-1 max-h-56 space-y-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-          {filteredOptions.length > 0 ? (
-            filteredOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  handleSelect(opt.value);
-                }}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${
-                  opt.value === value
-                    ? "bg-purple-600 font-bold text-white shadow-2xs"
-                    : "text-zinc-700 hover:bg-purple-50 hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-purple-950/60 dark:hover:text-purple-300"
-                }`}
-              >
-                <span>{opt.label}</span>
-                <span
-                  className={`font-mono text-[10px] ${
-                    opt.value === value ? "text-purple-200" : "text-zinc-400"
-                  }`}
-                >
-                  {opt.value}
-                </span>
-              </button>
-            ))
-          ) : (
-            <div className="p-3 text-center text-xs text-zinc-400">
-              <p className="font-medium text-zinc-600 dark:text-zinc-300">
-                No matching hours
-              </p>
-              <p className="mt-0.5 text-[11px] text-zinc-400">
-                Type e.g. &ldquo;9 AM&rdquo;, &ldquo;5 PM&rdquo;, or
-                &ldquo;17:00&rdquo;
-              </p>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  setTypedText("");
-                }}
-                className="mt-2 text-xs font-semibold text-purple-600 hover:text-purple-700 dark:text-purple-400"
-              >
-                Show all hours
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /**
  * Landlord visit availability settings form (S3-01.3 / #106).
  * Layout 1: Available Days on top, Visiting Hours window below.
@@ -375,17 +64,6 @@ export function VisitAvailabilityForm({
   const router = useRouter();
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
-  const [invalidHoursModalOpen, setInvalidHoursModalOpen] = useState(false);
-  const invalidHoursConfirmRef = useRef<HTMLButtonElement>(null);
-
-  const [offMinutesModalOpen, setOffMinutesModalOpen] = useState(false);
-  const [offMinutesTypedValue, setOffMinutesTypedValue] = useState("");
-  const offMinutesConfirmRef = useRef<HTMLButtonElement>(null);
-
-  const handleOffMinutesError = (typedVal: string) => {
-    setOffMinutesTypedValue(typedVal);
-    setOffMinutesModalOpen(true);
-  };
 
   const [savedOverride, setSavedOverride] =
     useState<VisitAvailabilityInput | null>(null);
@@ -412,8 +90,10 @@ export function VisitAvailabilityForm({
   const {
     control,
     handleSubmit,
+    register,
     setValue,
     reset,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<VisitAvailabilityInput>({
     resolver: zodResolver(visitAvailabilitySchema),
@@ -484,22 +164,6 @@ export function VisitAvailabilityForm({
     });
   };
 
-  const handleTimeChange = (type: "start" | "end", val: string) => {
-    setSaveError(null);
-    setSaveSuccess(null);
-    setValue(type === "start" ? "start_time" : "end_time", val, {
-      shouldValidate: true,
-      shouldDirty: true,
-    });
-    const nextStart = type === "start" ? val : startTime;
-    const nextEnd = type === "end" ? val : endTime;
-    const [sh] = nextStart.split(":").map(Number);
-    const [eh] = nextEnd.split(":").map(Number);
-    if (!Number.isNaN(sh) && !Number.isNaN(eh) && eh <= sh) {
-      setInvalidHoursModalOpen(true);
-    }
-  };
-
   const handleReset = () => {
     reset(baselineSchedule);
     setValue("available_days", baselineSchedule.available_days, {
@@ -527,9 +191,9 @@ export function VisitAvailabilityForm({
 
   const previewDaysText = useMemo(() => {
     if (selectedDays.length === 0) return "No days selected (Closed)";
-    if (selectedDays.length === 7) return "All 7 Days (Monday – Sunday)";
+    if (selectedDays.length === 7) return "All 7 Days (Monday â€“ Sunday)";
     if (selectedDays.join(",") === "1,2,3,4,5")
-      return "Weekdays only (Mon – Fri)";
+      return "Weekdays only (Mon â€“ Fri)";
     return selectedDays
       .map((d) => WEEKDAY_OPTIONS.find((x) => x.day === d)?.label ?? "")
       .filter(Boolean)
@@ -539,13 +203,6 @@ export function VisitAvailabilityForm({
   const onSubmit = async (values: VisitAvailabilityInput) => {
     setSaveError(null);
     setSaveSuccess(null);
-
-    const [sh] = values.start_time.split(":").map(Number);
-    const [eh] = values.end_time.split(":").map(Number);
-    if (!Number.isNaN(sh) && !Number.isNaN(eh) && eh <= sh) {
-      setInvalidHoursModalOpen(true);
-      return;
-    }
 
     try {
       const result = await saveVisitAvailabilityAction(values);
@@ -664,9 +321,9 @@ export function VisitAvailabilityForm({
                     onClick={() => setPreset("weekdays")}
                     className="font-semibold text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400"
                   >
-                    Mon–Fri
+                    Monâ€“Fri
                   </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">â€¢</span>
                   <button
                     type="button"
                     onClick={() => setPreset("all")}
@@ -674,7 +331,7 @@ export function VisitAvailabilityForm({
                   >
                     All 7 Days
                   </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">â€¢</span>
                   <button
                     type="button"
                     onClick={() => setPreset("clear")}
@@ -753,25 +410,84 @@ export function VisitAvailabilityForm({
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <TimeCombobox
-                  id="start_time"
-                  label="Earliest Start Time"
-                  value={startTime}
-                  disabled={isSubmitting}
-                  error={errors.start_time?.message}
-                  onChange={(val) => handleTimeChange("start", val)}
-                  onOffMinutesError={handleOffMinutesError}
-                />
+                <div>
+                  <label
+                    htmlFor="start_time"
+                    className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                  >
+                    Earliest Start Time
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="start_time"
+                      disabled={isSubmitting}
+                      aria-invalid={Boolean(errors.start_time)}
+                      {...register("start_time", {
+                        onChange: () => {
+                          setSaveError(null);
+                          setSaveSuccess(null);
+                          void trigger("end_time");
+                        },
+                      })}
+                      className={`h-11 w-full appearance-none rounded-xl border bg-white pr-9 pl-3.5 text-sm font-medium text-zinc-900 shadow-2xs transition outline-none focus:ring-2 dark:bg-zinc-900 dark:text-zinc-100 ${
+                        errors.start_time
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : "border-zinc-200 focus:border-purple-500 focus:ring-purple-500/20 dark:border-zinc-800"
+                      }`}
+                    >
+                      {WHOLE_HOUR_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  </div>
+                  {errors.start_time?.message && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {errors.start_time.message}
+                    </p>
+                  )}
+                </div>
 
-                <TimeCombobox
-                  id="end_time"
-                  label="Latest End Time"
-                  value={endTime}
-                  disabled={isSubmitting}
-                  error={errors.end_time?.message}
-                  onChange={(val) => handleTimeChange("end", val)}
-                  onOffMinutesError={handleOffMinutesError}
-                />
+                <div>
+                  <label
+                    htmlFor="end_time"
+                    className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                  >
+                    Latest End Time
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="end_time"
+                      disabled={isSubmitting}
+                      aria-invalid={Boolean(errors.end_time)}
+                      {...register("end_time", {
+                        onChange: () => {
+                          setSaveError(null);
+                          setSaveSuccess(null);
+                        },
+                      })}
+                      className={`h-11 w-full appearance-none rounded-xl border bg-white pr-9 pl-3.5 text-sm font-medium text-zinc-900 shadow-2xs transition outline-none focus:ring-2 dark:bg-zinc-900 dark:text-zinc-100 ${
+                        errors.end_time
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : "border-zinc-200 focus:border-purple-500 focus:ring-purple-500/20 dark:border-zinc-800"
+                      }`}
+                    >
+                      {WHOLE_HOUR_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  </div>
+                  {errors.end_time?.message && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {errors.end_time.message}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Calculated Window Banner */}
@@ -842,9 +558,9 @@ export function VisitAvailabilityForm({
                   >
                     {previewDaysText}
                   </span>
-                  <span className="mx-1.5 text-zinc-400">•</span>
+                  <span className="mx-1.5 text-zinc-400">â€¢</span>
                   <span className="text-zinc-600 dark:text-zinc-300">
-                    {format12hLabel(startTime)} – {format12hLabel(endTime)}
+                    {format12hLabel(startTime)} â€“ {format12hLabel(endTime)}
                   </span>
                 </div>
                 {selectedDays.length > 0 && calculatedHours > 0 && (
@@ -891,99 +607,6 @@ export function VisitAvailabilityForm({
           </div>
         </>
       )}
-
-      {/* Invalid Hours Error Dialog (Recommendation B) */}
-      <AlertDialog
-        open={invalidHoursModalOpen}
-        onOpenChange={setInvalidHoursModalOpen}
-      >
-        <AlertDialogContent
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            invalidHoursConfirmRef.current?.focus();
-          }}
-          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
-              <AlertCircle className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Invalid Visiting Hours Window
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                Your Latest End Time (
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {format12hLabel(endTime)}
-                </strong>
-                ) must be after your Earliest Start Time (
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {format12hLabel(startTime)}
-                </strong>
-                ). Physical property visits run in 60-minute slots, so please
-                choose an end time later in the day.
-              </AlertDialogDescription>
-            </div>
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <button
-              ref={invalidHoursConfirmRef}
-              type="button"
-              onClick={() => setInvalidHoursModalOpen(false)}
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
-            >
-              Adjust Hours
-            </button>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Off-Minutes Warning Dialog */}
-      <AlertDialog
-        open={offMinutesModalOpen}
-        onOpenChange={setOffMinutesModalOpen}
-      >
-        <AlertDialogContent
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            offMinutesConfirmRef.current?.focus();
-          }}
-          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
-              <Clock className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Whole Hours Only
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                You entered{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  &ldquo;{offMinutesTypedValue}&rdquo;
-                </strong>
-                . Physical visits in Abangers run in 60-minute whole-hour slots
-                (such as 4:00 PM or 5:00 PM). Fractional minutes like :15 or :30
-                cannot be booked by renters.
-              </AlertDialogDescription>
-            </div>
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <button
-              ref={offMinutesConfirmRef}
-              type="button"
-              onClick={() => setOffMinutesModalOpen(false)}
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
-            >
-              Choose a Whole Hour
-            </button>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
     </form>
   );
 }
