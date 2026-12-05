@@ -126,3 +126,73 @@ export function isValidSlotForAvailability(
     (slot) => slot.startTime === normStart && slot.endTime === normEnd,
   );
 }
+
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const SHORT_DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export interface AvailableVisitDate {
+  /** YYYY-MM-DD in Philippine time. */
+  date: string;
+  /** Postgres isodow (1 = Monday .. 7 = Sunday). */
+  weekday: number;
+  /** Short weekday label ("Mon", "Tue", ...). */
+  shortDay: string;
+  /** Short month + day ("Nov 30", ...). */
+  monthDay: string;
+  /** True when `date` is today on the Philippine clock. */
+  isToday: boolean;
+}
+
+/**
+ * Returns today's `YYYY-MM-DD` date string on the Philippine clock (`Asia/Manila`, UTC+8).
+ */
+export function getManilaTodayString(now: Date = new Date()): string {
+  return new Date(now.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Returns the open dates in the next `daysAhead` days (default 14, starting
+ * from today's Philippine date) that fall on `availableDays`.
+ */
+export function getAvailableDatesForNextDays(
+  availableDays: number[],
+  daysAhead = 14,
+  now: Date = new Date(),
+): AvailableVisitDate[] {
+  const todayStr = getManilaTodayString(now);
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const startUtcMs = Date.UTC(y, m - 1, d);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const result: AvailableVisitDate[] = [];
+  for (let i = 0; i < daysAhead; i++) {
+    const dt = new Date(startUtcMs + i * dayMs);
+    const dateStr = dt.toISOString().slice(0, 10);
+    const weekday = getIsoWeekday(dateStr);
+    if (weekday === null || !availableDays.includes(weekday)) continue;
+
+    result.push({
+      date: dateStr,
+      weekday,
+      shortDay: SHORT_DAYS[weekday] ?? "",
+      monthDay: `${SHORT_MONTHS[dt.getUTCMonth()] ?? ""} ${dt.getUTCDate()}`,
+      isToday: i === 0,
+    });
+  }
+
+  return result;
+}

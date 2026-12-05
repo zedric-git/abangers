@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   generateDaySlots,
+  getAvailableDatesForNextDays,
   getIsoWeekday,
+  getManilaTodayString,
   isValidSlotForAvailability,
   VISIT_SLOT_MINUTES,
 } from "./visit-slots";
@@ -90,5 +92,25 @@ describe("isValidSlotForAvailability", () => {
     expect(
       isValidSlotForAvailability("2026-11-30", "17:00", "18:00", availability),
     ).toBe(false);
+  });
+});
+
+describe("getAvailableDatesForNextDays", () => {
+  it("uses Philippine date and skips closed weekdays over 14 days", () => {
+    // 2026-11-30 23:00 UTC is 2026-12-01 07:00 AM Manila (Tuesday = 2)
+    const now = new Date("2026-11-30T23:00:00Z");
+    expect(getManilaTodayString(now)).toBe("2026-12-01");
+
+    // Only Tuesdays (2) and Sundays (7) open over 14 days -> 4 dates
+    const dates = getAvailableDatesForNextDays([2, 7], 14, now);
+    expect(dates.map((d) => d.date)).toEqual([
+      "2026-12-01",
+      "2026-12-06",
+      "2026-12-08",
+      "2026-12-13",
+    ]);
+    expect(dates[0]?.isToday).toBe(true);
+    expect(dates[1]?.isToday).toBe(false);
+    expect(dates[1]?.weekday).toBe(7);
   });
 });

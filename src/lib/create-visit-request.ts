@@ -34,6 +34,52 @@ export type CreateVisitRequestResult =
   | { ok: true; visitId: string }
   | { ok: false; reason: CreateVisitFailureReason; message: string };
 
+export interface ActiveVisitRequestSummary {
+  id: string;
+  visit_date: string;
+  start_time: string;
+  end_time: string;
+  status: "pending" | "confirmed";
+}
+
+/**
+ * Loads the signed-in renter's active (`pending` or `confirmed`) visit request
+ * for `listingId`, if one exists (#108). Returns `null` when none exists or on
+ * read error.
+ */
+export async function getActiveVisitRequestForListing(
+  supabase: SupabaseClient<Database>,
+  renterId: string,
+  listingId: string,
+): Promise<ActiveVisitRequestSummary | null> {
+  const { data, error } = await supabase
+    .from("visit_requests")
+    .select("id, visit_date, start_time, end_time, status")
+    .eq("renter_id", renterId)
+    .eq("listing_id", listingId)
+    .in("status", ["pending", "confirmed"])
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      "Failed to load active visit request for listing:",
+      error.message,
+    );
+    return null;
+  }
+
+  if (!data) return null;
+  if (data.status !== "pending" && data.status !== "confirmed") return null;
+
+  return {
+    id: data.id,
+    visit_date: data.visit_date,
+    start_time: data.start_time,
+    end_time: data.end_time,
+    status: data.status,
+  };
+}
+
 const SLOT_TAKEN_INDEX = "visit_requests_one_active_request_per_slot";
 const ALREADY_REQUESTED_INDEX = "visit_requests_one_active_request_per_listing";
 
