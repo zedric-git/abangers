@@ -30,6 +30,7 @@ export type FilterableListing = Pick<
   "title" | "address" | "city" | "availability_status"
 > & {
   visibility?: string | null;
+  inquiriesCount?: number;
 };
 
 /**
@@ -38,9 +39,9 @@ export type FilterableListing = Pick<
  * - "all" includes all listings owned by the landlord (published, drafts, and archived).
  * - "archived" includes only listings with visibility = "archived".
  * - "draft" includes only listings with visibility = "draft".
- * - "active" and "occupied" count ONLY published listings (defaulting to published if missing).
- *   Drafts and archived listings never count as Active or Occupied, matching the
- *   dashboard's Active Listings card.
+ * - "active", "occupied", and "with_inquiries" count ONLY published listings
+ *   (defaulting to published if missing). Drafts and archived listings never
+ *   count under those tabs, matching the dashboard's Active Listings card.
  */
 function isOnTab(listing: FilterableListing, tab: ListingsTab): boolean {
   if (tab === "all") {
@@ -57,7 +58,7 @@ function isOnTab(listing: FilterableListing, tab: ListingsTab): boolean {
     return false;
   }
   if (tab === "with_inquiries") {
-    return false;
+    return (listing.inquiriesCount ?? 0) > 0;
   }
   return listingStatusView(listing.availability_status).group === tab;
 }
@@ -97,7 +98,9 @@ export function countListingsByTab(
   return {
     all: listings.length,
     active: listings.filter((listing) => isOnTab(listing, "active")).length,
-    with_inquiries: 0,
+    with_inquiries: listings.filter((listing) =>
+      isOnTab(listing, "with_inquiries"),
+    ).length,
     occupied: listings.filter((listing) => isOnTab(listing, "occupied")).length,
     archived: listings.filter((listing) => isOnTab(listing, "archived")).length,
     draft: listings.filter((listing) => isOnTab(listing, "draft")).length,

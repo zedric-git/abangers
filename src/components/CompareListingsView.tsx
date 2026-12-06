@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -36,7 +36,7 @@ import {
   COMPARE_PRIORITIES,
   compareSearchParams,
   parseBudget,
-  type CompareParams,
+  parseCompareSearchParams,
   type ComparePriority,
 } from "@/lib/validations/compare";
 import { formatDistance, type SearchCenter } from "@/lib/geo";
@@ -70,8 +70,6 @@ const PRIORITY_LABELS: Record<ComparePriority, string> = {
 interface CompareListingsViewProps {
   /** The places to compare, 2 to 4, in the order the renter picked them. */
   listings: ListingPreview[];
-  /** What the URL says matters: the budget, must-haves, place and priority. */
-  initialParams: CompareParams;
   /** How many picked places couldn't be loaded: removed, or no longer available. */
   droppedCount: number;
   /** The renter's profile gender, or null (see rankComparedListings). */
@@ -91,11 +89,21 @@ interface CompareListingsViewProps {
  */
 export default function CompareListingsView({
   listings,
-  initialParams,
   droppedCount,
   renterGender,
 }: CompareListingsViewProps) {
   const pathname = usePathname();
+
+  // What the URL says matters: the budget, must-haves, place and what
+  // matters most. It's read
+  // here, from the URL the browser has, not passed down from the page:
+  // Back and Forward reuse the page's server render from Next's client
+  // cache, so what the page read can be older than the URL the renter
+  // left, and the effect below would then write the old values over it.
+  const searchParams = useSearchParams();
+  const [initialParams] = useState(() =>
+    parseCompareSearchParams(searchParams),
+  );
 
   // The budget box's text, and the budget it means (same rule as the URL).
   const [budgetText, setBudgetText] = useState(
@@ -162,7 +170,26 @@ export default function CompareListingsView({
         near: center.label ?? undefined,
       }),
     });
-    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+    const url = `${pathname}?${params.toString()}`;
+
+    // Written a moment later, not straight away (#347, #350). Next connects
+    // replaceState to its router in an effect of its own, and React runs
+    // this effect before that one when the page first opens (a reload, a
+    // typed URL, a link opened in a new tab). Written straight away, that
+    // first write would skip Next and wipe what Next keeps in this history
+    // entry, and Back to this page would then change the URL but leave the
+    // other page on screen. A change before the moment is up (the next
+    // keystroke in the budget box) cancels this write and makes its own.
+    const timeout = window.setTimeout(() => {
+      // The URL already says this: the usual case when the page opens,
+      // since what matters came from it (and Favorites' link writes the
+      // commas in `ids` as %2C, as this does). Nothing to tell Next.
+      if (`${window.location.pathname}${window.location.search}` === url) {
+        return;
+      }
+      window.history.replaceState(null, "", url);
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [
     pathname,
     idsKey,

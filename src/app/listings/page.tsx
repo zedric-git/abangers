@@ -10,7 +10,6 @@ import MissingListingNote from "@/components/MissingListingNote";
 import { MISSING_LISTING_NOTICE } from "@/lib/listing-lookup";
 import { loadBrowsableListings } from "@/lib/public-listings";
 import type { ListingPreview } from "@/types/listing";
-import { parseListingFilterParams } from "@/lib/validations/listing-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +27,9 @@ interface PublicListingsPageProps {
 export default async function PublicListingsPage({
   searchParams,
 }: PublicListingsPageProps) {
+  // PublicListingsView reads the search and filters from the URL itself
+  // (#347), so only the notice is read here.
   const resolvedParams = await searchParams;
-  const initialFilters = parseListingFilterParams(resolvedParams);
   // A missing listing's page sends the visitor here with ?notice= (#93).
   const showMissingListingNote =
     resolvedParams.notice === MISSING_LISTING_NOTICE;
@@ -136,7 +136,6 @@ export default async function PublicListingsPage({
           ) : (
             <PublicListingsView
               listings={listings}
-              initialFilters={initialFilters}
               userRole={userRole}
               isAuthenticated={Boolean(user)}
               variant="public"

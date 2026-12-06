@@ -85,7 +85,6 @@ export default async function CompareFavoritesPage({
   return (
     <CompareListingsView
       listings={result.listings}
-      initialParams={params}
       droppedCount={result.missingIds.length}
       renterGender={result.renterGender}
     />

@@ -5,6 +5,7 @@ import {
   compareSearchParams,
   parseBudget,
   parseCompareParams,
+  parseCompareSearchParams,
   type RawSearchParams,
 } from "./compare";
 
@@ -156,6 +157,39 @@ describe("parseCompareParams: budget, must-haves and place", () => {
     expect(params.near).toBeUndefined();
     // Off the map is no point either.
     expect(parseCompareParams({ lat: "95", lng: "123.9" }).lat).toBeUndefined();
+  });
+});
+
+describe("parseCompareSearchParams", () => {
+  it("reads the browser's URL like the page's searchParams", () => {
+    const search = new URLSearchParams(
+      `ids=${A},${B}&max_rent=3000&features=WiFi,CCTV&lat=10.353&lng=123.9125&near=USC&priority=price`,
+    );
+    expect(parseCompareSearchParams(search)).toEqual(
+      parseCompareParams(rawFrom(search)),
+    );
+    expect(parseCompareSearchParams(search)).toMatchObject({
+      ids: [A, B],
+      max_rent: 3000,
+      features: ["Wi-Fi Included", "CCTV"],
+      priority: "price",
+    });
+  });
+
+  it("reads a key repeated in the URL as a list, as Next does", () => {
+    const search = new URLSearchParams(
+      `ids=${A}&ids=${B}&features=CCTV&features=Water+Included`,
+    );
+    expect(parseCompareSearchParams(search)).toMatchObject({
+      ids: [A, B],
+      features: ["CCTV", "Water Included"],
+    });
+  });
+
+  it("gives the defaults for an empty URL", () => {
+    expect(parseCompareSearchParams(new URLSearchParams())).toEqual(
+      parseCompareParams({}),
+    );
   });
 });
 

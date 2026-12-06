@@ -19,15 +19,17 @@ function listing(
   };
 }
 
-const available = listing("Room near USC");
+const available = listing("Room near USC", { inquiriesCount: 2 });
 const almostFull = listing("Bedspace in Lahug", {
   address: "45 Gorordo Ave",
   availability_status: "almost_full",
+  inquiriesCount: 0,
 });
 const occupied = listing("Studio by the IT Park", {
   address: "8 Salinas Dr",
   city: "Mandaue City",
   availability_status: "fully_occupied",
+  inquiriesCount: 1,
 });
 const noCity = listing("Shared room", {
   address: "Talamban Rd",
@@ -39,12 +41,14 @@ const archivedListing = listing("Old Dorm in Banilad", {
   city: "Cebu City",
   visibility: "archived",
   availability_status: "available",
+  inquiriesCount: 3,
 });
 const draftListing = listing("Upcoming Condo Unit", {
   address: "Maximo V. Patalinghug Jr. Ave",
   city: "Lapu-Lapu City",
   visibility: "draft",
   availability_status: "available",
+  inquiriesCount: 1,
 });
 
 const listings = [
@@ -109,10 +113,12 @@ describe("filterLandlordListings: tabs", () => {
     expect(activeTitles).not.toContain("Upcoming Condo Unit");
   });
 
-  it("With Inquiries returns empty for now", () => {
+  it("With Inquiries shows only published listings where inquiriesCount > 0 (#282)", () => {
     expect(
-      filterLandlordListings(listings, { tab: "with_inquiries", search: "" }),
-    ).toEqual([]);
+      titles(
+        filterLandlordListings(listings, { tab: "with_inquiries", search: "" }),
+      ),
+    ).toEqual(["Room near USC", "Studio by the IT Park"]);
   });
 });
 
@@ -191,7 +197,7 @@ describe("countListingsByTab", () => {
     expect(countListingsByTab(listings)).toEqual({
       all: 6,
       active: 3,
-      with_inquiries: 0,
+      with_inquiries: 2,
       occupied: 1,
       archived: 1,
       draft: 1,

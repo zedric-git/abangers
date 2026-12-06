@@ -13,6 +13,7 @@ import {
   MISSING_LISTING_NOTE,
   MISSING_LISTING_NOTICE,
 } from "@/lib/listing-lookup";
+import { loadLandlordListingStats } from "@/lib/listings/views";
 import { Listing } from "@/types/listing";
 
 export default async function LandlordListingsPage({
@@ -58,6 +59,10 @@ export default async function LandlordListingsPage({
   const listingsLoadError = error !== null;
 
   const listings: Listing[] = rawListings ?? [];
+  const { viewsByListing, inquiriesByListing } = await loadLandlordListingStats(
+    supabase,
+    listings.map((l) => l.id),
+  );
   const addListingLocked = isAddListingLocked(status);
   const isVerified = status?.verification === "verified";
 
@@ -104,6 +109,8 @@ export default async function LandlordListingsPage({
           already says "My Posted Listings", so the list leaves it out. */}
       <LandlordListingsView
         initialListings={listings}
+        viewsByListing={viewsByListing}
+        inquiriesByListing={inquiriesByListing}
         addListingLocked={addListingLocked}
         loadError={listingsLoadError}
         checklistView={showInPlaceChecklist ? checklistView : null}

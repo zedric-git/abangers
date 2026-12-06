@@ -27,28 +27,14 @@ import {
 
 interface LandlordListingCardProps {
   listing: Listing;
-}
-
-/**
- * View and inquiry stats for the listing card (prototype specification).
- * Uses realistic deterministic counts until backend inquiry/view analytics tables land.
- */
-function getListingStats(title: string, id: string) {
-  if (title.toLowerCase().includes("budget rooms")) {
-    return { views: 84, inquiries: 6 };
-  }
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash |= 0;
-  }
-  const views = Math.abs(hash % 120) + 15;
-  const inquiries = Math.abs((hash >> 3) % 12) + 1;
-  return { views, inquiries };
+  viewsCount?: number | null;
+  inquiriesCount?: number | null;
 }
 
 export default function LandlordListingCard({
   listing,
+  viewsCount = 0,
+  inquiriesCount = 0,
 }: LandlordListingCardProps) {
   const router = useRouter();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -59,7 +45,6 @@ export default function LandlordListingCard({
 
   const coverPhoto = listing.cover_image || listing.images?.[0] || "";
   const displayPrice = listing.monthly_rent;
-  const stats = getListingStats(listing.title, listing.id);
 
   const visibility = listing.visibility ?? "published";
   const isDraft = visibility === "draft";
@@ -241,11 +226,11 @@ export default function LandlordListingCard({
             <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <Eye className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500" />
-                <span>{stats.views}</span>
+                <span>{viewsCount === null ? "–" : viewsCount}</span>
               </span>
               <span className="inline-flex items-center gap-1">
                 <MessageSquare className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500" />
-                <span>{stats.inquiries}</span>
+                <span>{inquiriesCount === null ? "–" : inquiriesCount}</span>
               </span>
             </div>
           )}
