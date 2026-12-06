@@ -11,6 +11,7 @@ import {
   lookupListing,
   missingRenterListingRedirectPath,
 } from "@/lib/listing-lookup";
+import { recordListingView } from "@/lib/listings/views";
 import { listingRowToFormValues } from "@/lib/validations/listing";
 import type { Listing } from "@/types/listing";
 
@@ -101,12 +102,19 @@ export default async function RenterListingDetailPage({
   // renter_id + listing_id), so ask for listing_id: asking for "id" made
   // the lookup fail, and every listing looked unsaved (#309). If the read
   // fails, the button starts at "Save": saving it again is harmless.
-  const { data: favoriteRow, error: favoriteError } = await supabase
-    .from("favorites")
-    .select("listing_id")
-    .eq("renter_id", user.id)
-    .eq("listing_id", listing.id)
-    .maybeSingle();
+  // In parallel, record a unique view for this renter (#281); transient
+  // errors are logged and swallowed inside recordListingView.
+  const [{ data: favoriteRow, error: favoriteError }] = await Promise.all([
+    supabase
+      .from("favorites")
+      .select("listing_id")
+      .eq("renter_id", user.id)
+      .eq("listing_id", listing.id)
+      .maybeSingle(),
+    profile?.role === "renter"
+      ? recordListingView(supabase, listing.id, user.id)
+      : Promise.resolve(),
+  ]);
 
   if (favoriteError) {
     console.error("Error checking the favorite:", favoriteError);

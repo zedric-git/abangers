@@ -30,6 +30,7 @@ export type FilterableListing = Pick<
   "title" | "address" | "city" | "availability_status"
 > & {
   visibility?: string | null;
+  inquiriesCount?: number;
 };
 
 /**
@@ -57,7 +58,7 @@ function isOnTab(listing: FilterableListing, tab: ListingsTab): boolean {
     return false;
   }
   if (tab === "with_inquiries") {
-    return false;
+    return (listing.inquiriesCount ?? 0) > 0;
   }
   return listingStatusView(listing.availability_status).group === tab;
 }
@@ -97,7 +98,9 @@ export function countListingsByTab(
   return {
     all: listings.length,
     active: listings.filter((listing) => isOnTab(listing, "active")).length,
-    with_inquiries: 0,
+    with_inquiries: listings.filter((listing) =>
+      isOnTab(listing, "with_inquiries"),
+    ).length,
     occupied: listings.filter((listing) => isOnTab(listing, "occupied")).length,
     archived: listings.filter((listing) => isOnTab(listing, "archived")).length,
     draft: listings.filter((listing) => isOnTab(listing, "draft")).length,
