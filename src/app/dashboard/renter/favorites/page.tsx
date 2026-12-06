@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getFavoritedListings } from "@/lib/favorites";
+import {
+  COMPARE_NOTE,
+  COMPARE_NOTICE,
+  getFavoritedListings,
+} from "@/lib/favorites";
 import { MISSING_LISTING_NOTICE } from "@/lib/listing-lookup";
 import MissingListingNote from "@/components/MissingListingNote";
 import RenterFavoritesList from "@/components/RenterFavoritesList";
@@ -16,6 +20,8 @@ export default async function RenterFavoritesPage({
   // ?notice=listing-not-found (#309).
   const { notice } = await searchParams;
   const showMissingListingNote = notice === MISSING_LISTING_NOTICE;
+  // The compare page had fewer than 2 places it could compare (#335).
+  const showCompareNote = notice === COMPARE_NOTICE;
 
   const supabase = await createClient();
   const result = await getFavoritedListings(supabase);
@@ -61,6 +67,7 @@ export default async function RenterFavoritesPage({
   return (
     <div className="space-y-6">
       {showMissingListingNote && <MissingListingNote />}
+      {showCompareNote && <MissingListingNote message={COMPARE_NOTE} />}
       <RenterFavoritesList
         initialListings={result.listings}
         initialItems={result.items}

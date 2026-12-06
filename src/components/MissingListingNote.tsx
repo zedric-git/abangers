@@ -10,11 +10,18 @@ import { cn } from "@/lib/utils";
  *
  * The page decides when to show it, from `?notice=listing-not-found`. The
  * text is fixed here, so nothing from the URL is shown on the page.
+ *
+ * Favorites also shows it, with `message` set to COMPARE_NOTE, when the
+ * compare page sent the renter back with fewer than 2 places it could
+ * compare (S3-15.1, #335). Pass only fixed text, never anything from the
+ * URL.
  */
 export default function MissingListingNote({
   className,
+  message = MISSING_PUBLIC_LISTING_NOTE,
 }: {
   className?: string;
+  message?: string;
 }) {
   return (
     <div
@@ -25,7 +32,7 @@ export default function MissingListingNote({
       )}
     >
       <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-      <p>{MISSING_PUBLIC_LISTING_NOTE}</p>
+      <p>{message}</p>
     </div>
   );
 }
