@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AlertCircle, ArrowLeft, Eye } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import ListingDetailView from "@/components/ListingDetailView";
+import ShareListingButton from "@/components/ShareListingButton";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
@@ -102,6 +103,9 @@ export default async function LandlordListingDetailPage({
         <ListingDetailView
           listing={listingRowToFormValues(listing)}
           audience="landlord"
+          // Share (#334): the listing's public page, for renters and
+          // guests. Hidden while it's a draft or archived.
+          shareButton={<ShareListingButton listing={listing} />}
         />
       </div>
     </div>

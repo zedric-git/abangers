@@ -19,6 +19,7 @@ import {
 import { Listing } from "@/types/listing";
 import DeleteListingModal from "@/components/DeleteListingModal";
 import ListingStatusToggle from "@/components/ListingStatusToggle";
+import ShareListingButton from "@/components/ShareListingButton";
 import {
   archiveListingAction,
   restoreListingAction,
@@ -253,6 +254,10 @@ export default function LandlordListingCard({
           >
             {isDraft ? "Edit Draft" : "Edit"}
           </Link>
+
+          {/* Share (#334): the listing's public page. It hides itself on
+              drafts and archived listings, whose link only works for you. */}
+          <ShareListingButton listing={listing} />
 
           {isDraft && (
             <button

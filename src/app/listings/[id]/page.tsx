@@ -9,6 +9,7 @@ import type { Role } from "@/lib/validations/auth";
 import GuestContactPrompt from "@/components/GuestContactPrompt";
 import ListingDetailView from "@/components/ListingDetailView";
 import PublicTopBar from "@/components/PublicTopBar";
+import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
@@ -99,7 +100,9 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
   // database refuses `*` to guests (#338), and the contact box asks them to
   // sign up instead (#333).
   const seesContactInfo = role === "landlord" || role === "admin";
-  const lookup: ListingLookup<ListingRowForView> = seesContactInfo
+  const lookup: ListingLookup<
+    ListingRowForView & Pick<Listing, "id" | "visibility">
+  > = seesContactInfo
     ? lookupListing<Listing>(
         await supabase.from("listings").select("*").eq("id", id).maybeSingle(),
       )
@@ -186,6 +189,9 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
       <ListingDetailView
         listing={listingRowToFormValues(listing)}
         audience="renter"
+        // Share (#334): this page's own link. Hidden on a landlord's own
+        // draft or archived listing, which only they can open.
+        shareButton={<ShareListingButton listing={listing} />}
         contactPrompt={
           seesContactInfo ? undefined : (
             <GuestContactPrompt listingId={id} listingTitle={listing.title} />

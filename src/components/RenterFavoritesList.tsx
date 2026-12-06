@@ -19,6 +19,7 @@ import {
 import type { ListingPreview } from "@/types/listing";
 import PublicListingCard from "@/components/PublicListingCard";
 import FavoriteButton from "@/components/FavoriteButton";
+import ShareListingButton from "@/components/ShareListingButton";
 import { createClient } from "@/lib/supabase/client";
 import {
   FAVORITE_REMOVE_ERROR_MESSAGE,
@@ -382,14 +383,18 @@ export default function RenterFavoritesList({
                 href={listingPage}
                 flagOccupied
                 action={
-                  <FavoriteButton
-                    listingId={listing.id}
-                    initialFavorited={true}
-                    userRole="renter"
-                    onToggle={(favorited) =>
-                      handleToggle(listing.id, favorited)
-                    }
-                  />
+                  <div className="flex items-center gap-1.5">
+                    {/* Share (#334): /listings/<id>, which anyone can open */}
+                    <ShareListingButton listing={listing} variant="card" />
+                    <FavoriteButton
+                      listingId={listing.id}
+                      initialFavorited={true}
+                      userRole="renter"
+                      onToggle={(favorited) =>
+                        handleToggle(listing.id, favorited)
+                      }
+                    />
+                  </div>
                 }
                 footer={
                   <div className="space-y-2.5">
