@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -28,7 +28,7 @@ import {
 import {
   compareSearchParams,
   parseBudget,
-  type CompareParams,
+  parseCompareSearchParams,
 } from "@/lib/validations/compare";
 import { formatDistance, type SearchCenter } from "@/lib/geo";
 import {
@@ -53,8 +53,6 @@ function formatPeso(amount: number): string {
 interface CompareListingsViewProps {
   /** The places to compare, 2 to 4, in the order the renter picked them. */
   listings: ListingPreview[];
-  /** What the URL says matters: the budget, must-haves and place. */
-  initialParams: CompareParams;
   /** How many picked places couldn't be loaded: removed, or no longer available. */
   droppedCount: number;
 }
@@ -70,10 +68,19 @@ interface CompareListingsViewProps {
  */
 export default function CompareListingsView({
   listings,
-  initialParams,
   droppedCount,
 }: CompareListingsViewProps) {
   const pathname = usePathname();
+
+  // What the URL says matters: the budget, must-haves and place. It's read
+  // here, from the URL the browser has, not passed down from the page:
+  // Back and Forward reuse the page's server render from Next's client
+  // cache, so what the page read can be older than the URL the renter
+  // left, and the effect below would then write the old values over it.
+  const searchParams = useSearchParams();
+  const [initialParams] = useState(() =>
+    parseCompareSearchParams(searchParams),
+  );
 
   // The budget box's text, and the budget it means (same rule as the URL).
   const [budgetText, setBudgetText] = useState(

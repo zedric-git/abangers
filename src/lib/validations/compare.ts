@@ -158,6 +158,22 @@ export function parseCompareParams(raw: RawSearchParams): CompareParams {
 }
 
 /**
+ * The same as parseCompareParams, for the URL as the browser has it
+ * (`useSearchParams()`, `location.search`): a key repeated in the URL is
+ * read as a list, the way Next hands it to the page.
+ */
+export function parseCompareSearchParams(
+  search: Pick<URLSearchParams, "keys" | "getAll">,
+): CompareParams {
+  const raw: RawSearchParams = {};
+  for (const key of new Set(search.keys())) {
+    const values = search.getAll(key);
+    raw[key] = values.length > 1 ? values : values[0];
+  }
+  return parseCompareParams(raw);
+}
+
+/**
  * Reads a typed budget the way the URL's `max_rent` is read: "4500" is
  * 4500, and empty, zero, negative or not a number is no budget.
  */
