@@ -7,12 +7,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
+  Ban,
   Building,
   Check,
   ChevronDown,
   Loader2,
   MapPin,
   Search,
+  Trophy,
   X,
 } from "lucide-react";
 import type { ListingPreview } from "@/types/listing";
@@ -22,13 +25,19 @@ import {
 } from "@/lib/listing-features";
 import {
   buildCompareTable,
+  missSummary,
+  rankComparedListings,
+  type BestMatchResult,
   type CompareCell,
   type CompareRow,
+  type RankedPlace,
 } from "@/lib/compare-listings";
 import {
+  COMPARE_PRIORITIES,
   compareSearchParams,
   parseBudget,
   parseCompareSearchParams,
+  type ComparePriority,
 } from "@/lib/validations/compare";
 import { formatDistance, type SearchCenter } from "@/lib/geo";
 import {
@@ -50,29 +59,43 @@ function formatPeso(amount: number): string {
   return `₱${amount.toLocaleString("en-US")}`;
 }
 
+// "What matters most", in the order the control shows them.
+const PRIORITY_LABELS: Record<ComparePriority, string> = {
+  balanced: "Balanced",
+  price: "Price",
+  distance: "Distance",
+  features: "Features",
+};
+
 interface CompareListingsViewProps {
   /** The places to compare, 2 to 4, in the order the renter picked them. */
   listings: ListingPreview[];
   /** How many picked places couldn't be loaded: removed, or no longer available. */
   droppedCount: number;
+  /** The renter's profile gender, or null (see rankComparedListings). */
+  renterGender: string | null;
 }
 
 /**
- * The compare page (S3-15.1, #335): "What matters to you" above a table
- * of the picked places, one column each.
+ * The compare page (S3-15.1, #335): "What matters to you" above the best
+ * match (S3-15.2, #336) and a table of the picked places, one column each,
+ * the best match first.
  *
  * Every change to what matters goes into the URL, like Find a Place's
  * filters: with the browser's History API, so the page's server query
- * doesn't run again on each change. The table itself comes from
- * buildCompareTable (src/lib/compare-listings.ts), which is unit-tested.
+ * doesn't run again on each change. The pick and the table come from
+ * rankComparedListings and buildCompareTable (src/lib/compare-listings.ts),
+ * which are unit-tested.
  */
 export default function CompareListingsView({
   listings,
   droppedCount,
+  renterGender,
 }: CompareListingsViewProps) {
   const pathname = usePathname();
 
-  // What the URL says matters: the budget, must-haves and place. It's read
+  // What the URL says matters: the budget, must-haves, place and what
+  // matters most. It's read
   // here, from the URL the browser has, not passed down from the page:
   // Back and Forward reuse the page's server render from Next's client
   // cache, so what the page read can be older than the URL the renter
@@ -106,6 +129,21 @@ export default function CompareListingsView({
       : null,
   );
 
+  // What matters most. Distance needs a place, so the URL only keeps it
+  // with one (parseCompareParams).
+  const [priority, setPriority] = useState<ComparePriority>(
+    initialParams.priority,
+  );
+
+  // Setting or clearing the place to measure from. Without one, Distance
+  // can't matter most: it goes back to Balanced.
+  const changeCenter = (next: SearchCenter | null) => {
+    setCenter(next);
+    if (!next) {
+      setPriority((current) => (current === "distance" ? "balanced" : current));
+    }
+  };
+
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   // "What matters to you" is folded on phones; from md up it's always open.
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -117,13 +155,12 @@ export default function CompareListingsView({
   const idsKey = listings.map((listing) => listing.id).join(",");
 
   // The URL follows every change, so a reload or the Back button opens the
-  // same comparison. It keeps only the places shown: an id that couldn't
-  // be loaded is left out. What matters most comes with the best match
-  // (#336); until then the URL keeps whatever priority it had.
+  // same comparison. It keeps only the places shown, in the order picked:
+  // an id that couldn't be loaded is left out.
   useEffect(() => {
     const params = compareSearchParams({
       ids: idsKey.split(","),
-      priority: initialParams.priority,
+      priority,
       max_rent: maxRent,
       features: mustHaveFeatures,
       rules: mustHaveRules,
@@ -156,22 +193,48 @@ export default function CompareListingsView({
   }, [
     pathname,
     idsKey,
-    initialParams.priority,
+    priority,
     maxRent,
     mustHaveFeatures,
     mustHaveRules,
     center,
   ]);
 
-  const sections = useMemo(
+  // The best match, and every place in order (S3-15.2, #336).
+  const bestMatch = useMemo(
     () =>
-      buildCompareTable(listings, {
+      rankComparedListings(listings, {
         maxRent,
         features: mustHaveFeatures,
         rules: mustHaveRules,
         center,
+        priority,
+        renterGender,
       }),
-    [listings, maxRent, mustHaveFeatures, mustHaveRules, center],
+    [
+      listings,
+      maxRent,
+      mustHaveFeatures,
+      mustHaveRules,
+      center,
+      priority,
+      renterGender,
+    ],
+  );
+
+  // The table's columns follow the ranking: the best match first.
+  const sections = useMemo(
+    () =>
+      buildCompareTable(
+        bestMatch.ranked.map((place) => place.listing),
+        {
+          maxRent,
+          features: mustHaveFeatures,
+          rules: mustHaveRules,
+          center,
+        },
+      ),
+    [bestMatch, maxRent, mustHaveFeatures, mustHaveRules, center],
   );
 
   // "Only show differences" hides the rows that are the same for every
@@ -207,6 +270,9 @@ export default function CompareListingsView({
         ? `${mustHaveCount} must-have${mustHaveCount === 1 ? "" : "s"}`
         : null,
       center ? `Near ${center.label ?? "your pin"}` : null,
+      priority !== "balanced"
+        ? `${PRIORITY_LABELS[priority]} matters most`
+        : null,
     ]
       .filter(Boolean)
       .join(" · ") || "Budget, must-haves and a place to be near";
@@ -282,8 +348,7 @@ export default function CompareListingsView({
               What matters to you
             </h2>
             <p className="mt-0.5 hidden text-xs text-zinc-500 md:block dark:text-zinc-400">
-              The table marks your must-haves, what&apos;s over your budget, and
-              how far each place is.
+              The best match and the table follow what you set here.
             </p>
             {!isPanelOpen && (
               <p className="mt-0.5 truncate text-xs text-zinc-500 md:hidden dark:text-zinc-400">
@@ -355,7 +420,7 @@ export default function CompareListingsView({
             </div>
 
             {/* Near */}
-            <PlaceLookup center={center} onCenterChange={setCenter} />
+            <PlaceLookup center={center} onCenterChange={changeCenter} />
           </div>
 
           {/* Must-haves */}
@@ -395,8 +460,18 @@ export default function CompareListingsView({
               />
             </div>
           </div>
+
+          {/* What matters most */}
+          <PriorityPicker
+            value={priority}
+            onChange={setPriority}
+            centerLabel={center ? (center.label ?? "your pin") : null}
+          />
         </div>
       </section>
+
+      {/* The best match */}
+      <BestMatchCard result={bestMatch} />
 
       {/* The table */}
       <section
@@ -444,15 +519,26 @@ export default function CompareListingsView({
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-left text-xs">
               <caption className="sr-only">
-                {listings.length} saved places compared, one column each
+                {listings.length} saved places compared, one column each, the
+                best match first
               </caption>
               <thead>
                 <tr>
                   <td className="sticky left-0 z-10 w-28 min-w-28 border-r border-b border-zinc-200 bg-white p-3 align-bottom text-[11px] font-medium text-zinc-400 sm:w-44 sm:min-w-44 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500">
                     {listings.length} places
                   </td>
-                  {listings.map((listing) => (
-                    <PlaceHeader key={listing.id} listing={listing} />
+                  {bestMatch.ranked.map((place) => (
+                    <PlaceHeader
+                      key={place.listing.id}
+                      place={place}
+                      pick={
+                        place !== bestMatch.best
+                          ? null
+                          : bestMatch.noneFitsEverything
+                            ? "closest"
+                            : "best"
+                      }
+                    />
                   ))}
                 </tr>
               </thead>
@@ -486,14 +572,333 @@ export default function CompareListingsView({
   );
 }
 
-/** A compared place's column heading: its photo and name, linking to its page. */
-function PlaceHeader({ listing }: { listing: ListingPreview }) {
-  const photo = listing.cover_image || listing.images?.[0] || "";
+/**
+ * "What matters most": Balanced, Price, Distance or Features, as radio
+ * buttons that look like one segmented control. Distance is off until
+ * there's a place to measure from.
+ */
+function PriorityPicker({
+  value,
+  onChange,
+  centerLabel,
+}: {
+  value: ComparePriority;
+  onChange: (priority: ComparePriority) => void;
+  /** The place distances are measured from, or null without one. */
+  centerLabel: string | null;
+}) {
+  const name = useId();
+  const descriptionId = useId();
+  const hasPlace = centerLabel !== null;
+
+  const descriptions: Record<ComparePriority, string> = {
+    balanced: hasPlace
+      ? "Price, features and distance all count."
+      : "Price and features both count.",
+    price: "Cheaper places rank higher.",
+    distance: `Places nearer ${centerLabel ?? "your place"} rank higher.`,
+    features: "Places with more features rank higher.",
+  };
+
+  return (
+    <fieldset
+      aria-describedby={descriptionId}
+      className="border-t border-zinc-100 pt-4 dark:border-zinc-800"
+    >
+      {/* A legend is hard to lay out; screen readers read this one, and
+          everyone else sees the label below. */}
+      <legend className="sr-only">What matters most</legend>
+      <div className="sm:flex sm:items-start sm:gap-3">
+        <p
+          aria-hidden
+          className="mb-1.5 text-xs font-medium text-zinc-500 sm:mb-0 sm:w-36 sm:shrink-0 sm:pt-2 dark:text-zinc-400"
+        >
+          What matters most
+        </p>
+        <div className="min-w-0">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-zinc-50/70 p-1 min-[420px]:grid-cols-4 sm:inline-grid dark:border-zinc-800 dark:bg-zinc-950">
+            {COMPARE_PRIORITIES.map((option) => {
+              const checked = value === option;
+              const disabled = option === "distance" && !hasPlace;
+              return (
+                <label
+                  key={option}
+                  className={cn(
+                    "relative",
+                    disabled ? "cursor-not-allowed" : "cursor-pointer",
+                  )}
+                >
+                  {/* The real radio button, hidden: it keeps the arrow
+                      keys and screen readers working. */}
+                  <input
+                    type="radio"
+                    name={name}
+                    value={option}
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() => onChange(option)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    className={cn(
+                      "flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500",
+                      checked
+                        ? "bg-purple-600 text-white"
+                        : disabled
+                          ? "text-zinc-400 dark:text-zinc-600"
+                          : "text-zinc-600 hover:bg-white hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-purple-300",
+                    )}
+                  >
+                    {PRIORITY_LABELS[option]}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p
+            id={descriptionId}
+            className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
+          >
+            {descriptions[value]}
+            {!hasPlace && " Set a place in Near to rank by distance."}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * The best match (S3-15.2, #336): the pick and why, then one line for each
+ * other place with its rank and what holds it back. When none fits the
+ * budget and must-haves, it says so and names the closest; when every
+ * place is ruled out (full, or not for the renter), there's no pick.
+ */
+function BestMatchCard({ result }: { result: BestMatchResult }) {
+  const { best, reasons, ranked, noneFitsEverything } = result;
+  const others = best ? ranked.slice(1) : ranked;
+  const headingId = useId();
+
+  // Said to screen readers when the pick changes.
+  const announcement = best
+    ? `${noneFitsEverything ? "Closest" : "Best match"}: ${best.listing.title}`
+    : "No best match";
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="rounded-2xl border border-purple-200 bg-white p-4 shadow-xs sm:p-5 dark:border-purple-900/60 dark:bg-zinc-900"
+    >
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      {best ? (
+        <div className="flex items-start gap-3 sm:gap-4">
+          <span className="relative hidden h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-zinc-100 min-[420px]:block dark:bg-zinc-800">
+            {listingPhoto(best.listing) ? (
+              <Image
+                src={listingPhoto(best.listing)}
+                alt=""
+                fill
+                sizes="112px"
+                className="object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
+                <Building className="h-6 w-6 stroke-[1.5]" />
+              </span>
+            )}
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <h2 id={headingId}>
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase",
+                  noneFitsEverything
+                    ? "text-amber-700 dark:text-amber-400"
+                    : "text-purple-600 dark:text-purple-400",
+                )}
+              >
+                {noneFitsEverything ? (
+                  <AlertCircle aria-hidden className="h-3.5 w-3.5" />
+                ) : (
+                  <Trophy aria-hidden className="h-3.5 w-3.5" />
+                )}
+                {noneFitsEverything
+                  ? "None of these fits everything"
+                  : "Best match for you"}
+              </span>
+              <span className="sr-only">. </span>
+              <span className="mt-0.5 block text-base font-bold text-zinc-950 dark:text-zinc-50">
+                {noneFitsEverything && "Closest: "}
+                {best.listing.title}
+              </span>
+            </h2>
+
+            {/* What the closest still misses */}
+            {noneFitsEverything && (
+              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {missSummary(best.misses)}
+              </p>
+            )}
+
+            <ul className="mt-2 space-y-1">
+              {reasons.map((reason) => (
+                <li
+                  key={reason}
+                  className="flex items-start gap-1.5 text-xs text-zinc-700 dark:text-zinc-300"
+                >
+                  <Check
+                    aria-hidden
+                    className="mt-px h-3.5 w-3.5 shrink-0 stroke-[3] text-emerald-600 dark:text-emerald-400"
+                  />
+                  {reason}
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              href={listingPagePath(best.listing.id)}
+              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700 dark:hover:bg-purple-500"
+            >
+              View listing
+              <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+              <span className="sr-only">: {best.listing.title}</span>
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <h2
+            id={headingId}
+            className="flex items-center gap-1.5 text-sm font-bold text-zinc-950 dark:text-zinc-50"
+          >
+            <Ban aria-hidden className="h-4 w-4 text-rose-500" />
+            No best match
+          </h2>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Every place here is full, or its gender policy doesn&apos;t match
+            your profile.
+          </p>
+        </div>
+      )}
+
+      {/* The other places, best first */}
+      {others.length > 0 && (
+        <ol
+          aria-label={best ? "The other places" : "The places"}
+          className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3 dark:border-zinc-800"
+        >
+          {others.map((place) => {
+            const heldBack = place.ruledOut !== null || place.misses.length > 0;
+            return (
+              <li
+                key={place.listing.id}
+                className="flex items-start gap-2 text-xs"
+              >
+                <span
+                  aria-hidden={!best}
+                  className={cn(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                    place.ruledOut !== null
+                      ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+                  )}
+                >
+                  {best ? place.rank : <Ban className="h-3 w-3" />}
+                </span>
+                <span className="min-w-0 pt-0.5">
+                  <Link
+                    href={listingPagePath(place.listing.id)}
+                    className="font-semibold text-zinc-900 hover:text-purple-600 hover:underline dark:text-zinc-100 dark:hover:text-purple-400"
+                  >
+                    {place.listing.title}
+                  </Link>
+                  <span aria-hidden className="text-zinc-400">
+                    {" · "}
+                  </span>
+                  <span className="sr-only">: </span>
+                  <span
+                    className={cn(
+                      heldBack
+                        ? "font-medium text-rose-600 dark:text-rose-400"
+                        : "text-zinc-500 dark:text-zinc-400",
+                    )}
+                  >
+                    {place.mainReason}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+// A place's photo: its cover, or its first photo.
+function listingPhoto(listing: ListingPreview): string {
+  return listing.cover_image || listing.images?.[0] || "";
+}
+
+/**
+ * The pick, as the card names it: the best match, or only the closest
+ * when none of the places fits everything. Null for the other places.
+ */
+type PickKind = "best" | "closest" | null;
+
+/**
+ * Where a place stands, as a pill over its column: the pick, its rank, or
+ * why it can't be the pick ("Not for you" is the gender policy).
+ */
+function PlaceBadge({ place, pick }: { place: RankedPlace; pick: PickKind }) {
+  if (pick === "best") {
+    return (
+      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-bold text-white">
+        <Trophy aria-hidden className="h-3 w-3" />
+        Best match
+      </span>
+    );
+  }
+  if (pick === "closest") {
+    return (
+      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+        <AlertCircle aria-hidden className="h-3 w-3" />
+        Closest
+      </span>
+    );
+  }
+  if (place.ruledOut !== null) {
+    return (
+      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+        <Ban aria-hidden className="h-3 w-3" />
+        {place.ruledOut === "full" ? "No rooms left" : "Not for you"}
+      </span>
+    );
+  }
+  return (
+    <span className="mb-2 inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+      #{place.rank}
+    </span>
+  );
+}
+
+/**
+ * A compared place's column heading: where it ranks, its photo and name,
+ * linking to its page.
+ */
+function PlaceHeader({ place, pick }: { place: RankedPlace; pick: PickKind }) {
+  const { listing } = place;
+  const photo = listingPhoto(listing);
   return (
     <th
       scope="col"
       className="min-w-40 border-b border-zinc-200 p-3 align-top font-normal sm:min-w-48 dark:border-zinc-800"
     >
+      <PlaceBadge place={place} pick={pick} />
       <Link href={listingPagePath(listing.id)} className="group block">
         <span className="relative block aspect-[16/10] w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
           {photo ? (
