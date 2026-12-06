@@ -6,9 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   Calendar,
-  Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Info,
   Loader2,
@@ -16,6 +14,13 @@ import {
   Save,
 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { saveVisitAvailabilityAction } from "@/app/dashboard/landlord/visit-requests/actions";
 import {
   normalizeTimeHHMM,
@@ -90,7 +95,6 @@ export function VisitAvailabilityForm({
   const {
     control,
     handleSubmit,
-    register,
     setValue,
     reset,
     trigger,
@@ -191,9 +195,9 @@ export function VisitAvailabilityForm({
 
   const previewDaysText = useMemo(() => {
     if (selectedDays.length === 0) return "No days selected (Closed)";
-    if (selectedDays.length === 7) return "All 7 Days (Monday â€“ Sunday)";
+    if (selectedDays.length === 7) return "All 7 Days (Monday – Sunday)";
     if (selectedDays.join(",") === "1,2,3,4,5")
-      return "Weekdays only (Mon â€“ Fri)";
+      return "Weekdays only (Mon – Fri)";
     return selectedDays
       .map((d) => WEEKDAY_OPTIONS.find((x) => x.day === d)?.label ?? "")
       .filter(Boolean)
@@ -321,9 +325,9 @@ export function VisitAvailabilityForm({
                     onClick={() => setPreset("weekdays")}
                     className="font-semibold text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400"
                   >
-                    Monâ€“Fri
+                    Mon–Fri
                   </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">â€¢</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
                   <button
                     type="button"
                     onClick={() => setPreset("all")}
@@ -331,7 +335,7 @@ export function VisitAvailabilityForm({
                   >
                     All 7 Days
                   </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">â€¢</span>
+                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
                   <button
                     type="button"
                     onClick={() => setPreset("clear")}
@@ -354,33 +358,20 @@ export function VisitAvailabilityForm({
                       aria-checked={checked}
                       disabled={isSubmitting}
                       onClick={() => toggleDay(day)}
-                      className={`group relative flex flex-col justify-between gap-3 rounded-2xl border-2 p-3 text-left transition-all ${
+                      className={`group relative flex flex-col justify-between gap-2 rounded-2xl border-2 p-3 text-left transition-all ${
                         checked
-                          ? "border-purple-600 bg-purple-50/70 text-zinc-950 shadow-2xs dark:border-purple-500 dark:bg-purple-950/40 dark:text-zinc-50"
-                          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50/80 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400 dark:hover:border-zinc-700"
+                          ? "border-purple-600 bg-purple-600 text-white shadow-sm dark:border-purple-500 dark:bg-purple-600"
+                          : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/40 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300 dark:hover:border-zinc-700"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold tracking-tight">
-                          {FULL_DAY_NAMES[day]}
-                        </span>
-                        <div
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg transition-all ${
-                            checked
-                              ? "bg-purple-600 text-white shadow-2xs dark:bg-purple-500"
-                              : "border-2 border-zinc-300 bg-white group-hover:border-purple-400 dark:border-zinc-700 dark:bg-zinc-800"
-                          }`}
-                        >
-                          {checked && (
-                            <Check className="h-3.5 w-3.5 stroke-[3]" />
-                          )}
-                        </div>
-                      </div>
+                      <span className="text-xs font-bold tracking-tight">
+                        {FULL_DAY_NAMES[day]}
+                      </span>
 
                       <span
                         className={`text-[10px] font-semibold transition-colors ${
                           checked
-                            ? "text-purple-600 dark:text-purple-400"
+                            ? "text-purple-100"
                             : "text-zinc-400 dark:text-zinc-500"
                         }`}
                       >
@@ -404,8 +395,8 @@ export function VisitAvailabilityForm({
                   2. Daily Visiting Hours Window
                 </h3>
                 <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  Type or choose your earliest start and latest end times
-                  (60-minute whole-hour slots).
+                  Choose your earliest start and latest end times (60-minute
+                  whole-hour slots).
                 </p>
               </div>
 
@@ -417,32 +408,38 @@ export function VisitAvailabilityForm({
                   >
                     Earliest Start Time
                   </label>
-                  <div className="relative">
-                    <select
+                  <Select
+                    value={startTime}
+                    disabled={isSubmitting}
+                    onValueChange={(val) => {
+                      setSaveError(null);
+                      setSaveSuccess(null);
+                      setValue("start_time", val, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                      void trigger("end_time");
+                    }}
+                  >
+                    <SelectTrigger
                       id="start_time"
-                      disabled={isSubmitting}
                       aria-invalid={Boolean(errors.start_time)}
-                      {...register("start_time", {
-                        onChange: () => {
-                          setSaveError(null);
-                          setSaveSuccess(null);
-                          void trigger("end_time");
-                        },
-                      })}
-                      className={`h-11 w-full appearance-none rounded-xl border bg-white pr-9 pl-3.5 text-sm font-medium text-zinc-900 shadow-2xs transition outline-none focus:ring-2 dark:bg-zinc-900 dark:text-zinc-100 ${
+                      className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm font-medium text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100 ${
                         errors.start_time
-                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                          : "border-zinc-200 focus:border-purple-500 focus:ring-purple-500/20 dark:border-zinc-800"
+                          ? "border-rose-400 focus:ring-rose-500/20"
+                          : "border-zinc-200 focus:ring-purple-500/20 dark:border-zinc-800"
                       }`}
                     >
+                      <SelectValue placeholder="Select start time" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60 rounded-xl">
                       {WHOLE_HOUR_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
+                        <SelectItem key={opt.value} value={opt.value}>
                           {opt.label}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                  </div>
+                    </SelectContent>
+                  </Select>
                   {errors.start_time?.message && (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {errors.start_time.message}
@@ -457,31 +454,38 @@ export function VisitAvailabilityForm({
                   >
                     Latest End Time
                   </label>
-                  <div className="relative">
-                    <select
+                  <Select
+                    value={endTime}
+                    disabled={isSubmitting}
+                    onValueChange={(val) => {
+                      setSaveError(null);
+                      setSaveSuccess(null);
+                      setValue("end_time", val, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                      void trigger("end_time");
+                    }}
+                  >
+                    <SelectTrigger
                       id="end_time"
-                      disabled={isSubmitting}
                       aria-invalid={Boolean(errors.end_time)}
-                      {...register("end_time", {
-                        onChange: () => {
-                          setSaveError(null);
-                          setSaveSuccess(null);
-                        },
-                      })}
-                      className={`h-11 w-full appearance-none rounded-xl border bg-white pr-9 pl-3.5 text-sm font-medium text-zinc-900 shadow-2xs transition outline-none focus:ring-2 dark:bg-zinc-900 dark:text-zinc-100 ${
+                      className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm font-medium text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100 ${
                         errors.end_time
-                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-                          : "border-zinc-200 focus:border-purple-500 focus:ring-purple-500/20 dark:border-zinc-800"
+                          ? "border-rose-400 focus:ring-rose-500/20"
+                          : "border-zinc-200 focus:ring-purple-500/20 dark:border-zinc-800"
                       }`}
                     >
+                      <SelectValue placeholder="Select end time" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60 rounded-xl">
                       {WHOLE_HOUR_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
+                        <SelectItem key={opt.value} value={opt.value}>
                           {opt.label}
-                        </option>
+                        </SelectItem>
                       ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                  </div>
+                    </SelectContent>
+                  </Select>
                   {errors.end_time?.message && (
                     <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                       {errors.end_time.message}
@@ -558,9 +562,9 @@ export function VisitAvailabilityForm({
                   >
                     {previewDaysText}
                   </span>
-                  <span className="mx-1.5 text-zinc-400">â€¢</span>
+                  <span className="mx-1.5 text-zinc-400">•</span>
                   <span className="text-zinc-600 dark:text-zinc-300">
-                    {format12hLabel(startTime)} â€“ {format12hLabel(endTime)}
+                    {format12hLabel(startTime)} – {format12hLabel(endTime)}
                   </span>
                 </div>
                 {selectedDays.length > 0 && calculatedHours > 0 && (
