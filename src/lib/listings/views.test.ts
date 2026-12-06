@@ -118,7 +118,7 @@ describe("loadLandlordListingStats (#282)", () => {
     });
   });
 
-  it("falls back to empty counts for a failed metric without throwing", async () => {
+  it("returns null for viewsByListing when listing_views fails without throwing", async () => {
     const from = vi.fn((table: string) => ({
       select: vi.fn().mockReturnValue({
         in: vi
@@ -134,8 +134,30 @@ describe("loadLandlordListingStats (#282)", () => {
 
     const result = await loadLandlordListingStats(client, ["lst-1"]);
     expect(result).toEqual({
-      viewsByListing: {},
+      viewsByListing: null,
       inquiriesByListing: { "lst-1": 1 },
+    });
+    expect(console.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns null for inquiriesByListing when conversations fails without throwing", async () => {
+    const from = vi.fn((table: string) => ({
+      select: vi.fn().mockReturnValue({
+        in: vi
+          .fn()
+          .mockResolvedValue(
+            table === "conversations"
+              ? { data: null, error: { message: "connection lost" } }
+              : { data: [{ listing_id: "lst-1" }], error: null },
+          ),
+      }),
+    }));
+    const client = { from } as unknown as SupabaseClient<Database>;
+
+    const result = await loadLandlordListingStats(client, ["lst-1"]);
+    expect(result).toEqual({
+      viewsByListing: { "lst-1": 1 },
+      inquiriesByListing: null,
     });
     expect(console.error).toHaveBeenCalledTimes(1);
   });

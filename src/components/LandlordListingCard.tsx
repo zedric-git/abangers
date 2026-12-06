@@ -27,8 +27,8 @@ import {
 
 interface LandlordListingCardProps {
   listing: Listing;
-  viewsCount?: number;
-  inquiriesCount?: number;
+  viewsCount?: number | null;
+  inquiriesCount?: number | null;
 }
 
 export default function LandlordListingCard({
@@ -226,11 +226,11 @@ export default function LandlordListingCard({
             <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <Eye className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500" />
-                <span>{viewsCount}</span>
+                <span>{viewsCount === null ? "–" : viewsCount}</span>
               </span>
               <span className="inline-flex items-center gap-1">
                 <MessageSquare className="h-3.5 w-3.5 text-zinc-400 dark:text-zinc-500" />
-                <span>{inquiriesCount}</span>
+                <span>{inquiriesCount === null ? "–" : inquiriesCount}</span>
               </span>
             </div>
           )}

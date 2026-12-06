@@ -4,8 +4,10 @@ import type { Database } from "@/types/database";
 const UNIQUE_VIOLATION_CODE = "23505";
 
 export interface LandlordListingStats {
-  viewsByListing: Record<string, number>;
-  inquiriesByListing: Record<string, number>;
+  /** Unique renter view counts keyed by listing ID, or null if the read failed. */
+  viewsByListing: Record<string, number> | null;
+  /** Conversation inquiry counts keyed by listing ID, or null if the read failed. */
+  inquiriesByListing: Record<string, number> | null;
 }
 
 /**
@@ -59,8 +61,8 @@ export async function recordListingView(
  * (`conversations`) for a landlord's listings (S3-12.3, #282).
  *
  * Both queries rely on RLS (landlords can only read views and conversations
- * for their own listings). Transient failures are logged and fall back to 0
- * for that metric so the listings page still renders.
+ * for their own listings). Transient failures are logged and return `null`
+ * for that metric so the UI shows an error / "–" rather than a misleading 0.
  */
 export async function loadLandlordListingStats(
   supabase: SupabaseClient<Database>,
@@ -88,7 +90,11 @@ export async function loadLandlordListingStats(
   }
 
   return {
-    viewsByListing: countByListingId(viewsResult.data ?? []),
-    inquiriesByListing: countByListingId(conversationsResult.data ?? []),
+    viewsByListing: viewsResult.error
+      ? null
+      : countByListingId(viewsResult.data ?? []),
+    inquiriesByListing: conversationsResult.error
+      ? null
+      : countByListingId(conversationsResult.data ?? []),
   };
 }

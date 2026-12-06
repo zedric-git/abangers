@@ -39,9 +39,9 @@ export type FilterableListing = Pick<
  * - "all" includes all listings owned by the landlord (published, drafts, and archived).
  * - "archived" includes only listings with visibility = "archived".
  * - "draft" includes only listings with visibility = "draft".
- * - "active" and "occupied" count ONLY published listings (defaulting to published if missing).
- *   Drafts and archived listings never count as Active or Occupied, matching the
- *   dashboard's Active Listings card.
+ * - "active", "occupied", and "with_inquiries" count ONLY published listings
+ *   (defaulting to published if missing). Drafts and archived listings never
+ *   count under those tabs, matching the dashboard's Active Listings card.
  */
 function isOnTab(listing: FilterableListing, tab: ListingsTab): boolean {
   if (tab === "all") {

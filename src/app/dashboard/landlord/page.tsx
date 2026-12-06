@@ -21,8 +21,8 @@ export default async function LandlordDashboardPage() {
   } = await supabase.auth.getUser();
 
   let listings: Listing[] = [];
-  let viewsByListing: Record<string, number> = {};
-  let inquiriesByListing: Record<string, number> = {};
+  let viewsByListing: Record<string, number> | null = {};
+  let inquiriesByListing: Record<string, number> | null = {};
   // The listings couldn't be read: the list says so instead of showing the
   // "No listings created yet" empty state (#232).
   let listingsLoadError = false;
