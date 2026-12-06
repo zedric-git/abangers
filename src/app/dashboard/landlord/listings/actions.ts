@@ -531,10 +531,8 @@ export async function saveDraftListingAction(
     }
 
     const validatedData = validation.data;
-    if (
-      validatedData.available_rooms !== undefined &&
-      validatedData.available_rooms <= 0
-    ) {
+    const resolvedAvailableRooms = validatedData.available_rooms ?? 0;
+    if (resolvedAvailableRooms <= 0) {
       validatedData.availability_status = "fully_occupied";
     }
 
@@ -736,9 +734,21 @@ export async function publishListingAction(
       };
     }
 
+    // Match the form's publish path: a listing with 0 rooms free must never
+    // go live as Available on Find a Place.
+    const publishUpdate: {
+      visibility: "published";
+      availability_status?: "fully_occupied";
+    } = {
+      visibility: "published",
+    };
+    if (validation.data.available_rooms <= 0) {
+      publishUpdate.availability_status = "fully_occupied";
+    }
+
     const { data: updated, error: publishError } = await supabase
       .from("listings")
-      .update({ visibility: "published" })
+      .update(publishUpdate)
       .eq("id", listingId)
       .eq("landlord_id", user.id)
       .eq("visibility", "draft")
