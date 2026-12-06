@@ -148,18 +148,19 @@ export default function CompareListingsView({
     [listings, maxRent, mustHaveFeatures, mustHaveRules, center],
   );
 
+  // "Only show differences" hides the rows that are the same for every
+  // place, except a must-have: "none of these has it" is worth seeing.
+  const isHidden = (row: CompareRow) =>
+    onlyDifferences && row.same && !row.mustHave;
   const shownSections = sections
     .map((section) => ({
       ...section,
-      rows: onlyDifferences
-        ? section.rows.filter((row) => !row.same)
-        : section.rows,
+      rows: section.rows.filter((row) => !isHidden(row)),
     }))
     .filter((section) => section.rows.length > 0);
-  const hiddenRowCount = onlyDifferences
-    ? sections.flatMap((section) => section.rows).filter((row) => row.same)
-        .length
-    : 0;
+  const hiddenRowCount = sections
+    .flatMap((section) => section.rows)
+    .filter(isHidden).length;
 
   const toggle = (
     setter: React.Dispatch<React.SetStateAction<string[]>>,
@@ -285,7 +286,9 @@ export default function CompareListingsView({
           id={panelBodyId}
           className={cn("mt-4 space-y-5", !isPanelOpen && "hidden md:block")}
         >
-          <div className="grid gap-4 md:grid-cols-2">
+          {/* grid-cols-1, not the default auto column: a long place name
+              would otherwise stretch the column past a phone's screen. */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Budget */}
             <div>
               <label
