@@ -504,7 +504,13 @@ export default function CompareListingsView({
                     <PlaceHeader
                       key={place.listing.id}
                       place={place}
-                      isBest={place === bestMatch.best}
+                      pick={
+                        place !== bestMatch.best
+                          ? null
+                          : bestMatch.noneFitsEverything
+                            ? "closest"
+                            : "best"
+                      }
                     />
                   ))}
                 </tr>
@@ -812,21 +818,29 @@ function listingPhoto(listing: ListingPreview): string {
 }
 
 /**
- * Where a place stands, as a pill over its column: the best match, its
- * rank, or why it can't be the pick ("Not for you" is the gender policy).
+ * The pick, as the card names it: the best match, or only the closest
+ * when none of the places fits everything. Null for the other places.
  */
-function PlaceBadge({
-  place,
-  isBest,
-}: {
-  place: RankedPlace;
-  isBest: boolean;
-}) {
-  if (isBest) {
+type PickKind = "best" | "closest" | null;
+
+/**
+ * Where a place stands, as a pill over its column: the pick, its rank, or
+ * why it can't be the pick ("Not for you" is the gender policy).
+ */
+function PlaceBadge({ place, pick }: { place: RankedPlace; pick: PickKind }) {
+  if (pick === "best") {
     return (
       <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-bold text-white">
         <Trophy aria-hidden className="h-3 w-3" />
         Best match
+      </span>
+    );
+  }
+  if (pick === "closest") {
+    return (
+      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+        <AlertCircle aria-hidden className="h-3 w-3" />
+        Closest
       </span>
     );
   }
@@ -849,13 +863,7 @@ function PlaceBadge({
  * A compared place's column heading: where it ranks, its photo and name,
  * linking to its page.
  */
-function PlaceHeader({
-  place,
-  isBest,
-}: {
-  place: RankedPlace;
-  isBest: boolean;
-}) {
+function PlaceHeader({ place, pick }: { place: RankedPlace; pick: PickKind }) {
   const { listing } = place;
   const photo = listingPhoto(listing);
   return (
@@ -863,7 +871,7 @@ function PlaceHeader({
       scope="col"
       className="min-w-40 border-b border-zinc-200 p-3 align-top font-normal sm:min-w-48 dark:border-zinc-800"
     >
-      <PlaceBadge place={place} isBest={isBest} />
+      <PlaceBadge place={place} pick={pick} />
       <Link href={listingPagePath(listing.id)} className="group block">
         <span className="relative block aspect-[16/10] w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
           {photo ? (
