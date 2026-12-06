@@ -5,6 +5,7 @@ import {
   BROWSABLE_LISTING_STATUSES,
   PUBLIC_LISTING_COLUMNS,
   loadBrowsableListings,
+  loadPublicListing,
 } from "./public-listings";
 
 // Records each call the query makes, in order.
@@ -25,6 +26,10 @@ function makeMockClient() {
     },
     order: (...args: unknown[]) => {
       calls.push(["order", ...args]);
+      return query;
+    },
+    maybeSingle: (...args: unknown[]) => {
+      calls.push(["maybeSingle", ...args]);
       return query;
     },
   };
@@ -61,5 +66,25 @@ describe("the browse pages' listings (#309)", () => {
   it("includes visibility for the browse query and never asks for contact details", () => {
     expect(PUBLIC_LISTING_COLUMNS).toContain("visibility");
     expect(PUBLIC_LISTING_COLUMNS).not.toContain("contact_info");
+  });
+});
+
+describe("a guest's listing page (#333)", () => {
+  it("loads one published listing with the public columns, never *", () => {
+    const { client, calls } = makeMockClient();
+    loadPublicListing(client, "listing-1");
+    expect(calls).toEqual([
+      ["from", "listings"],
+      ["select", PUBLIC_LISTING_COLUMNS],
+      ["eq", "id", "listing-1"],
+      ["eq", "visibility", "published"],
+      ["maybeSingle"],
+    ]);
+  });
+
+  it("doesn't leave fully occupied listings out: their page still opens", () => {
+    const { client, calls } = makeMockClient();
+    loadPublicListing(client, "listing-1");
+    expect(calls.some(([method]) => method === "in")).toBe(false);
   });
 });

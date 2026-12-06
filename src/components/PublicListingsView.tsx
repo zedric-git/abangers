@@ -144,7 +144,6 @@ interface PublicListingsViewProps {
   listings: ListingPreview[];
   favoritedIds?: string[] | Set<string>;
   userRole?: string | null;
-  isAuthenticated?: boolean;
   /**
    * "public" renders the centered "Find Your Next Home in Cebu" hero (2nd Pic).
    * "dashboard" renders the "Renter / Find a Place" dashboard header (1st Pic).
@@ -156,35 +155,15 @@ export default function PublicListingsView({
   listings,
   favoritedIds = [],
   userRole = null,
-  isAuthenticated = false,
   variant = "public",
 }: PublicListingsViewProps) {
   const pathname = usePathname();
-  // The sign-up prompt a guest gets instead of the listing page (#86) or
-  // instead of saving it (#96): which listing, and what they tried to do
-  // with it. Null while the prompt is closed.
-  const [signUpPrompt, setSignUpPrompt] = useState<{
-    listing: ListingPreview;
-    reason: "view" | "save";
-  } | null>(null);
-
-  // The prompt names the listing, and logging in from it opens that
-  // listing.
-  const openListingPrompt = (
-    listing: ListingPreview,
-    reason: "view" | "save" = "view",
-  ) => {
-    setSignUpPrompt({ listing, reason });
-  };
-
-  const handleListingLinkClick = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    listing: ListingPreview,
-  ) => {
-    if (isAuthenticated) return;
-    event.preventDefault();
-    openListingPrompt(listing);
-  };
+  // The listing whose heart a guest tapped: they get a sign-up prompt
+  // instead of saving it (#96). Null while the prompt is closed. A guest's
+  // tap on a card or a map pin opens the listing's page, like anyone
+  // else's (#333; it used to open this prompt too, #86).
+  const [saveSignUpListing, setSaveSignUpListing] =
+    useState<ListingPreview | null>(null);
 
   // The search and filters to start from: the ones in the URL (#309), so a
   // reload or a shared link opens the same search. They're read here, from
@@ -637,15 +616,12 @@ export default function PublicListingsView({
         longitude: point.lng,
         coverImage: listing.cover_image || listing.images?.[0] || null,
         distanceKm: distanceById?.get(listing.id) ?? null,
-        // No link for guests: the pin's View button opens the sign-up
-        // prompt instead (onViewDetails below, #86).
-        href: isAuthenticated
-          ? listingPagePath(listing.id, userRole)
-          : undefined,
+        // Guests too: the pin's View button opens the listing's page (#333).
+        href: listingPagePath(listing.id, userRole),
       });
     }
     return pins;
-  }, [filteredListings, distanceById, isAuthenticated, userRole]);
+  }, [filteredListings, distanceById, userRole]);
 
   // What to say when nothing is left to show (plan update on #28). The
   // cards and the map get their reason from the same helper, so they agree.
@@ -1218,10 +1194,6 @@ export default function PublicListingsView({
                 radiusKm={radiusKm}
                 onSearchCenterChange={changeSearchCenter}
                 onRadiusChange={changeRadius}
-                onViewDetails={(id) => {
-                  const listing = filteredListings.find((l) => l.id === id);
-                  if (listing) openListingPrompt(listing);
-                }}
                 onToggleView={() => setViewMode("grid")}
                 emptyMessage={mapEmptyMessage}
                 searchKey={searchSignature}
@@ -1304,7 +1276,6 @@ export default function PublicListingsView({
                     <div className="relative h-52 w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
                       <Link
                         href={listingPage}
-                        onClick={(e) => handleListingLinkClick(e, listing)}
                         tabIndex={-1}
                         aria-hidden="true"
                         className="block h-full w-full"
@@ -1365,9 +1336,7 @@ export default function PublicListingsView({
                           listingId={listing.id}
                           initialFavorited={savedListingIds.has(listing.id)}
                           userRole={userRole}
-                          onRequireAuth={() =>
-                            openListingPrompt(listing, "save")
-                          }
+                          onRequireAuth={() => setSaveSignUpListing(listing)}
                           onToggle={(favorited) =>
                             rememberFavorite(listing.id, favorited)
                           }
@@ -1402,9 +1371,6 @@ export default function PublicListingsView({
                             <h2 className="mt-1 line-clamp-1 text-lg font-bold text-zinc-900 transition-colors group-hover:text-purple-600 dark:text-zinc-50 dark:group-hover:text-purple-400">
                               <Link
                                 href={listingPage}
-                                onClick={(e) =>
-                                  handleListingLinkClick(e, listing)
-                                }
                                 className="focus:outline-none"
                               >
                                 {listing.title}
@@ -1442,7 +1408,6 @@ export default function PublicListingsView({
                       <div className="mt-5 flex items-center justify-end gap-2 border-t border-zinc-200/70 pt-4 dark:border-zinc-800">
                         <Link
                           href={listingPage}
-                          onClick={(e) => handleListingLinkClick(e, listing)}
                           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-purple-700 dark:bg-purple-600 dark:hover:bg-purple-500"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -1518,27 +1483,19 @@ export default function PublicListingsView({
         </div>
       )}
 
-      {/* Guest sign-up prompt, with Renter picked: from a listing (#86)
-          or from its heart (#96, #309). Mounted only while open, so each
-          opening starts with its own text. Logging in from it opens the
-          listing; /listings/<id> sends renters on to their own page. */}
-      {signUpPrompt && (
+      {/* Guest sign-up prompt from a listing's heart, with Renter picked
+          (#96, #309). Mounted only while open, so each opening starts with
+          its own text. Logging in from it opens the listing;
+          /listings/<id> sends renters on to their own page. */}
+      {saveSignUpListing && (
         <LandlordAuthModal
           isOpen
-          onClose={() => setSignUpPrompt(null)}
+          onClose={() => setSaveSignUpListing(null)}
           initialMode="signup"
           initialRole="renter"
-          promptTitle={
-            signUpPrompt.reason === "save"
-              ? "Create an account to save favorites"
-              : "Create an account to view details"
-          }
-          promptDescription={
-            signUpPrompt.reason === "save"
-              ? `Sign up or log in as a renter to save "${signUpPrompt.listing.title}" to your favorites.`
-              : `Sign up or log in to view full photos, rules, and contact information for "${signUpPrompt.listing.title}".`
-          }
-          redirectTo={`/listings/${signUpPrompt.listing.id}`}
+          promptTitle="Create an account to save favorites"
+          promptDescription={`Sign up or log in as a renter to save "${saveSignUpListing.title}" to your favorites.`}
+          redirectTo={`/listings/${saveSignUpListing.id}`}
         />
       )}
     </div>

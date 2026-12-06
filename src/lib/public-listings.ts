@@ -46,3 +46,26 @@ export function loadBrowsableListings(supabase: SupabaseClient<Database>) {
     .in("availability_status", [...BROWSABLE_LISTING_STATUSES])
     .order("created_at", { ascending: false });
 }
+
+/**
+ * One listing, as a guest sees it on /listings/<id> (#333) and in the
+ * link preview Messenger and Facebook show for it: the public columns
+ * only, never `*`, so the landlord's contact info stays off the page (the
+ * database refuses it to guests anyway, #338).
+ *
+ * Published only, like the browse pages: a landlord's draft or archived
+ * listing has no public page. Fully occupied listings still open, with
+ * their badge. Use `.maybeSingle()`'s result with `lookupListing`
+ * (src/lib/listing-lookup.ts): "no row" is a missing listing.
+ */
+export function loadPublicListing(
+  supabase: SupabaseClient<Database>,
+  id: string,
+) {
+  return supabase
+    .from("listings")
+    .select(PUBLIC_LISTING_COLUMNS)
+    .eq("id", id)
+    .eq("visibility", "published")
+    .maybeSingle();
+}
