@@ -851,31 +851,6 @@ export default function LandlordVisitRequestsView({
                   </p>
                 </div>
               )}
-              {selectedRequest.status === "pending" &&
-                (() => {
-                  const conflict = requests.find(
-                    (r) =>
-                      r.id !== selectedRequest.id &&
-                      r.status === "confirmed" &&
-                      r.visitDate === selectedRequest.visitDate &&
-                      r.startTime === selectedRequest.startTime,
-                  );
-                  if (!conflict) return null;
-                  return (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200"
-                    >
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                      <span>
-                        <strong>Schedule overlap:</strong> You already have a
-                        confirmed visit at{" "}
-                        <strong>{conflict.listingTitle}</strong> on this date
-                        and time.
-                      </span>
-                    </div>
-                  );
-                })()}
             </div>
 
             <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">

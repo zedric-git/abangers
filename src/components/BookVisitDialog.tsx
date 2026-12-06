@@ -290,35 +290,8 @@ export default function BookVisitDialog({
               </div>
             </div>
           </div>
-        ) : activeRequest && activeRequestCopy ? (
-          /* State 3: Renter already has an active request for this listing */
-          <div className="mt-2 space-y-4">
-            <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 text-xs text-purple-950 dark:border-purple-900/50 dark:bg-purple-950/30 dark:text-purple-100">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
-                <p className="leading-relaxed font-medium">
-                  {activeRequestCopy}
-                </p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-              >
-                Close
-              </button>
-              <Link
-                href="/dashboard/renter/visits"
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
-              >
-                View in My Visits
-              </Link>
-            </div>
-          </div>
         ) : submittedSummary ? (
-          /* State 4: Request submitted successfully */
+          /* State 3: Request submitted successfully (checked before activeRequest so router.refresh() doesn't hide it) */
           <div className="mt-2 space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-100">
               <div className="flex items-start gap-2.5">
@@ -354,24 +327,41 @@ export default function BookVisitDialog({
               </Link>
             </div>
           </div>
+        ) : activeRequest && activeRequestCopy ? (
+          /* State 4: Renter already has an active request for this listing */
+          <div className="mt-2 space-y-4">
+            <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 text-xs text-purple-950 dark:border-purple-900/50 dark:bg-purple-950/30 dark:text-purple-100">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
+                <p className="leading-relaxed font-medium">
+                  {activeRequestCopy}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              >
+                Close
+              </button>
+              <Link
+                href="/dashboard/renter/visits"
+                className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+              >
+                View in My Visits
+              </Link>
+            </div>
+          </div>
         ) : (
           /* State 5: Interactive booking form */
           <form onSubmit={handleSubmit} className="mt-2 space-y-5">
-            {errorMessage && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
             {/* 1. Date picker (next 14 open days in PH time) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+            <fieldset className="space-y-2">
+              <legend className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                 1. Choose a Date
-              </label>
+              </legend>
               {datesWithSlots.every((d) => d.openSlots.length === 0) ? (
                 <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
                   No open visit dates are available in the next 14 days.
@@ -385,6 +375,7 @@ export default function BookVisitDialog({
                       <button
                         key={d.date}
                         type="button"
+                        aria-pressed={isSelected}
                         disabled={!hasOpenSlots || submitting}
                         onClick={() => handleDateChange(d.date)}
                         className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-all ${
@@ -410,14 +401,14 @@ export default function BookVisitDialog({
                   })}
                 </div>
               )}
-            </div>
+            </fieldset>
 
             {/* 2. 60-minute time slot picker */}
-            <div className="space-y-2">
+            <fieldset className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                <legend className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
                   2. Choose a 1-Hour Slot
-                </label>
+                </legend>
                 <span className="flex items-center gap-1 text-[11px] text-zinc-400">
                   <Clock className="h-3 w-3" />
                   Philippine Time
@@ -441,6 +432,7 @@ export default function BookVisitDialog({
                       <button
                         key={slot.startTime}
                         type="button"
+                        aria-pressed={isSelected}
                         disabled={isTaken || submitting}
                         onClick={() => {
                           setSelectedSlot(slot);
@@ -465,7 +457,7 @@ export default function BookVisitDialog({
                   })}
                 </div>
               )}
-            </div>
+            </fieldset>
 
             {/* 3. Attendees (1 to 5) */}
             <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
@@ -540,6 +532,16 @@ export default function BookVisitDialog({
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 focus:outline-none disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
               />
             </div>
+
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
               <button

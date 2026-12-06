@@ -117,6 +117,12 @@ export default function RenterVisitsView({
 
   const currentTabObj =
     VISIT_TABS.find((t) => t.id === activeTab) ?? VISIT_TABS[0];
+  const activeListingIds = new Set(
+    visits
+      .filter((v) => v.status === "pending" || v.status === "confirmed")
+      .map((v) => v.listingId),
+  );
+
   const filtered = visits
     .filter((v) => {
       const matchesTab = activeTab === "all" ? true : v.status === activeTab;
@@ -363,15 +369,16 @@ export default function RenterVisitsView({
                     </Link>
 
                     {(item.status === "cancelled" ||
-                      item.status === "declined") && (
-                      <Link
-                        href={`/dashboard/renter/listings/${item.listingId}`}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
-                      >
-                        <CalendarCheck className="h-3.5 w-3.5" />
-                        Book Again
-                      </Link>
-                    )}
+                      item.status === "declined") &&
+                      !activeListingIds.has(item.listingId) && (
+                        <Link
+                          href={`/dashboard/renter/listings/${item.listingId}`}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                        >
+                          <CalendarCheck className="h-3.5 w-3.5" />
+                          Book Again
+                        </Link>
+                      )}
 
                     {canCancel && (
                       <button
