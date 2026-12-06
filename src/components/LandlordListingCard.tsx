@@ -237,8 +237,9 @@ export default function LandlordListingCard({
           )}
         </div>
 
-        {/* Column 4: Actions */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {/* Column 4: Actions. max-w-full: on a narrow card the buttons wrap
+            onto a second line instead of running past the card's edge. */}
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
           {!isDraft && (
             <Link
               href={`/dashboard/landlord/listings/${listing.id}`}
