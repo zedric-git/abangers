@@ -884,5 +884,41 @@ on conflict (id) do update
       availability_status = excluded.availability_status,
       visibility          = excluded.visibility;
 
+-- ── 11. Listing Views (S3-12 #279) ───────────────────────────────────
+-- Clear seed renters' existing views first so re-running the seed cleans up
+-- any views recorded during manual testing, then insert fixed-ID seed views.
+delete from public.listing_views
+where viewer_id in (
+  select id from auth.users
+  where email in ('renter1@abangers.test', 'renter2@abangers.test')
+);
+
+insert into public.listing_views (id, listing_id, viewer_id, created_at)
+select
+  v.id::uuid,
+  v.listing_id::uuid,
+  u.id,
+  v.created_at
+from (
+  values
+    -- renter1 & renter2 viewed landlord1's Santos Boarding House (2 unique views)
+    ('21b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter1@abangers.test', now() - interval '2 days'),
+    ('21b2c3d4-0000-4000-8000-000000000002', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter2@abangers.test', now() - interval '1 day'),
+    -- renter1 viewed landlord1's Lahug Bedspace (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000003', 'a1b2c3d4-0000-4000-8000-000000000002',
+     'renter1@abangers.test', now() - interval '12 hours'),
+    -- renter1 viewed landlord2's Dela Cruz Dorm (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000004', 'a1b2c3d4-0000-4000-8000-000000000004',
+     'renter1@abangers.test', now() - interval '6 hours')
+) as v (id, listing_id, viewer_email, created_at)
+join auth.users as u on u.email = v.viewer_email
+join public.listings as l on l.id = v.listing_id::uuid
+on conflict (id) do update
+  set listing_id = excluded.listing_id,
+      viewer_id  = excluded.viewer_id,
+      created_at = excluded.created_at;
+
 
 

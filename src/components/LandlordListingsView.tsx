@@ -16,6 +16,10 @@ import {
 
 interface LandlordListingsViewProps {
   initialListings: Listing[];
+  /** Live unique renter view counts keyed by listing ID, or null if the read failed (#282). */
+  viewsByListing?: Record<string, number> | null;
+  /** Live inquiry (conversation) counts keyed by listing ID, or null if the read failed (#282). */
+  inquiriesByListing?: Record<string, number> | null;
   /** The landlord can't post yet, so "Create First Listing" shows a lock (#205). */
   addListingLocked: boolean;
   /** The listings couldn't be read, so say that instead of "No listings created yet". */
@@ -33,6 +37,8 @@ interface LandlordListingsViewProps {
 
 export default function LandlordListingsView({
   initialListings,
+  viewsByListing = {},
+  inquiriesByListing = {},
   addListingLocked,
   loadError = false,
   showHeading = false,
@@ -44,11 +50,22 @@ export default function LandlordListingsView({
   const [tab, setTab] = useState<ListingsTab>("all");
   const [search, setSearch] = useState("");
 
-  const tabCounts = countListingsByTab(initialListings);
-  const visibleListings = filterLandlordListings(initialListings, {
+  const inquiriesLoadError = inquiriesByListing === null;
+
+  const listingsWithStats = initialListings.map((listing) => ({
+    ...listing,
+    inquiriesCount:
+      inquiriesByListing === null ? 0 : (inquiriesByListing[listing.id] ?? 0),
+  }));
+
+  const tabCounts = countListingsByTab(listingsWithStats);
+  const visibleListings = filterLandlordListings(listingsWithStats, {
     tab,
     search,
   });
+
+  const formatTabCount = (value: ListingsTab): string | number =>
+    value === "with_inquiries" && inquiriesLoadError ? "–" : tabCounts[value];
 
   const clearFilters = () => {
     setTab("all");
@@ -84,7 +101,7 @@ export default function LandlordListingsView({
                 : "text-purple-600 dark:text-purple-400"
             }`}
           >
-            Viewing: {currentTabObj.label} ({tabCounts[tab]})
+            Viewing: {currentTabObj.label} ({formatTabCount(tab)})
           </span>
         </div>
 
@@ -92,7 +109,7 @@ export default function LandlordListingsView({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
           {LISTINGS_TABS.map(({ value, label }) => {
             const isActive = !isFilterDisabled && tab === value;
-            const count = tabCounts[value];
+            const count = formatTabCount(value);
 
             let buttonStyle = "";
             let badgeStyle = "";
@@ -195,11 +212,34 @@ export default function LandlordListingsView({
             />
           </div>
         </div>
+      ) : tab === "with_inquiries" && inquiriesLoadError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <p>
+            We couldn&apos;t load your inquiries. Refresh the page to try again.
+          </p>
+        </div>
       ) : visibleListings.length > 0 ? (
         /* Listing Cards */
         <div className="flex flex-col gap-4">
           {visibleListings.map((listing) => (
-            <LandlordListingCard key={listing.id} listing={listing} />
+            <LandlordListingCard
+              key={listing.id}
+              listing={listing}
+              viewsCount={
+                viewsByListing === null
+                  ? null
+                  : (viewsByListing[listing.id] ?? 0)
+              }
+              inquiriesCount={
+                inquiriesByListing === null
+                  ? null
+                  : (inquiriesByListing[listing.id] ?? 0)
+              }
+            />
           ))}
         </div>
       ) : (

@@ -10,6 +10,7 @@ import {
   isAddListingLocked,
   newListingPageView,
 } from "@/lib/landlord-status-view";
+import { loadLandlordListingStats } from "@/lib/listings/views";
 import { Listing } from "@/types/listing";
 
 export default async function LandlordDashboardPage() {
@@ -20,6 +21,8 @@ export default async function LandlordDashboardPage() {
   } = await supabase.auth.getUser();
 
   let listings: Listing[] = [];
+  let viewsByListing: Record<string, number> | null = {};
+  let inquiriesByListing: Record<string, number> | null = {};
   // The listings couldn't be read: the list says so instead of showing the
   // "No listings created yet" empty state (#232).
   let listingsLoadError = false;
@@ -43,6 +46,15 @@ export default async function LandlordDashboardPage() {
     }
     listings = listingsResult.data ?? [];
     status = landlordStatus;
+
+    if (listings.length > 0) {
+      const stats = await loadLandlordListingStats(
+        supabase,
+        listings.map((l) => l.id),
+      );
+      viewsByListing = stats.viewsByListing;
+      inquiriesByListing = stats.inquiriesByListing;
+    }
   }
 
   const addListingLocked = isAddListingLocked(status);
@@ -83,6 +95,8 @@ export default async function LandlordDashboardPage() {
       {/* Posted Listings Section (Persistent filter pills, search bar, and in-place checklist) */}
       <LandlordListingsView
         initialListings={listings}
+        viewsByListing={viewsByListing}
+        inquiriesByListing={inquiriesByListing}
         addListingLocked={addListingLocked}
         loadError={listingsLoadError}
         checklistView={showInPlaceChecklist ? checklistView : null}
