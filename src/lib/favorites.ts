@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import type { ListingPreview } from "@/types/listing";
+import { PUBLIC_LISTING_COLUMNS } from "@/lib/public-listings";
 
 export const DUPLICATE_KEY_ERROR_CODE = "23505";
 export const FAVORITE_SAVE_ERROR_MESSAGE =
@@ -197,4 +198,88 @@ export async function getFavoritedListings(
   }
 
   return { ok: true, items, listings };
+}
+
+/**
+ * Favorites' `?notice=` when the compare page had fewer than 2 places it
+ * could compare (S3-15.1, #335): a bad link, or places removed from
+ * Favorites or archived since they were picked. Favorites shows
+ * COMPARE_NOTE for it; nothing from the URL is shown.
+ */
+export const COMPARE_NOTICE = "compare-needs-two";
+export const COMPARE_NOTE =
+  "To compare, pick 2 to 4 places that are still in your Favorites.";
+export const COMPARE_REDIRECT_PATH = `/dashboard/renter/favorites?notice=${COMPARE_NOTICE}`;
+
+export type FavoritesToCompareResult =
+  | {
+      ok: true;
+      /** The picked places the renter can still compare, in the order picked. */
+      listings: ListingPreview[];
+      /** Picked ids that aren't among them. */
+      missingIds: string[];
+    }
+  | { ok: false; error: string };
+
+/**
+ * Loads the favorites the renter picked to compare (S3-15.1, #335), in the
+ * order they picked them. It asks for PUBLIC_LISTING_COLUMNS, not
+ * FAVORITE_LISTING_COLUMNS: the table needs the features, the house rules
+ * and the map pin, which the Favorites cards don't.
+ *
+ * Only the renter's own favorites come back (0016's policies), so a picked
+ * id lands in `missingIds` when it isn't one of their favorites anymore
+ * (removed in another tab), or when they can't read its listing anymore
+ * (archived, the "no longer available" favorites of #278). Returns a
+ * failed result if the query errors out, never an empty list.
+ */
+export async function getFavoritesToCompare(
+  supabase: SupabaseClient<Database>,
+  ids: readonly string[],
+): Promise<FavoritesToCompareResult> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { ok: false, error: FAVORITE_UNAUTHENTICATED_MESSAGE };
+  }
+
+  const { data, error } = await supabase
+    .from("favorites")
+    .select(
+      `
+      listing_id,
+      listing:listings!favorites_listing_id_fkey (${PUBLIC_LISTING_COLUMNS})
+    `,
+    )
+    .eq("renter_id", user.id)
+    .in("listing_id", [...ids]);
+
+  if (error) {
+    return { ok: false, error: FAVORITES_LOAD_ERROR_MESSAGE };
+  }
+
+  const listingsById = new Map<string, ListingPreview>();
+  for (const row of data || []) {
+    if (row.listing) {
+      listingsById.set(
+        row.listing_id,
+        row.listing as unknown as ListingPreview,
+      );
+    }
+  }
+
+  const listings: ListingPreview[] = [];
+  const missingIds: string[] = [];
+  for (const id of ids) {
+    const listing = listingsById.get(id);
+    if (listing) {
+      listings.push(listing);
+    } else {
+      missingIds.push(id);
+    }
+  }
+
+  return { ok: true, listings, missingIds };
 }
