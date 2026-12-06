@@ -218,6 +218,12 @@ export type FavoritesToCompareResult =
       listings: ListingPreview[];
       /** Picked ids that aren't among them. */
       missingIds: string[];
+      /**
+       * The renter's own profile gender, or null if they haven't set one.
+       * The best match uses it to leave out Male Only / Female Only places
+       * that wouldn't take them (S3-15.2, #336).
+       */
+      renterGender: string | null;
     }
   | { ok: false; error: string };
 
@@ -225,13 +231,15 @@ export type FavoritesToCompareResult =
  * Loads the favorites the renter picked to compare (S3-15.1, #335), in the
  * order they picked them. It asks for PUBLIC_LISTING_COLUMNS, not
  * FAVORITE_LISTING_COLUMNS: the table needs the features, the house rules
- * and the map pin, which the Favorites cards don't.
+ * and the map pin, which the Favorites cards don't. It also reads the
+ * renter's own `profiles.gender` for the best match (S3-15.2, #336).
  *
  * Only the renter's own favorites come back (0016's policies), so a picked
  * id lands in `missingIds` when it isn't one of their favorites anymore
  * (removed in another tab), or when they can't read its listing anymore
  * (archived, the "no longer available" favorites of #278). Returns a
- * failed result if the query errors out, never an empty list.
+ * failed result if either query errors out, never an empty list: without
+ * the gender, the best match could pick a place that wouldn't take them.
  */
 export async function getFavoritesToCompare(
   supabase: SupabaseClient<Database>,
@@ -245,23 +253,27 @@ export async function getFavoritesToCompare(
     return { ok: false, error: FAVORITE_UNAUTHENTICATED_MESSAGE };
   }
 
-  const { data, error } = await supabase
-    .from("favorites")
-    .select(
-      `
+  // The two reads don't depend on each other, so they run at the same time.
+  const [favoritesResponse, profileResponse] = await Promise.all([
+    supabase
+      .from("favorites")
+      .select(
+        `
       listing_id,
       listing:listings!favorites_listing_id_fkey (${PUBLIC_LISTING_COLUMNS})
     `,
-    )
-    .eq("renter_id", user.id)
-    .in("listing_id", [...ids]);
+      )
+      .eq("renter_id", user.id)
+      .in("listing_id", [...ids]),
+    supabase.from("profiles").select("gender").eq("id", user.id).maybeSingle(),
+  ]);
 
-  if (error) {
+  if (favoritesResponse.error || profileResponse.error) {
     return { ok: false, error: FAVORITES_LOAD_ERROR_MESSAGE };
   }
 
   const listingsById = new Map<string, ListingPreview>();
-  for (const row of data || []) {
+  for (const row of favoritesResponse.data || []) {
     if (row.listing) {
       listingsById.set(
         row.listing_id,
@@ -281,5 +293,10 @@ export async function getFavoritesToCompare(
     }
   }
 
-  return { ok: true, listings, missingIds };
+  return {
+    ok: true,
+    listings,
+    missingIds,
+    renterGender: profileResponse.data?.gender ?? null,
+  };
 }

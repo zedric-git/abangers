@@ -25,12 +25,18 @@ function makeMockClient({
   deleteError = null as { code: string; message: string } | null,
   selectData = null as unknown[] | null,
   selectError = null as { code: string; message: string } | null,
+  // The renter's own profile row, for the compare page (#336).
+  profileData = null as { gender: string | null } | null,
+  profileError = null as { code: string; message: string } | null,
 } = {}) {
   let insertedPayload: unknown = null;
   const deletedFilters: Record<string, string> = {};
-  // What the last select asked for: its columns, and its filters.
+  // What the last select on favorites asked for: its columns, and its filters.
   let selectedColumns = "";
   const selectFilters: Record<string, unknown> = {};
+  // The same for profiles.
+  let profileColumns = "";
+  const profileFilters: Record<string, unknown> = {};
 
   const client = {
     auth: {
@@ -39,6 +45,24 @@ function makeMockClient({
       }),
     },
     from: (table: string) => {
+      if (table === "profiles") {
+        return {
+          select: (columns: string) => {
+            profileColumns = columns;
+            const chain = {
+              eq: (col: string, val: unknown) => {
+                profileFilters[`eq:${col}`] = val;
+                return chain;
+              },
+              maybeSingle: async () => ({
+                data: profileData,
+                error: profileError,
+              }),
+            };
+            return chain;
+          },
+        };
+      }
       if (table !== "favorites") {
         throw new Error(`Unexpected table ${table}`);
       }
@@ -90,6 +114,8 @@ function makeMockClient({
     getDeletedFilters: () => deletedFilters,
     getSelectedColumns: () => selectedColumns,
     getSelectFilters: () => selectFilters,
+    getProfileColumns: () => profileColumns,
+    getProfileFilters: () => profileFilters,
   };
 }
 
@@ -340,6 +366,7 @@ describe("getFavoritesToCompare (S3-15.1, #335)", () => {
       ok: true,
       listings: [listingC, listingA, listingB],
       missingIds: [],
+      renterGender: null,
     });
   });
 
@@ -378,12 +405,46 @@ describe("getFavoritesToCompare (S3-15.1, #335)", () => {
       ok: true,
       listings: [listingA],
       missingIds: ["l-removed", "l-archived"],
+      renterGender: null,
     });
   });
 
   it("returns the Favorites error when the query fails, not an empty list", async () => {
     const { client } = makeMockClient({
       selectError: { code: "50000", message: "Database timeout" },
+    });
+    const result = await getFavoritesToCompare(client, ["l-a", "l-b"]);
+
+    expect(result).toEqual({ ok: false, error: FAVORITES_LOAD_ERROR_MESSAGE });
+  });
+
+  it("reads the renter's own gender for the best match (S3-15.2, #336)", async () => {
+    const { client, getProfileColumns, getProfileFilters } = makeMockClient({
+      selectData: [
+        { listing_id: "l-a", listing: listingA },
+        { listing_id: "l-b", listing: listingB },
+      ],
+      profileData: { gender: "Female" },
+    });
+    const result = await getFavoritesToCompare(client, ["l-a", "l-b"]);
+
+    expect(result).toEqual({
+      ok: true,
+      listings: [listingA, listingB],
+      missingIds: [],
+      renterGender: "Female",
+    });
+    expect(getProfileColumns()).toBe("gender");
+    expect(getProfileFilters()).toEqual({ "eq:id": TEST_USER_ID });
+  });
+
+  it("fails the load when the profile can't be read, rather than ignore the gender", async () => {
+    const { client } = makeMockClient({
+      selectData: [
+        { listing_id: "l-a", listing: listingA },
+        { listing_id: "l-b", listing: listingB },
+      ],
+      profileError: { code: "50000", message: "Database timeout" },
     });
     const result = await getFavoritesToCompare(client, ["l-a", "l-b"]);
 

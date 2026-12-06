@@ -13,9 +13,11 @@ import { Button } from "@/components/ui/button";
 
 /**
  * Compare saved places (S3-15.1, #335): 2 to 4 of the renter's favorites
- * side by side, picked on Favorites. Everything about the comparison is in
- * the URL (src/lib/validations/compare.ts); this page reads it and loads
- * the places, and CompareListingsView does the rest in the browser.
+ * side by side, picked on Favorites, with the best match for what the
+ * renter says matters (S3-15.2, #336). Everything about the comparison is
+ * in the URL (src/lib/validations/compare.ts); this page reads it and loads
+ * the places and the renter's gender, and CompareListingsView does the rest
+ * in the browser.
  *
  * The renter guard (src/proxy.ts) and the layout's SignedInOnly cover it,
  * like every page under /dashboard/renter.
@@ -85,6 +87,7 @@ export default async function CompareFavoritesPage({
       listings={result.listings}
       initialParams={params}
       droppedCount={result.missingIds.length}
+      renterGender={result.renterGender}
     />
   );
 }
