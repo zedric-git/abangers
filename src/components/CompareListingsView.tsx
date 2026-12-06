@@ -133,7 +133,26 @@ export default function CompareListingsView({
         near: center.label ?? undefined,
       }),
     });
-    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+    const url = `${pathname}?${params.toString()}`;
+
+    // Written a moment later, not straight away (#347, #350). Next connects
+    // replaceState to its router in an effect of its own, and React runs
+    // this effect before that one when the page first opens (a reload, a
+    // typed URL, a link opened in a new tab). Written straight away, that
+    // first write would skip Next and wipe what Next keeps in this history
+    // entry, and Back to this page would then change the URL but leave the
+    // other page on screen. A change before the moment is up (the next
+    // keystroke in the budget box) cancels this write and makes its own.
+    const timeout = window.setTimeout(() => {
+      // The URL already says this: the usual case when the page opens,
+      // since what matters came from it (and Favorites' link writes the
+      // commas in `ids` as %2C, as this does). Nothing to tell Next.
+      if (`${window.location.pathname}${window.location.search}` === url) {
+        return;
+      }
+      window.history.replaceState(null, "", url);
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [
     pathname,
     idsKey,
