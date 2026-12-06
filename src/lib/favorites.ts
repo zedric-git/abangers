@@ -17,8 +17,17 @@ export type FavoriteActionResult = {
   error?: string;
 };
 
+export type FavoritedListingItem =
+  | { available: true; listing: ListingPreview }
+  | { available: false; listingId: string };
+
 export type FavoritedListingsResult =
-  { ok: true; listings: ListingPreview[] } | { ok: false; error: string };
+  | {
+      ok: true;
+      items: FavoritedListingItem[];
+      listings: ListingPreview[];
+    }
+  | { ok: false; error: string };
 
 export interface FavoriteTransitionState {
   isFavorited: boolean;
@@ -176,11 +185,16 @@ export async function getFavoritedListings(
   }
 
   const listings: ListingPreview[] = [];
+  const items: FavoritedListingItem[] = [];
   for (const row of data || []) {
     if (row.listing) {
-      listings.push(row.listing as unknown as ListingPreview);
+      const preview = row.listing as unknown as ListingPreview;
+      listings.push(preview);
+      items.push({ available: true, listing: preview });
+    } else {
+      items.push({ available: false, listingId: row.listing_id });
     }
   }
 
-  return { ok: true, listings };
+  return { ok: true, items, listings };
 }

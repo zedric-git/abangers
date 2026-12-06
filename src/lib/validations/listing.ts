@@ -17,6 +17,15 @@ export const availabilityStatusSchema = z.enum(AVAILABILITY_STATUSES);
 export type AvailabilityStatus = z.infer<typeof availabilityStatusSchema>;
 
 /**
+ * Allowed values for the listings.visibility column (0025, #275, #251).
+ */
+export const LISTING_VISIBILITIES = ["published", "draft", "archived"] as const;
+
+export const listingVisibilitySchema = z.enum(LISTING_VISIBILITIES);
+
+export type ListingVisibility = z.infer<typeof listingVisibilitySchema>;
+
+/**
  * Shared property types used by both landlord forms and public filters (S2-05, #15).
  */
 export const PROPERTY_TYPES = [
@@ -155,6 +164,62 @@ export const listingSchema = listingFieldsSchema.refine(
 
 export type ListingInput = z.infer<typeof listingSchema>;
 
+const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (val) =>
+      val === "" ||
+      val === null ||
+      (typeof val === "number" && Number.isNaN(val))
+        ? undefined
+        : val,
+    schema.optional(),
+  );
+
+/**
+ * Validation rules for saving a draft listing (#251, S3-11.4).
+ * Derived directly from listingFieldsSchema (.partial() with the baseline
+ * required non-null table fields put back) so it cannot drift from
+ * listingSchema (AGENTS.md rule 2). Optional fields normalize empty form
+ * values ("", null, NaN) to undefined so saving a draft from the form works
+ * even before those inputs are filled in.
+ */
+export const draftListingSchema = listingFieldsSchema
+  .partial()
+  .extend({
+    title: listingFieldsSchema.shape.title,
+    monthly_rent: listingFieldsSchema.shape.monthly_rent,
+    address: listingFieldsSchema.shape.address,
+    contact_info: listingFieldsSchema.shape.contact_info,
+    city: emptyToUndefined(listingFieldsSchema.shape.city),
+    total_rooms: emptyToUndefined(listingFieldsSchema.shape.total_rooms),
+    available_rooms: emptyToUndefined(
+      listingFieldsSchema.shape.available_rooms,
+    ),
+    latitude: emptyToUndefined(listingFieldsSchema.shape.latitude),
+    longitude: emptyToUndefined(listingFieldsSchema.shape.longitude),
+    description: emptyToUndefined(listingFieldsSchema.shape.description),
+    house_rules: emptyToUndefined(listingFieldsSchema.shape.house_rules),
+    images: z.array(z.string()).default([]),
+    cover_image: emptyToUndefined(z.string()),
+  })
+  .refine(
+    (draft) => {
+      if (
+        draft.total_rooms !== undefined &&
+        draft.available_rooms !== undefined
+      ) {
+        return draft.available_rooms <= draft.total_rooms;
+      }
+      return true;
+    },
+    {
+      message: "Available rooms can't be more than total rooms",
+      path: ["available_rooms"],
+    },
+  );
+
+export type DraftListingInput = z.infer<typeof draftListingSchema>;
+
 /**
  * The database stores availability_status as text with a CHECK
  * constraint, so the generated type is plain `string`. This narrows it
@@ -165,6 +230,18 @@ export function parseAvailabilityStatus(
 ): AvailabilityStatus {
   const result = availabilityStatusSchema.safeParse(value);
   return result.success ? result.data : "available";
+}
+
+/**
+ * The database stores visibility as text with a CHECK constraint, so the
+ * generated type is plain `string`. This narrows it to the three allowed
+ * values, falling back to "published".
+ */
+export function parseListingVisibility(
+  value: string | null | undefined,
+): ListingVisibility {
+  const result = listingVisibilitySchema.safeParse(value);
+  return result.success ? result.data : "published";
 }
 
 /**

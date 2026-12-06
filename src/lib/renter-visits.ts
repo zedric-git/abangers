@@ -81,9 +81,12 @@ export async function loadRenterVisits(
     visits: (data ?? []).map((row) => ({
       id: row.id,
       listingId: row.listing_id,
-      listingTitle: row.listing?.title?.trim() || "Listing",
+      listingAvailable: row.listing !== null,
+      listingTitle: row.listing
+        ? row.listing.title?.trim() || "Listing"
+        : "Listing no longer available",
       listingAddress: row.listing?.address?.trim() || "",
-      monthlyRent: row.listing?.monthly_rent ?? 0,
+      monthlyRent: row.listing ? row.listing.monthly_rent : null,
       landlordId: row.landlord_id,
       landlordName: row.landlord?.full_name?.trim() || "Landlord",
       landlordPhone: row.landlord?.contact_number?.trim() || null,

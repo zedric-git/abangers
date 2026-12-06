@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Archive,
   Heart,
   Search,
   X,
@@ -17,13 +18,18 @@ import type { ListingPreview } from "@/types/listing";
 import PublicListingCard from "@/components/PublicListingCard";
 import FavoriteButton from "@/components/FavoriteButton";
 import { createClient } from "@/lib/supabase/client";
-import { FAVORITE_REMOVE_ERROR_MESSAGE, removeFavorite } from "@/lib/favorites";
+import {
+  FAVORITE_REMOVE_ERROR_MESSAGE,
+  removeFavorite,
+  type FavoritedListingItem,
+} from "@/lib/favorites";
 
 // Find a Place: renters browse in their dashboard, not /listings (#309).
 const FIND_A_PLACE_PATH = "/dashboard/renter";
 
 interface RenterFavoritesListProps {
-  initialListings: ListingPreview[];
+  initialListings?: ListingPreview[];
+  initialItems?: FavoritedListingItem[];
 }
 
 /**
@@ -40,10 +46,18 @@ interface RenterFavoritesListProps {
  */
 export default function RenterFavoritesList({
   initialListings,
+  initialItems,
 }: RenterFavoritesListProps) {
   const router = useRouter();
   const supabase = createClient();
   const [searchQuery, setSearchQuery] = useState("");
+
+  const rawItems: FavoritedListingItem[] =
+    initialItems ??
+    (initialListings ?? []).map((listing) => ({
+      available: true as const,
+      listing,
+    }));
 
   // The cards the renter took off the list. A card goes as soon as its
   // heart or Remove is clicked, and comes back, in the same place, if the
@@ -94,21 +108,28 @@ export default function RenterFavoritesList({
     setRemoveError(result.error ?? FAVORITE_REMOVE_ERROR_MESSAGE);
   };
 
-  const listings = initialListings.filter((item) => !removedIds.has(item.id));
+  const visibleItems = rawItems.filter((item) => {
+    const id = item.available ? item.listing.id : item.listingId;
+    return !removedIds.has(id);
+  });
 
-  const filteredListings = listings.filter((item) => {
+  const filteredItems = visibleItems.filter((item) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
+    if (!item.available) {
+      return "no longer available".includes(q) || "archived".includes(q);
+    }
+    const { listing } = item;
     return (
-      item.title.toLowerCase().includes(q) ||
-      (item.city && item.city.toLowerCase().includes(q)) ||
-      item.address.toLowerCase().includes(q) ||
-      (item.property_type && item.property_type.toLowerCase().includes(q))
+      listing.title.toLowerCase().includes(q) ||
+      (listing.city && listing.city.toLowerCase().includes(q)) ||
+      listing.address.toLowerCase().includes(q) ||
+      (listing.property_type && listing.property_type.toLowerCase().includes(q))
     );
   });
 
   const countBadgeLabel =
-    listings.length === 1 ? "1 Saved" : `${listings.length} Saved`;
+    visibleItems.length === 1 ? "1 Saved" : `${visibleItems.length} Saved`;
 
   return (
     <div className="w-full space-y-6">
@@ -153,7 +174,7 @@ export default function RenterFavoritesList({
       )}
 
       {/* In-place search filter (from .Abangers UI) */}
-      {listings.length > 0 && (
+      {visibleItems.length > 0 && (
         <div className="relative">
           <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
@@ -177,7 +198,7 @@ export default function RenterFavoritesList({
       )}
 
       {/* Favorites Content: Empty State vs Filtered Empty vs Grid */}
-      {listings.length === 0 ? (
+      {visibleItems.length === 0 ? (
         <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50">
             <Heart className="h-6 w-6" />
@@ -199,7 +220,7 @@ export default function RenterFavoritesList({
             </Link>
           </div>
         </div>
-      ) : filteredListings.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center dark:border-zinc-800">
           <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
             No saved places match &ldquo;{searchQuery}&rdquo;
@@ -214,7 +235,44 @@ export default function RenterFavoritesList({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredListings.map((listing) => {
+          {filteredItems.map((item) => {
+            if (!item.available) {
+              return (
+                <div
+                  key={item.listingId}
+                  className="flex min-h-[320px] flex-col justify-between rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/80 p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/40"
+                >
+                  <div className="space-y-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      <Archive className="h-3 w-3" />
+                      No longer available
+                    </span>
+                    <div className="pt-2">
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        Listing no longer available
+                      </h3>
+                      <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        This place was archived or removed by the landlord and
+                        is no longer viewable.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-zinc-200/60 pt-4 dark:border-zinc-800/60">
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(item.listingId)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-rose-500 transition-colors hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            const { listing } = item;
             // The renter's own listing page, which leads back here (#309)
             const listingPage = `/dashboard/renter/listings/${listing.id}?from=favorites`;
             return (

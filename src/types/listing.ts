@@ -14,6 +14,8 @@ import type { Database } from "@/types/database";
  */
 export type Listing = Database["public"]["Tables"]["listings"]["Row"];
 
+export type { ListingVisibility } from "@/lib/validations/listing";
+
 /**
  * The subset of columns sent to the public browse page (S2-04, S2-05, S2-06, #14, #15, #18).
  * The amenity and house rule columns feed the filters, and the coordinates
@@ -48,5 +50,5 @@ export type ListingPreview = Pick<
   | "safety_features"
   | "house_rules"
 > &
-  // Optional: the map view skips a listing without them.
-  Partial<Pick<Listing, "latitude" | "longitude">>;
+  // Optional: the map view skips a listing without them, and Favorites doesn't need visibility.
+  Partial<Pick<Listing, "latitude" | "longitude" | "visibility">>;

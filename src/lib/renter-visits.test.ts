@@ -87,6 +87,7 @@ describe("loadRenterVisits", () => {
         {
           id: VALID_VISIT_ID,
           listingId: "lst-4",
+          listingAvailable: true,
           listingTitle: "Dela Cruz Dorm",
           listingAddress: "Sanciangko St, Cebu City",
           monthlyRent: 2800,
@@ -101,6 +102,59 @@ describe("loadRenterVisits", () => {
           status: "declined",
           declineReason: "Fully booked that week",
           createdAt: "2026-11-28T00:00:00Z",
+        },
+      ],
+    });
+  });
+
+  it("marks visits for archived or missing listings as unavailable without a rent (#275)", async () => {
+    const { client } = makeLoadClient({
+      data: [
+        {
+          id: VALID_VISIT_ID,
+          listing_id: "lst-archived",
+          landlord_id: "lld-1",
+          visit_date: "2026-12-05",
+          start_time: "10:00:00",
+          end_time: "11:00:00",
+          attendees: 1,
+          message: null,
+          status: "confirmed",
+          decline_reason: null,
+          created_at: "2026-11-29T00:00:00Z",
+          listing: null,
+          landlord: {
+            id: "lld-1",
+            full_name: "Maria Santos",
+            contact_number: "09175550101",
+          },
+        },
+      ],
+      error: null,
+    });
+
+    const res = await loadRenterVisits(client, "rnt-1");
+    expect(res).toEqual({
+      ok: true,
+      visits: [
+        {
+          id: VALID_VISIT_ID,
+          listingId: "lst-archived",
+          listingAvailable: false,
+          listingTitle: "Listing no longer available",
+          listingAddress: "",
+          monthlyRent: null,
+          landlordId: "lld-1",
+          landlordName: "Maria Santos",
+          landlordPhone: "09175550101",
+          visitDate: "2026-12-05",
+          startTime: "10:00:00",
+          endTime: "11:00:00",
+          attendees: 1,
+          message: null,
+          status: "confirmed",
+          declineReason: null,
+          createdAt: "2026-11-29T00:00:00Z",
         },
       ],
     });

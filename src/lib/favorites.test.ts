@@ -247,7 +247,7 @@ describe("getFavoritedListings (#98)", () => {
     created_at: "2026-11-07T00:00:00Z",
   };
 
-  it("returns list of favorited listings sorted and filters out missing listings", async () => {
+  it("returns list of favorited listings sorted and includes unavailable items for missing/archived listings (#278)", async () => {
     const { client } = makeMockClient({
       selectData: [
         {
@@ -271,6 +271,11 @@ describe("getFavoritedListings (#98)", () => {
 
     expect(result).toEqual({
       ok: true,
+      items: [
+        { available: true, listing: sampleListing1 },
+        { available: true, listing: sampleListing2 },
+        { available: false, listingId: "l-deleted" },
+      ],
       listings: [sampleListing1, sampleListing2],
     });
   });

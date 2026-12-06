@@ -240,12 +240,18 @@ export default function RenterVisitsView({
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/dashboard/renter/listings/${item.listingId}`}
-                        className="text-base font-bold text-zinc-900 transition-colors group-hover:text-purple-600 before:absolute before:inset-0 before:z-0 dark:text-zinc-50 dark:group-hover:text-purple-400"
-                      >
-                        {item.listingTitle}
-                      </Link>
+                      {item.listingAvailable ? (
+                        <Link
+                          href={`/dashboard/renter/listings/${item.listingId}`}
+                          className="text-base font-bold text-zinc-900 transition-colors group-hover:text-purple-600 before:absolute before:inset-0 before:z-0 dark:text-zinc-50 dark:group-hover:text-purple-400"
+                        >
+                          {item.listingTitle}
+                        </Link>
+                      ) : (
+                        <span className="text-base font-bold text-zinc-500 dark:text-zinc-400">
+                          {item.listingTitle}
+                        </span>
+                      )}
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           item.status === "confirmed"
@@ -277,7 +283,9 @@ export default function RenterVisitsView({
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-purple-600 dark:text-purple-400">
-                      <span>₱{item.monthlyRent.toLocaleString()} / mo</span>
+                      {item.monthlyRent !== null && (
+                        <span>₱{item.monthlyRent.toLocaleString()} / mo</span>
+                      )}
                       <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
                         <User className="h-3.5 w-3.5 text-zinc-400" />
                         {item.landlordName}
@@ -397,7 +405,9 @@ export default function RenterVisitsView({
           <AlertDialogDescription className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
             Are you sure you want to cancel your visit to{" "}
             <strong className="text-zinc-800 dark:text-zinc-200">
-              {cancellingVisit?.listingTitle}
+              {cancellingVisit?.listingAvailable
+                ? cancellingVisit.listingTitle
+                : "this listing"}
             </strong>{" "}
             on{" "}
             {cancellingVisit ? formatVisitDate(cancellingVisit.visitDate) : ""}?

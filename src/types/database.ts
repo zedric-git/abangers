@@ -260,6 +260,7 @@ export type Database = {
           total_rooms: number | null;
           updated_at: string;
           utilities: string[] | null;
+          visibility: string;
         };
         Insert: {
           address: string;
@@ -290,6 +291,7 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Update: {
           address?: string;
@@ -320,6 +322,7 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Relationships: [
           {
