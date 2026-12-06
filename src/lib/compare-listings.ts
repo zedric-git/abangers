@@ -627,7 +627,9 @@ function bestMatchReasons(
     reasons.mustHaves =
       mustHaves.length === 1
         ? `Has your must-have: ${mustHaves[0]}`
-        : `Has all ${mustHaves.length} of your must-haves`;
+        : mustHaves.length === 2
+          ? "Has both of your must-haves"
+          : `Has all ${mustHaves.length} of your must-haves`;
   }
 
   // Distance: how far, and whether it's the nearest.

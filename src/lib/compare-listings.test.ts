@@ -602,6 +602,27 @@ describe("rankComparedListings (S3-15.2, #336)", () => {
       expect(result.reasons).toContain("Has your must-have: Wi-Fi Included");
     });
 
+    it("counts the must-haves it has in words: both, or all of them", () => {
+      const hasThree = makeListing({
+        id: "has-three",
+        amenities: ["WiFi", "CCTV"],
+        house_rules: "Pets Allowed",
+      });
+      const reasonsFor = (features: string[], rules: string[]) =>
+        rankComparedListings([hasThree], {
+          ...NO_BEST_MATCH_PREFERENCES,
+          features,
+          rules,
+        }).reasons;
+
+      expect(reasonsFor(["Wi-Fi Included", "CCTV"], [])).toContain(
+        "Has both of your must-haves",
+      );
+      expect(
+        reasonsFor(["Wi-Fi Included", "CCTV"], ["Pets Allowed"]),
+      ).toContain("Has all 3 of your must-haves");
+    });
+
     it("names the closest when none fits, and says so", () => {
       const result = rankComparedListings(
         [
@@ -843,7 +864,7 @@ describe("rankComparedListings (S3-15.2, #336)", () => {
 
       expect(result.best?.listing.id).toBe("best");
       expect(result.reasons).toEqual([
-        "Has all 2 of your must-haves",
+        "Has both of your must-haves",
         "₱500 cheaper than the next",
         "Nearest: 400 m from USC Talamban",
       ]);
@@ -868,7 +889,7 @@ describe("rankComparedListings (S3-15.2, #336)", () => {
       expect(
         result.ranked.map((place) => [place.listing.id, place.mainReason]),
       ).toEqual([
-        ["best", "Has all 2 of your must-haves"],
+        ["best", "Has both of your must-haves"],
         ["pricier", "1.6 km farther from USC Talamban"],
         ["over-budget", "Over budget by ₱800"],
       ]);
