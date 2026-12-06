@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -22,7 +22,7 @@ import {
 import type { ListingPreview } from "@/types/listing";
 import {
   listingFilterSearchParams,
-  type ListingFilterParams,
+  parseListingFilterParams,
 } from "@/lib/validations/listing-filters";
 import {
   GENDER_POLICIES,
@@ -142,8 +142,6 @@ function listingPagePath(listingId: string, userRole: string | null): string {
 
 interface PublicListingsViewProps {
   listings: ListingPreview[];
-  initialSearchQuery?: string;
-  initialFilters?: ListingFilterParams;
   favoritedIds?: string[] | Set<string>;
   userRole?: string | null;
   isAuthenticated?: boolean;
@@ -156,8 +154,6 @@ interface PublicListingsViewProps {
 
 export default function PublicListingsView({
   listings,
-  initialSearchQuery = "",
-  initialFilters,
   favoritedIds = [],
   userRole = null,
   isAuthenticated = false,
@@ -190,10 +186,20 @@ export default function PublicListingsView({
     openListingPrompt(listing);
   };
 
-  const resolvedInitialQuery = initialFilters?.q ?? initialSearchQuery;
+  // The search and filters to start from: the ones in the URL (#309), so a
+  // reload or a shared link opens the same search. They're read here, from
+  // the URL the browser has, once, when the page opens, and not passed
+  // down from the page: Back and Forward reuse the page's server render
+  // from Next's client cache, so what the page read can be older than the
+  // URL the renter left, and the effect below would then write those old
+  // filters over it (#347).
+  const searchParams = useSearchParams();
+  const [initialFilters] = useState(() =>
+    parseListingFilterParams(searchParams),
+  );
 
   // Search & Filter Panel States
-  const [searchQuery, setSearchQuery] = useState(resolvedInitialQuery);
+  const [searchQuery, setSearchQuery] = useState(initialFilters.q);
   // The filters show in one of two places (#316): from lg (1024px) up, a
   // sidebar beside the listings, open at first; below lg, a drawer over
   // them, closed at first, so a phone or a tablet opens on the listings.
@@ -251,12 +257,12 @@ export default function PublicListingsView({
 
   // Rent Range: what's in the two boxes
   const [minRent, setMinRent] = useState<string>(
-    initialFilters?.min_rent !== undefined
+    initialFilters.min_rent !== undefined
       ? String(initialFilters.min_rent)
       : "",
   );
   const [maxRent, setMaxRent] = useState<string>(
-    initialFilters?.max_rent !== undefined
+    initialFilters.max_rent !== undefined
       ? String(initialFilters.max_rent)
       : "",
   );
@@ -267,7 +273,7 @@ export default function PublicListingsView({
   // one is picked) and how far around it to look. Both come from the URL
   // when it has them, so a reload or a shared link keeps the search.
   const [searchCenter, setSearchCenter] = useState<SearchCenter | null>(() =>
-    initialFilters?.lat !== undefined && initialFilters?.lng !== undefined
+    initialFilters.lat !== undefined && initialFilters.lng !== undefined
       ? {
           lat: initialFilters.lat,
           lng: initialFilters.lng,
@@ -276,7 +282,7 @@ export default function PublicListingsView({
       : null,
   );
   const [radiusKm, setRadiusKm] = useState<SearchRadiusKm>(
-    initialFilters?.radius_km ?? DEFAULT_SEARCH_RADIUS_KM,
+    initialFilters.radius_km ?? DEFAULT_SEARCH_RADIUS_KM,
   );
   // Bumped by "Reset", to start the Location section's "Near" box afresh.
   const [filtersResetCount, setFiltersResetCount] = useState(0);
@@ -284,19 +290,19 @@ export default function PublicListingsView({
   // Amenities (#18): the ticked options of every group, Parking included,
   // named as the listing form saves them (src/lib/listing-features.ts).
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(
-    initialFilters?.features ?? [],
+    initialFilters.features ?? [],
   );
   const [selectedHouseRules, setSelectedHouseRules] = useState<string[]>(
-    initialFilters?.rules ?? [],
+    initialFilters.rules ?? [],
   );
   const [selectedPropertyTypes, setSelectedPropertyTypes] = useState<
     PropertyType[]
-  >(initialFilters?.property_type ? [initialFilters.property_type] : []);
+  >(initialFilters.property_type ? [initialFilters.property_type] : []);
   const [selectedOccupancyTypes, setSelectedOccupancyTypes] = useState<
     OccupancyType[]
-  >(initialFilters?.occupancy ? [initialFilters.occupancy] : []);
+  >(initialFilters.occupancy ? [initialFilters.occupancy] : []);
   const [selectedGenders, setSelectedGenders] = useState<GenderPolicy[]>(
-    initialFilters?.gender ? [initialFilters.gender] : [],
+    initialFilters.gender ? [initialFilters.gender] : [],
   );
 
   // Open/Closed state for the accordion sections in Filters, by key. A
@@ -307,14 +313,14 @@ export default function PublicListingsView({
         FEATURE_ACCORDIONS.map((category) => [
           category.id,
           category.options.some((option) =>
-            (initialFilters?.features ?? []).includes(option),
+            (initialFilters.features ?? []).includes(option),
           ),
         ]),
       ),
-      propertyType: Boolean(initialFilters?.property_type),
-      occupancyType: Boolean(initialFilters?.occupancy),
-      allowedGender: Boolean(initialFilters?.gender),
-      houseRules: (initialFilters?.rules ?? []).length > 0,
+      propertyType: Boolean(initialFilters.property_type),
+      occupancyType: Boolean(initialFilters.occupancy),
+      allowedGender: Boolean(initialFilters.gender),
+      houseRules: (initialFilters.rules ?? []).length > 0,
     }),
   );
 
@@ -390,11 +396,25 @@ export default function PublicListingsView({
       }),
     });
     const queryString = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      queryString ? `${pathname}?${queryString}` : pathname,
-    );
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
+
+    // Written a moment later, not straight away (#347). Next connects
+    // replaceState to its router in an effect of its own, and React runs
+    // this effect before that one when the page first opens. Written
+    // straight away, that first write would skip Next and wipe what Next
+    // keeps in this history entry, and Back to this page would then change
+    // the URL but leave the other page on screen. A change before the
+    // moment is up (the next keystroke) cancels this write and makes its
+    // own.
+    const timeout = window.setTimeout(() => {
+      // The URL already says this: the usual case when the page opens,
+      // since the filters came from it. Nothing to tell Next.
+      if (`${window.location.pathname}${window.location.search}` === url) {
+        return;
+      }
+      window.history.replaceState(null, "", url);
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [
     pathname,
     searchQuery,
