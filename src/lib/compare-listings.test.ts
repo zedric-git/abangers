@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { ListingPreview } from "@/types/listing";
+import { ALL_CANONICAL_FEATURES } from "@/lib/listing-features";
+import { formatDistance } from "@/lib/geo";
 import {
+  PRIORITY_WEIGHTS,
   buildCompareTable,
   listingFacts,
+  missingText,
   overBudgetBy,
   positionsOfLowest,
+  rankComparedListings,
+  scoreWeights,
+  type BestMatchPreferences,
   type CompareRow,
   type ComparePreferences,
   type CompareSection,
@@ -358,5 +365,568 @@ describe("buildCompareTable (S3-15.1, #335)", () => {
       { ...NO_PREFERENCES, center: USC_TALAMBAN },
     );
     expect(findRow(sections, "distance").same).toBe(true);
+  });
+});
+
+// ── The best match (S3-15.2, #336) ───────────────────────────────────
+
+// One degree of latitude in kilometers, on the sphere geo.ts measures
+// with: a place `km` north of USC Talamban is exactly `km` away.
+const KM_PER_DEGREE = (6371.0088 * Math.PI) / 180;
+
+function kmNorthOfUsc(km: number) {
+  return {
+    latitude: USC_TALAMBAN.lat + km / KM_PER_DEGREE,
+    longitude: USC_TALAMBAN.lng,
+  };
+}
+
+// The first `count` of the listing form's 20 options.
+function withFeatures(count: number) {
+  return { amenities: ALL_CANONICAL_FEATURES.slice(0, count) };
+}
+
+const NO_BEST_MATCH_PREFERENCES: BestMatchPreferences = {
+  ...NO_PREFERENCES,
+  priority: "balanced",
+  renterGender: null,
+};
+
+function rankedIds(
+  listings: ListingPreview[],
+  preferences: Partial<BestMatchPreferences> = {},
+): string[] {
+  return rankComparedListings(listings, {
+    ...NO_BEST_MATCH_PREFERENCES,
+    ...preferences,
+  }).ranked.map((place) => place.listing.id);
+}
+
+describe("scoreWeights", () => {
+  it("adds up to 1 for every priority", () => {
+    for (const weights of Object.values(PRIORITY_WEIGHTS)) {
+      expect(weights.price + weights.features + weights.distance).toBeCloseTo(
+        1,
+      );
+    }
+  });
+
+  it("splits distance's share evenly between price and features with no place", () => {
+    const balanced = scoreWeights("balanced", false);
+    expect(balanced.price).toBeCloseTo(0.55);
+    expect(balanced.features).toBeCloseTo(0.45);
+    expect(balanced.distance).toBe(0);
+    expect(scoreWeights("balanced", true)).toEqual(PRIORITY_WEIGHTS.balanced);
+  });
+});
+
+describe("missingText", () => {
+  it("says what's missing in the table's own words", () => {
+    expect(missingText("Wi-Fi Included")).toBe("Wi-Fi not included");
+    expect(missingText("Has Parking")).toBe("No parking");
+    expect(missingText("Has Washing Machine")).toBe("No washing machine");
+    expect(missingText("Pets Allowed")).toBe("Pets not allowed");
+    expect(missingText("Bed Provided")).toBe("Bed not provided");
+    expect(missingText("No Curfew")).toBe("Has a curfew");
+    expect(missingText("CCTV")).toBe("No CCTV");
+    expect(missingText("Air Conditioning")).toBe("No Air Conditioning");
+  });
+});
+
+describe("rankComparedListings (S3-15.2, #336)", () => {
+  describe("never the pick", () => {
+    it("a place with no rooms left, however cheap", () => {
+      const full = makeListing({
+        id: "full",
+        monthly_rent: 2000,
+        available_rooms: 0,
+        availability_status: "fully_occupied",
+      });
+      const open = makeListing({ id: "open", monthly_rent: 3500 });
+      const result = rankComparedListings(
+        [full, open],
+        NO_BEST_MATCH_PREFERENCES,
+      );
+
+      expect(result.best?.listing.id).toBe("open");
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "open",
+        "full",
+      ]);
+      expect(result.ranked[1]).toMatchObject({
+        ruledOut: "full",
+        mainReason: "No rooms left",
+      });
+    });
+
+    it("a place whose gender policy doesn't take the renter", () => {
+      const femaleOnly = makeListing({
+        id: "female-only",
+        monthly_rent: 2000,
+        allowed_gender: "Female Only",
+      });
+      const maleOnly = makeListing({
+        id: "male-only",
+        monthly_rent: 2200,
+        allowed_gender: "Male Only",
+      });
+      const coed = makeListing({ id: "coed", monthly_rent: 3500 });
+      const listings = [femaleOnly, maleOnly, coed];
+
+      const forMale = rankComparedListings(listings, {
+        ...NO_BEST_MATCH_PREFERENCES,
+        renterGender: "Male",
+      });
+      expect(forMale.best?.listing.id).toBe("male-only");
+      expect(forMale.ranked.at(-1)).toMatchObject({
+        ruledOut: "gender",
+        mainReason: "Female only",
+      });
+
+      const forFemale = rankComparedListings(listings, {
+        ...NO_BEST_MATCH_PREFERENCES,
+        renterGender: "Female",
+      });
+      expect(forFemale.best?.listing.id).toBe("female-only");
+      expect(forFemale.ranked.at(-1)).toMatchObject({
+        ruledOut: "gender",
+        mainReason: "Male only",
+      });
+    });
+
+    it("has no gender check for Other, Prefer not to say or no gender", () => {
+      const femaleOnly = makeListing({
+        id: "female-only",
+        monthly_rent: 2000,
+        allowed_gender: "Female Only",
+      });
+      const maleOnly = makeListing({
+        id: "male-only",
+        monthly_rent: 2500,
+        allowed_gender: "Male Only",
+      });
+      for (const renterGender of ["Other", "Prefer not to say", null]) {
+        const result = rankComparedListings([maleOnly, femaleOnly], {
+          ...NO_BEST_MATCH_PREFERENCES,
+          renterGender,
+        });
+        expect(result.ranked.every((place) => place.ruledOut === null)).toBe(
+          true,
+        );
+        expect(result.best?.listing.id).toBe("female-only");
+      }
+    });
+
+    it("leaves no pick when every place is ruled out", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "a", allowed_gender: "Female Only" }),
+          makeListing({
+            id: "b",
+            available_rooms: 0,
+            availability_status: "fully_occupied",
+          }),
+        ],
+        { ...NO_BEST_MATCH_PREFERENCES, renterGender: "Male" },
+      );
+      expect(result.best).toBeNull();
+      expect(result.reasons).toEqual([]);
+      expect(result.noneFitsEverything).toBe(false);
+      expect(result.ranked.map((place) => place.mainReason)).toEqual([
+        "Female only",
+        "No rooms left",
+      ]);
+    });
+  });
+
+  describe("fits everything first", () => {
+    const cheapNoWifi = makeListing({
+      id: "cheap-no-wifi",
+      monthly_rent: 2500,
+      ...withFeatures(0),
+    });
+    const fits = makeListing({
+      id: "fits",
+      monthly_rent: 3500,
+      amenities: ["WiFi"],
+    });
+    const overBudget = makeListing({
+      id: "over-budget",
+      monthly_rent: 4500,
+      amenities: ["Wi-Fi Included"],
+    });
+
+    it("ranks over budget or missing a must-have below the places that fit", () => {
+      const result = rankComparedListings([cheapNoWifi, overBudget, fits], {
+        ...NO_BEST_MATCH_PREFERENCES,
+        maxRent: 4000,
+        features: ["Wi-Fi Included"],
+      });
+
+      // One miss each: the smaller overrun (none) first.
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "fits",
+        "cheap-no-wifi",
+        "over-budget",
+      ]);
+      expect(result.noneFitsEverything).toBe(false);
+      expect(result.ranked[1].mainReason).toBe("Wi-Fi not included");
+      expect(result.ranked[2].mainReason).toBe("Over budget by ₱500");
+    });
+
+    it("puts fewer misses first", () => {
+      const missesTwo = makeListing({ id: "misses-two", monthly_rent: 2000 });
+      const missesOne = makeListing({
+        id: "misses-one",
+        monthly_rent: 3000,
+        amenities: ["CCTV"],
+      });
+      const result = rankComparedListings([missesTwo, missesOne], {
+        ...NO_BEST_MATCH_PREFERENCES,
+        features: ["CCTV", "Wi-Fi Included"],
+      });
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "misses-one",
+        "misses-two",
+      ]);
+      expect(result.ranked[1].mainReason).toBe("No CCTV, and 1 more");
+    });
+
+    it("counts WiFi as Wi-Fi Included", () => {
+      const result = rankComparedListings([fits, cheapNoWifi], {
+        ...NO_BEST_MATCH_PREFERENCES,
+        features: ["Wi-Fi Included"],
+      });
+      expect(result.best?.listing.id).toBe("fits");
+      expect(result.best?.fitsEverything).toBe(true);
+      expect(result.reasons).toContain("Has your must-have: Wi-Fi Included");
+    });
+
+    it("names the closest when none fits, and says so", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({
+            id: "far-over",
+            monthly_rent: 5000,
+            amenities: ["WiFi"],
+          }),
+          makeListing({
+            id: "just-over",
+            monthly_rent: 4300,
+            amenities: ["WiFi"],
+          }),
+          makeListing({ id: "no-wifi", monthly_rent: 3000 }),
+        ],
+        {
+          ...NO_BEST_MATCH_PREFERENCES,
+          maxRent: 4000,
+          features: ["Wi-Fi Included"],
+        },
+      );
+      expect(result.noneFitsEverything).toBe(true);
+      // One miss each; just-over and no-wifi tie on misses, then overrun.
+      expect(result.best?.listing.id).toBe("no-wifi");
+      expect(result.best?.misses).toEqual([
+        { kind: "feature", feature: "Wi-Fi Included" },
+      ]);
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "no-wifi",
+        "just-over",
+        "far-over",
+      ]);
+      expect(result.ranked[1].mainReason).toBe("Over budget by ₱300");
+    });
+
+    it("doesn't say none fits when the renter asked for nothing", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "a" }),
+          makeListing({ id: "b", monthly_rent: 4000 }),
+        ],
+        NO_BEST_MATCH_PREFERENCES,
+      );
+      expect(result.noneFitsEverything).toBe(false);
+    });
+  });
+
+  describe("the score", () => {
+    // One set where each priority picks a different place.
+    const cheapest = makeListing({
+      id: "cheapest",
+      monthly_rent: 2000,
+      ...withFeatures(3),
+      ...kmNorthOfUsc(3),
+    });
+    const mostFeatures = makeListing({
+      id: "most-features",
+      monthly_rent: 4000,
+      ...withFeatures(12),
+      ...kmNorthOfUsc(2.5),
+    });
+    const nearest = makeListing({
+      id: "nearest",
+      monthly_rent: 3800,
+      ...withFeatures(4),
+      ...kmNorthOfUsc(0.3),
+    });
+    const allRound = makeListing({
+      id: "all-round",
+      monthly_rent: 3200,
+      ...withFeatures(9),
+      ...kmNorthOfUsc(0.6),
+    });
+    const set = [cheapest, mostFeatures, nearest, allRound];
+
+    it("changes the pick with each priority", () => {
+      const pick = (priority: BestMatchPreferences["priority"]) =>
+        rankComparedListings(set, {
+          ...NO_BEST_MATCH_PREFERENCES,
+          center: USC_TALAMBAN,
+          priority,
+        }).best?.listing.id;
+
+      expect(pick("balanced")).toBe("all-round");
+      expect(pick("price")).toBe("cheapest");
+      expect(pick("features")).toBe("most-features");
+      expect(pick("distance")).toBe("nearest");
+    });
+
+    it("weighs cheapest ÷ rent, features ÷ the most, and nearest ÷ distance", () => {
+      const result = rankComparedListings(set, {
+        ...NO_BEST_MATCH_PREFERENCES,
+        center: USC_TALAMBAN,
+      });
+      const allRoundPlace = result.ranked.find(
+        (place) => place.listing.id === "all-round",
+      )!;
+      expect(allRoundPlace.parts.price).toBeCloseTo(2000 / 3200);
+      expect(allRoundPlace.parts.features).toBeCloseTo(9 / 12);
+      expect(allRoundPlace.parts.distance).toBeCloseTo(0.3 / 0.6);
+      expect(allRoundPlace.score).toBeCloseTo(
+        0.4 * (2000 / 3200) + 0.3 * (9 / 12) + 0.3 * (0.3 / 0.6),
+      );
+    });
+
+    it("ignores distance with no place set", () => {
+      const result = rankComparedListings(set, NO_BEST_MATCH_PREFERENCES);
+      expect(result.ranked.every((place) => place.parts.distance === 0)).toBe(
+        true,
+      );
+      // Price 0.55, features 0.45.
+      expect(result.best?.listing.id).toBe("most-features");
+
+      // Moving the pins changes nothing.
+      const moved = set.map((listing) => ({ ...listing, ...kmNorthOfUsc(9) }));
+      expect(rankedIds(moved)).toEqual(rankedIds(set));
+      // And Distance can't matter most without a place: its weight goes
+      // to price and features.
+      expect(
+        rankComparedListings(set, {
+          ...NO_BEST_MATCH_PREFERENCES,
+          priority: "distance",
+        }).best?.listing.id,
+      ).toBe("most-features");
+    });
+
+    it("doesn't let a place 10 m away swamp the rest", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "right-there", ...kmNorthOfUsc(0.01) }),
+          makeListing({ id: "near", ...kmNorthOfUsc(0.1) }),
+        ],
+        { ...NO_BEST_MATCH_PREFERENCES, center: USC_TALAMBAN },
+      );
+      const near = result.ranked.find((place) => place.listing.id === "near")!;
+      // Within 50 m counts as right there: 0.05 ÷ 0.1.
+      expect(near.parts.distance).toBeCloseTo(0.5);
+    });
+
+    it("scores a place with no pin as far, when a place is set", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "no-pin" }),
+          makeListing({ id: "pinned", ...kmNorthOfUsc(4) }),
+        ],
+        { ...NO_BEST_MATCH_PREFERENCES, center: USC_TALAMBAN },
+      );
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "pinned",
+        "no-pin",
+      ]);
+      expect(result.ranked[1].mainReason).toBe("Not on the map");
+    });
+  });
+
+  describe("ties", () => {
+    it("go to the lower rent", () => {
+      // Balanced with no place: 0.55 × 1 + 0.45 × 5/10 = 0.55 × 2600/4400 + 0.45 × 1.
+      const lowerRent = makeListing({
+        id: "lower-rent",
+        monthly_rent: 2600,
+        ...withFeatures(5),
+      });
+      const moreFeatures = makeListing({
+        id: "more-features",
+        monthly_rent: 4400,
+        ...withFeatures(10),
+      });
+      const result = rankComparedListings(
+        [moreFeatures, lowerRent],
+        NO_BEST_MATCH_PREFERENCES,
+      );
+
+      expect(result.ranked[0].score).toBeCloseTo(result.ranked[1].score, 9);
+      expect(result.ranked.map((place) => place.listing.id)).toEqual([
+        "lower-rent",
+        "more-features",
+      ]);
+    });
+
+    it("then to more rooms left", () => {
+      expect(
+        rankedIds([
+          makeListing({ id: "one-room", available_rooms: 1 }),
+          makeListing({ id: "three-rooms", available_rooms: 3 }),
+        ]),
+      ).toEqual(["three-rooms", "one-room"]);
+    });
+
+    it("then to the order picked", () => {
+      expect(
+        rankedIds([
+          makeListing({ id: "first" }),
+          makeListing({ id: "second" }),
+        ]),
+      ).toEqual(["first", "second"]);
+      expect(
+        rankedIds([
+          makeListing({ id: "second" }),
+          makeListing({ id: "first" }),
+        ]),
+      ).toEqual(["second", "first"]);
+    });
+  });
+
+  describe("the reasons", () => {
+    const best = makeListing({
+      id: "best",
+      monthly_rent: 3000,
+      amenities: ["WiFi", "CCTV"],
+      ...kmNorthOfUsc(0.4),
+    });
+    const pricier = makeListing({
+      id: "pricier",
+      monthly_rent: 3500,
+      amenities: ["Wi-Fi Included", "CCTV"],
+      ...kmNorthOfUsc(2),
+    });
+    const overBudget = makeListing({
+      id: "over-budget",
+      monthly_rent: 4800,
+      amenities: ["WiFi", "CCTV"],
+      ...kmNorthOfUsc(1),
+    });
+    const preferences: BestMatchPreferences = {
+      ...NO_BEST_MATCH_PREFERENCES,
+      maxRent: 4000,
+      features: ["Wi-Fi Included", "CCTV"],
+      center: USC_TALAMBAN,
+    };
+
+    it("match the numbers in the table", () => {
+      const listings = [pricier, overBudget, best];
+      const result = rankComparedListings(listings, preferences);
+      const table = buildCompareTable(
+        result.ranked.map((place) => place.listing),
+        preferences,
+      );
+
+      expect(result.best?.listing.id).toBe("best");
+      expect(result.reasons).toEqual([
+        "Has all 2 of your must-haves",
+        "₱500 cheaper than the next",
+        "Nearest: 400 m from USC Talamban",
+      ]);
+
+      // The table agrees: the best is in the first column, with the lowest
+      // rent and the nearest distance, 400 m.
+      expect(findRow(table, "rent").cells[0]).toMatchObject({
+        rent: 3000,
+        lowest: true,
+      });
+      const distanceCell = findRow(table, "distance").cells[0];
+      expect(distanceCell).toMatchObject({ nearest: true });
+      expect(
+        distanceCell.kind === "distance" && formatDistance(distanceCell.km!),
+      ).toBe("400 m");
+      expect(findRow(table, "feature:Wi-Fi Included").cells[0]).toEqual({
+        kind: "mark",
+        has: true,
+      });
+
+      // The others: what holds each one back.
+      expect(
+        result.ranked.map((place) => [place.listing.id, place.mainReason]),
+      ).toEqual([
+        ["best", "Has all 2 of your must-haves"],
+        ["pricier", "1.6 km farther from USC Talamban"],
+        ["over-budget", "Over budget by ₱800"],
+      ]);
+    });
+
+    it("put what matters most first", () => {
+      expect(
+        rankComparedListings([best, pricier], {
+          ...preferences,
+          priority: "price",
+        }).reasons[0],
+      ).toBe("₱500 cheaper than the next");
+      expect(
+        rankComparedListings([best, pricier], {
+          ...preferences,
+          priority: "distance",
+        }).reasons[0],
+      ).toBe("Nearest: 400 m from USC Talamban");
+    });
+
+    it("say how much of the budget is left when the pick isn't the cheapest", () => {
+      const cheapButFull = makeListing({
+        id: "cheap-but-full",
+        monthly_rent: 2000,
+        available_rooms: 0,
+        availability_status: "fully_occupied",
+      });
+      const result = rankComparedListings([cheapButFull, pricier], {
+        ...NO_BEST_MATCH_PREFERENCES,
+        maxRent: 4000,
+      });
+      expect(result.best?.listing.id).toBe("pricier");
+      expect(result.reasons).toContain("₱500 under your budget");
+    });
+
+    it("name the most features only when the pick has more than every other place", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "rich", monthly_rent: 3000, ...withFeatures(8) }),
+          makeListing({ id: "plain", monthly_rent: 3000, ...withFeatures(2) }),
+        ],
+        { ...NO_BEST_MATCH_PREFERENCES, priority: "features" },
+      );
+      expect(result.reasons[0]).toBe("Most features: 8 of 20");
+    });
+
+    it("always give at least 2 reasons", () => {
+      const result = rankComparedListings(
+        [
+          makeListing({ id: "a", monthly_rent: 3000 }),
+          makeListing({ id: "b", monthly_rent: 3500 }),
+        ],
+        NO_BEST_MATCH_PREFERENCES,
+      );
+      expect(result.reasons).toEqual([
+        "₱500 cheaper than the next",
+        "2 rooms left",
+      ]);
+    });
   });
 });
