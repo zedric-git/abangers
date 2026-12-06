@@ -50,5 +50,5 @@ export type ListingPreview = Pick<
   | "safety_features"
   | "house_rules"
 > &
-  // Optional: the map view skips a listing without them.
-  Partial<Pick<Listing, "latitude" | "longitude">>;
+  // Optional: the map view skips a listing without them, and Favorites doesn't need visibility.
+  Partial<Pick<Listing, "latitude" | "longitude" | "visibility">>;

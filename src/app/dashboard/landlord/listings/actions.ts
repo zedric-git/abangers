@@ -539,10 +539,30 @@ export async function saveDraftListingAction(
     }
 
     if (listingId) {
+      // Send null explicitly for emptied optional columns so clearing a field
+      // (such as city, map pin, room count, or removing all photos) clears the
+      // saved column in Postgres instead of leaving the previous value behind.
+      const coverImage =
+        validatedData.images.length > 0
+          ? (validatedData.cover_image ?? null)
+          : null;
+
       const { data, error: updateError } = await supabase
         .from("listings")
         .update({
           ...validatedData,
+          city: validatedData.city ?? null,
+          total_rooms: validatedData.total_rooms ?? null,
+          available_rooms: validatedData.available_rooms ?? 0,
+          property_type: validatedData.property_type ?? null,
+          occupancy_type: validatedData.occupancy_type ?? null,
+          allowed_gender: validatedData.allowed_gender ?? null,
+          latitude: validatedData.latitude ?? null,
+          longitude: validatedData.longitude ?? null,
+          description: validatedData.description ?? null,
+          house_rules: validatedData.house_rules ?? null,
+          images: validatedData.images,
+          cover_image: coverImage,
           visibility: "draft",
         })
         .eq("id", listingId)

@@ -15,6 +15,10 @@ function makeMockClient() {
       calls.push(["select", ...args]);
       return query;
     },
+    eq: (...args: unknown[]) => {
+      calls.push(["eq", ...args]);
+      return query;
+    },
     in: (...args: unknown[]) => {
       calls.push(["in", ...args]);
       return query;
@@ -42,18 +46,20 @@ describe("the browse pages' listings (#309)", () => {
     expect(BROWSABLE_LISTING_STATUSES).not.toContain("fully_occupied");
   });
 
-  it("loads those statuses, newest first", () => {
+  it("loads published listings with those statuses, newest first", () => {
     const { client, calls } = makeMockClient();
     loadBrowsableListings(client);
     expect(calls).toEqual([
       ["from", "listings"],
       ["select", PUBLIC_LISTING_COLUMNS],
+      ["eq", "visibility", "published"],
       ["in", "availability_status", ["available", "almost_full"]],
       ["order", "created_at", { ascending: false }],
     ]);
   });
 
-  it("never asks for the landlord's contact details", () => {
+  it("includes visibility for the browse query and never asks for contact details", () => {
+    expect(PUBLIC_LISTING_COLUMNS).toContain("visibility");
     expect(PUBLIC_LISTING_COLUMNS).not.toContain("contact_info");
   });
 });

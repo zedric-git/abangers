@@ -28,6 +28,7 @@ import {
   type OccupancyType,
   type GenderPolicy,
 } from "@/lib/validations/listing";
+import type { ListingVisibility } from "@/types/listing";
 import ImageUploader from "@/components/ImageUploader";
 import ListingDetailView from "@/components/ListingDetailView";
 import ListingSaveErrorModal, {
@@ -100,7 +101,7 @@ interface LandlordListingFormProps {
   initialValues?: Partial<ListingInput>;
   listingId?: string;
   isEditing?: boolean;
-  initialVisibility?: string | null;
+  initialVisibility?: ListingVisibility;
   defaultContactName?: string;
   defaultContactPhone?: string;
 }

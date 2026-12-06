@@ -545,6 +545,17 @@ describe("listing visibility RLS (S3-11 #275)", () => {
     expect(draft?.visibility).toBe("draft");
   });
 
+  it("loadBrowsableListings hides a landlord's own drafts and archived listings on /listings", async () => {
+    const landlordA = await signedInAs(LANDLORD_A_EMAIL);
+
+    const { data, error } = await loadBrowsableListings(landlordA.client);
+    expect(error).toBeNull();
+    const ids = (data ?? []).map((row) => row.id);
+    expect(ids).toContain(LANDLORD_A_LISTING_ID);
+    expect(ids).not.toContain(ARCHIVED_ID);
+    expect(ids).not.toContain(DRAFT_ID);
+  });
+
   it("the owning landlord can update visibility to archive and restore", async () => {
     const landlordA = await signedInAs(LANDLORD_A_EMAIL);
 

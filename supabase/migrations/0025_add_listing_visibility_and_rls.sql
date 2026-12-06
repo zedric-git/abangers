@@ -14,8 +14,11 @@
 --   or archived listings they own (auth.uid() = landlord_id).
 --
 -- GUEST COLUMN GRANT: Migration 0024 restricted anon to specific column grants.
--- Because anon's RLS USING clause references visibility, anon is granted
--- SELECT on visibility so PostgreSQL can evaluate it without 42501 errors.
+-- The browse query (loadBrowsableListings in src/lib/public-listings.ts) selects
+-- PUBLIC_LISTING_COLUMNS and filters .eq('visibility', 'published') so signed-in
+-- landlords don't see their own unpublished listings on /listings. Because guests
+-- run that same query, anon needs SELECT on visibility (added to
+-- PUBLIC_LISTING_COLUMNS and ListingPreview per AGENTS.md).
 --
 -- SAFE TO RE-RUN: add column if not exists, drop policy/constraint if exists.
 
@@ -53,5 +56,6 @@ create policy "published listings are viewable by signed-in users, others only b
   );
 
 -- ── 3. Column grant for anon ──────────────────────────────────────────
--- Allows Postgres to evaluate anon's RLS policy condition (visibility = 'published').
+-- Needed by the browse query (loadBrowsableListings selects PUBLIC_LISTING_COLUMNS
+-- and filters .eq('visibility', 'published') for both guests and signed-in users).
 grant select (visibility) on public.listings to anon;

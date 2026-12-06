@@ -8,7 +8,10 @@ import {
   lookupListing,
   MISSING_LISTING_REDIRECT_PATH,
 } from "@/lib/listing-lookup";
-import { listingRowToFormValues } from "@/lib/validations/listing";
+import {
+  listingRowToFormValues,
+  parseListingVisibility,
+} from "@/lib/validations/listing";
 import type { Listing } from "@/types/listing";
 
 export default async function EditListingPage({
@@ -99,7 +102,7 @@ export default async function EditListingPage({
       <LandlordListingForm
         listingId={id}
         isEditing={true}
-        initialVisibility={lookup.listing.visibility}
+        initialVisibility={parseListingVisibility(lookup.listing.visibility)}
         initialValues={listingRowToFormValues(lookup.listing)}
         defaultContactName={profile?.full_name ?? undefined}
         defaultContactPhone={profile?.contact_number ?? undefined}

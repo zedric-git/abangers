@@ -197,6 +197,8 @@ export const draftListingSchema = listingFieldsSchema
     ),
     latitude: emptyToUndefined(listingFieldsSchema.shape.latitude),
     longitude: emptyToUndefined(listingFieldsSchema.shape.longitude),
+    description: emptyToUndefined(listingFieldsSchema.shape.description),
+    house_rules: emptyToUndefined(listingFieldsSchema.shape.house_rules),
     images: z.array(z.string()).default([]),
     cover_image: emptyToUndefined(z.string()),
   })
@@ -228,6 +230,18 @@ export function parseAvailabilityStatus(
 ): AvailabilityStatus {
   const result = availabilityStatusSchema.safeParse(value);
   return result.success ? result.data : "available";
+}
+
+/**
+ * The database stores visibility as text with a CHECK constraint, so the
+ * generated type is plain `string`. This narrows it to the three allowed
+ * values, falling back to "published".
+ */
+export function parseListingVisibility(
+  value: string | null | undefined,
+): ListingVisibility {
+  const result = listingVisibilitySchema.safeParse(value);
+  return result.success ? result.data : "published";
 }
 
 /**
