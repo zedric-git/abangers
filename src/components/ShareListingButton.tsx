@@ -136,17 +136,8 @@ export default function ShareListingButton({
     }
   }
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      // Leave "Link copied" up for a moment, then close the menu.
-      closeTimer.current = window.setTimeout(() => setMenuOpen(false), 1500);
-    } catch {
-      setCopyFailed(true);
-    }
-  }
-
+  // Opening or closing the menu. Closing also puts "Copy link" back, so
+  // the next opening doesn't still say "Link copied".
   function handleOpenChange(open: boolean) {
     setMenuOpen(open);
     if (!open) {
@@ -155,6 +146,20 @@ export default function ShareListingButton({
         window.clearTimeout(closeTimer.current);
         closeTimer.current = null;
       }
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      // Leave "Link copied" up for a moment, then close the menu.
+      closeTimer.current = window.setTimeout(
+        () => handleOpenChange(false),
+        1500,
+      );
+    } catch {
+      setCopyFailed(true);
     }
   }
 
