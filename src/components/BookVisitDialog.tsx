@@ -405,15 +405,13 @@ export default function BookVisitDialog({
 
             {/* 2. 60-minute time slot picker */}
             <fieldset className="space-y-2">
-              <div className="flex items-center justify-between">
-                <legend className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                  2. Choose a 1-Hour Slot
-                </legend>
-                <span className="flex items-center gap-1 text-[11px] text-zinc-400">
+              <legend className="flex w-full items-center justify-between text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                <span>2. Choose a 1-Hour Slot</span>
+                <span className="flex items-center gap-1 text-[11px] font-normal tracking-normal text-zinc-400 normal-case">
                   <Clock className="h-3 w-3" />
                   Philippine Time
                 </span>
-              </div>
+              </legend>
 
               {currentDaySlots.length === 0 ? (
                 <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
