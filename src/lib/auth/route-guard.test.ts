@@ -2,18 +2,20 @@ import { describe, expect, it } from "vitest";
 import { guardRedirect, isGuardedPath } from "./route-guard";
 
 describe("isGuardedPath", () => {
-  it("guards the dashboards, profile setup, and listing detail pages", () => {
+  it("guards the dashboards and profile setup", () => {
     expect(isGuardedPath("/dashboard")).toBe(true);
     expect(isGuardedPath("/dashboard/landlord")).toBe(true);
     expect(isGuardedPath("/dashboard/renter/saved")).toBe(true);
+    expect(isGuardedPath("/dashboard/renter/listings/123")).toBe(true);
     expect(isGuardedPath("/profile-setup")).toBe(true);
     expect(isGuardedPath("/renter/profile-setup")).toBe(true);
-    expect(isGuardedPath("/listings/123")).toBe(true);
   });
 
   it("leaves public pages alone", () => {
     expect(isGuardedPath("/")).toBe(false);
     expect(isGuardedPath("/listings")).toBe(false);
+    // A listing's page is open to guests, for shared links (#333).
+    expect(isGuardedPath("/listings/123")).toBe(false);
     // Only whole path segments count.
     expect(isGuardedPath("/dashboards")).toBe(false);
     expect(isGuardedPath("/profile-setup-help")).toBe(false);
@@ -61,12 +63,12 @@ describe("guardRedirect", () => {
     });
   });
 
-  describe("/listings/<id> (#93)", () => {
-    it("sends a signed-out visitor to the home page", () => {
-      expect(guardRedirect("/listings/123", false, null)).toBe("/");
+  describe("/listings/<id> (#333)", () => {
+    it("lets a signed-out visitor open a shared listing link", () => {
+      expect(guardRedirect("/listings/123", false, null)).toBeNull();
     });
 
-    it("lets any signed-in user with a valid role view the listing details", () => {
+    it("lets every signed-in user through (the page sends renters on)", () => {
       expect(
         guardRedirect("/listings/123", true, "/dashboard/renter"),
       ).toBeNull();
@@ -79,8 +81,8 @@ describe("guardRedirect", () => {
       expect(guardRedirect("/listings/123", true, "/profile-setup")).toBeNull();
     });
 
-    it("sends a user with no usable role to the home page", () => {
-      expect(guardRedirect("/listings/123", true, null)).toBe("/");
+    it("lets a user with no usable role through too, like a guest", () => {
+      expect(guardRedirect("/listings/123", true, null)).toBeNull();
     });
   });
 

@@ -52,10 +52,10 @@ export interface MapPinItem {
   /** How far it is from the search point, or null when there's no point. */
   distanceKm: number | null;
   /**
-   * The listing's page for this visitor. Left out for guests: their View
-   * button opens the sign-up prompt instead (onViewDetails, #86).
+   * The listing's page for this visitor, guests included (#333; their View
+   * button used to open a sign-up prompt instead, #86).
    */
-  href?: string;
+  href: string;
 }
 
 interface ListingsMapProps {
@@ -69,8 +69,6 @@ interface ListingsMapProps {
    */
   onSearchCenterChange: (center: SearchCenter | null) => void;
   onRadiusChange: (radiusKm: SearchRadiusKm) => void;
-  /** A guest's View button: opens the sign-up prompt for that listing. */
-  onViewDetails?: (id: string) => void;
   onToggleView?: () => void;
   /**
    * Why the map has no pins, or null when it has some. It comes from
@@ -290,7 +288,6 @@ export default function ListingsMap({
   radiusKm,
   onSearchCenterChange,
   onRadiusChange,
-  onViewDetails,
   onToggleView,
   emptyMessage,
   searchKey,
@@ -489,24 +486,13 @@ export default function ListingsMap({
                       <span className="text-xs font-extrabold text-purple-700 dark:text-purple-400">
                         ₱{listing.monthlyRent.toLocaleString("en-PH")} / mo
                       </span>
-                      {listing.href ? (
-                        <Link
-                          href={listing.href}
-                          className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
-                        >
-                          <Eye className="h-3 w-3 !text-white text-white" />
-                          <span className="!text-white text-white">View</span>
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onViewDetails?.(listing.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
-                        >
-                          <Eye className="h-3 w-3 !text-white text-white" />
-                          <span className="!text-white text-white">View</span>
-                        </button>
-                      )}
+                      <Link
+                        href={listing.href}
+                        className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
+                      >
+                        <Eye className="h-3 w-3 !text-white text-white" />
+                        <span className="!text-white text-white">View</span>
+                      </Link>
                     </div>
                   </div>
                 </div>

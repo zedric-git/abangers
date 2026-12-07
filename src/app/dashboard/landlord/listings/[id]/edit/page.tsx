@@ -8,14 +8,21 @@ import {
   lookupListing,
   MISSING_LISTING_REDIRECT_PATH,
 } from "@/lib/listing-lookup";
-import { listingRowToFormValues } from "@/lib/validations/listing";
+import {
+  listingRowToFormValues,
+  parseListingVisibility,
+} from "@/lib/validations/listing";
+import type { Listing } from "@/types/listing";
 
 export default async function EditListingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ notice?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { notice }] = await Promise.all([params, searchParams]);
+  const showCompleteToPublishNote = notice === "complete-to-publish";
   const supabase = await createClient();
 
   const {
@@ -29,7 +36,7 @@ export default async function EditListingPage({
   // Fetch existing listing from database for editing. maybeSingle, not
   // single: "no such listing" is no row, not an error, so it can't be
   // mixed up with a query that failed (#244).
-  const lookup = lookupListing(
+  const lookup = lookupListing<Listing>(
     await supabase
       .from("listings")
       .select("*")
@@ -78,12 +85,28 @@ export default async function EditListingPage({
   // (null becomes undefined), so a listing with 0 available rooms opens
   // with 0. The form fills in its own defaults for empty columns (#231).
   return (
-    <LandlordListingForm
-      listingId={id}
-      isEditing={true}
-      initialValues={listingRowToFormValues(lookup.listing)}
-      defaultContactName={profile?.full_name ?? undefined}
-      defaultContactPhone={profile?.contact_number ?? undefined}
-    />
+    <div className="space-y-4">
+      {showCompleteToPublishNote && (
+        <div
+          role="status"
+          className="mx-auto flex max-w-6xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900 sm:text-sm dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p>
+            This draft needs all required details (such as city, photos, and map
+            pin) before it can be published. Complete the form and click Preview
+            Listing to publish.
+          </p>
+        </div>
+      )}
+      <LandlordListingForm
+        listingId={id}
+        isEditing={true}
+        initialVisibility={parseListingVisibility(lookup.listing.visibility)}
+        initialValues={listingRowToFormValues(lookup.listing)}
+        defaultContactName={profile?.full_name ?? undefined}
+        defaultContactPhone={profile?.contact_number ?? undefined}
+      />
+    </div>
   );
 }

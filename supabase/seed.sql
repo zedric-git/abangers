@@ -807,4 +807,118 @@ on conflict (id) do update
       read       = excluded.read,
       created_at = excluded.created_at;
 
+-- ── 10. Listing Visibility: Reset seed listings, seed draft & archived (S3-11 #275) ──
+-- Explicitly reset the 6 baseline seed listings back to visibility = 'published'
+-- on every seed run so tests that archive them never leave them permanently archived.
+update public.listings
+set visibility = 'published'
+where id in (
+  'a1b2c3d4-0000-4000-8000-000000000001',
+  'a1b2c3d4-0000-4000-8000-000000000002',
+  'a1b2c3d4-0000-4000-8000-000000000003',
+  'a1b2c3d4-0000-4000-8000-000000000004',
+  'a1b2c3d4-0000-4000-8000-000000000005',
+  'a1b2c3d4-0000-4000-8000-000000000006'
+);
+
+-- Seed sample archived and draft listings for Maria Santos (landlord1).
+-- Resets images, cover_image and description back to null on conflict so
+-- ...0008 stays an incomplete draft across re-runs (seed-storage.mjs puts the
+-- sample photo back on ...0007 right after this file).
+insert into public.listings (
+  id, landlord_id, title, monthly_rent, available_rooms, total_rooms,
+  city, property_type, occupancy_type, allowed_gender, amenities,
+  house_rules, description, images, cover_image,
+  address, latitude, longitude, contact_info, availability_status,
+  visibility
+)
+select
+  v.id::uuid, u.id, v.title, v.monthly_rent, v.available_rooms, v.total_rooms,
+  v.city, v.property_type, v.occupancy_type, v.allowed_gender, v.amenities,
+  v.house_rules, v.description, v.images, v.cover_image,
+  v.address, v.latitude, v.longitude, v.contact_info, v.availability_status,
+  v.visibility
+from (
+  values
+    ('a1b2c3d4-0000-4000-8000-000000000007', 'landlord1@abangers.test',
+     'Archived Santos Dormitory Annex', 3000, 2, 4,
+     'Cebu City', 'Dormitory', 'Shared Room', 'Any / Co-ed',
+     array['WiFi', 'Shared kitchen'],
+     'Quiet hours after 10 PM.', null::text, null::text[], null::text,
+     'Nasipit Rd, Talamban, Cebu City', 10.3540, 123.9130,
+     'Maria Santos — 0917 555 0101', 'available', 'archived'),
+
+    ('a1b2c3d4-0000-4000-8000-000000000008', 'landlord1@abangers.test',
+     'Draft Listing: Upcoming Studio Unit', 5000, 1, 1,
+     'Cebu City', 'Apartment', 'Studio', 'Any / Co-ed',
+     array['WiFi'],
+     'Under renovation.', null::text, null::text[], null::text,
+     'Gorordo Ave, Lahug, Cebu City', 10.3235, 123.8995,
+     'Maria Santos — 0917 555 0101', 'available', 'draft')
+) as v (
+  id, landlord_email, title, monthly_rent, available_rooms, total_rooms,
+  city, property_type, occupancy_type, allowed_gender, amenities,
+  house_rules, description, images, cover_image,
+  address, latitude, longitude, contact_info, availability_status,
+  visibility
+)
+join auth.users as u on u.email = v.landlord_email
+on conflict (id) do update
+  set title               = excluded.title,
+      monthly_rent        = excluded.monthly_rent,
+      available_rooms     = excluded.available_rooms,
+      total_rooms         = excluded.total_rooms,
+      city                = excluded.city,
+      property_type       = excluded.property_type,
+      occupancy_type      = excluded.occupancy_type,
+      allowed_gender      = excluded.allowed_gender,
+      amenities           = excluded.amenities,
+      house_rules         = excluded.house_rules,
+      description         = excluded.description,
+      images              = excluded.images,
+      cover_image         = excluded.cover_image,
+      address             = excluded.address,
+      latitude            = excluded.latitude,
+      longitude           = excluded.longitude,
+      contact_info        = excluded.contact_info,
+      availability_status = excluded.availability_status,
+      visibility          = excluded.visibility;
+
+-- ── 11. Listing Views (S3-12 #279) ───────────────────────────────────
+-- Clear seed renters' existing views first so re-running the seed cleans up
+-- any views recorded during manual testing, then insert fixed-ID seed views.
+delete from public.listing_views
+where viewer_id in (
+  select id from auth.users
+  where email in ('renter1@abangers.test', 'renter2@abangers.test')
+);
+
+insert into public.listing_views (id, listing_id, viewer_id, created_at)
+select
+  v.id::uuid,
+  v.listing_id::uuid,
+  u.id,
+  v.created_at
+from (
+  values
+    -- renter1 & renter2 viewed landlord1's Santos Boarding House (2 unique views)
+    ('21b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter1@abangers.test', now() - interval '2 days'),
+    ('21b2c3d4-0000-4000-8000-000000000002', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter2@abangers.test', now() - interval '1 day'),
+    -- renter1 viewed landlord1's Lahug Bedspace (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000003', 'a1b2c3d4-0000-4000-8000-000000000002',
+     'renter1@abangers.test', now() - interval '12 hours'),
+    -- renter1 viewed landlord2's Dela Cruz Dorm (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000004', 'a1b2c3d4-0000-4000-8000-000000000004',
+     'renter1@abangers.test', now() - interval '6 hours')
+) as v (id, listing_id, viewer_email, created_at)
+join auth.users as u on u.email = v.viewer_email
+join public.listings as l on l.id = v.listing_id::uuid
+on conflict (id) do update
+  set listing_id = excluded.listing_id,
+      viewer_id  = excluded.viewer_id,
+      created_at = excluded.created_at;
+
+
 

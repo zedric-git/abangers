@@ -12,6 +12,8 @@ import {
 
 /** Why Publish / Save failed, as the listing form shows it (#221). */
 export interface ListingSaveError {
+  /** Optional custom heading (e.g. "Couldn't save your draft"). */
+  title?: string;
   /** The server action's message, shown as it is. */
   message: string;
   /** The fix is on the Profile page, so the card links there. */
@@ -83,9 +85,10 @@ export default function ListingSaveErrorModal({
         {/* Title & Server Message */}
         <div className="mt-5 text-center">
           <AlertDialogTitle className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
-            {isEditing
-              ? "Couldn't save your changes"
-              : "Couldn't publish your listing"}
+            {error?.title ??
+              (isEditing
+                ? "Couldn't save your changes"
+                : "Couldn't publish your listing")}
           </AlertDialogTitle>
           <AlertDialogDescription className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
             {error?.message}

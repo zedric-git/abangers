@@ -39,9 +39,11 @@ export interface LandlordVisitRequest {
 export interface RenterVisitRequest {
   id: VisitRequestRow["id"];
   listingId: VisitRequestRow["listing_id"];
+  /** False when the joined listing is null (archived or deleted, #275). */
+  listingAvailable: boolean;
   listingTitle: ListingRow["title"];
   listingAddress: ListingRow["address"];
-  monthlyRent: ListingRow["monthly_rent"];
+  monthlyRent: ListingRow["monthly_rent"] | null;
   landlordId: VisitRequestRow["landlord_id"];
   landlordName: NonNullable<ProfileRow["full_name"]>;
   landlordPhone: ProfileRow["contact_number"];

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import FavoriteButton from "@/components/FavoriteButton";
 import ListingDetailView from "@/components/ListingDetailView";
 import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
+import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
 import { getActiveBookingForListing } from "@/lib/create-booking";
 import {
@@ -12,6 +13,7 @@ import {
   lookupListing,
   missingRenterListingRedirectPath,
 } from "@/lib/listing-lookup";
+import { recordListingView } from "@/lib/listings/views";
 import { listingRowToFormValues } from "@/lib/validations/listing";
 import type { Listing } from "@/types/listing";
 
@@ -102,6 +104,8 @@ export default async function RenterListingDetailPage({
   // renter_id + listing_id), so ask for listing_id: asking for "id" made
   // the lookup fail, and every listing looked unsaved (#309). If the read
   // fails, the button starts at "Save": saving it again is harmless.
+  // In parallel, record a unique view for this renter (#281); transient
+  // errors are logged and swallowed inside recordListingView.
   const [favoriteRes, activeBooking] = await Promise.all([
     supabase
       .from("favorites")
@@ -110,6 +114,9 @@ export default async function RenterListingDetailPage({
       .eq("listing_id", listing.id)
       .maybeSingle(),
     getActiveBookingForListing(supabase, user.id, listing.id),
+    profile?.role === "renter"
+      ? recordListingView(supabase, listing.id, user.id)
+      : Promise.resolve(),
   ]);
 
   const favoriteRow = favoriteRes.data;
@@ -150,6 +157,9 @@ export default async function RenterListingDetailPage({
               variant="detail"
             />
           }
+          // Share (#334), before Save: it shares /listings/<id>, which
+          // anyone can open, not this dashboard page.
+          shareButton={<ShareListingButton listing={listing} />}
         />
       </div>
     </div>
