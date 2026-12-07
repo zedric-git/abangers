@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageSquare,
   Phone,
+  Search,
   User,
   Users,
   X,
@@ -73,6 +74,7 @@ export default function RenterVisitsView({
   const visits = initialVisits;
 
   const [activeTab, setActiveTab] = useState<VisitTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [cancellingVisit, setCancellingVisit] =
     useState<RenterVisitRequest | null>(null);
   const [saving, setSaving] = useState(false);
@@ -115,8 +117,32 @@ export default function RenterVisitsView({
 
   const currentTabObj =
     VISIT_TABS.find((t) => t.id === activeTab) ?? VISIT_TABS[0];
-  const filtered =
-    activeTab === "all" ? visits : visits.filter((v) => v.status === activeTab);
+  const activeListingIds = new Set(
+    visits
+      .filter((v) => v.status === "pending" || v.status === "confirmed")
+      .map((v) => v.listingId),
+  );
+
+  const filtered = visits
+    .filter((v) => {
+      const matchesTab = activeTab === "all" ? true : v.status === activeTab;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        v.listingTitle.toLowerCase().includes(q) ||
+        v.listingAddress.toLowerCase().includes(q) ||
+        v.landlordName.toLowerCase().includes(q) ||
+        v.visitDate.includes(q) ||
+        formatVisitDate(v.visitDate).toLowerCase().includes(q);
+      return matchesTab && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (activeTab === "confirmed") {
+        const dateCmp = a.visitDate.localeCompare(b.visitDate);
+        return dateCmp !== 0 ? dateCmp : a.startTime.localeCompare(b.startTime);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
 
   return (
     <div className="w-full space-y-6">
@@ -208,6 +234,27 @@ export default function RenterVisitsView({
               </button>
             );
           })}
+        </div>
+
+        <div className="relative">
+          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="text"
+            placeholder="Search by property, location, landlord, or date..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
+          />
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear search"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -328,6 +375,18 @@ export default function RenterVisitsView({
                       <MessageSquare className="h-3.5 w-3.5 text-purple-500" />
                       Message Landlord
                     </Link>
+
+                    {(item.status === "cancelled" ||
+                      item.status === "declined") &&
+                      !activeListingIds.has(item.listingId) && (
+                        <Link
+                          href={`/dashboard/renter/listings/${item.listingId}`}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                        >
+                          <CalendarCheck className="h-3.5 w-3.5" />
+                          Book Again
+                        </Link>
+                      )}
 
                     {canCancel && (
                       <button

@@ -8,6 +8,7 @@ import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
 import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
 import { getActiveBookingForListing } from "@/lib/create-booking";
+import { getActiveVisitRequestForListing } from "@/lib/create-visit-request";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/listing-lookup";
 import { recordListingView } from "@/lib/listings/views";
 import { listingRowToFormValues } from "@/lib/validations/listing";
+import { getLandlordAvailability } from "@/lib/visit-availability";
 import type { Listing } from "@/types/listing";
 
 export const dynamic = "force-dynamic";
@@ -100,37 +102,34 @@ export default async function RenterListingDetailPage({
   const listing = lookup.listing;
   const formValues = listingRowToFormValues(listing);
 
-  // Has the renter saved it? `favorites` has no id column (its key is
-  // renter_id + listing_id), so ask for listing_id: asking for "id" made
-  // the lookup fail, and every listing looked unsaved (#309). If the read
-  // fails, the button starts at "Save": saving it again is harmless.
-  // In parallel, record a unique view for this renter (#281); transient
-  // errors are logged and swallowed inside recordListingView.
-  const [favoriteRes, activeBooking] = await Promise.all([
-    supabase
-      .from("favorites")
-      .select("listing_id")
-      .eq("renter_id", user.id)
-      .eq("listing_id", listing.id)
-      .maybeSingle(),
-    getActiveBookingForListing(supabase, user.id, listing.id),
-    profile?.role === "renter"
-      ? recordListingView(supabase, listing.id, user.id)
-      : Promise.resolve(),
-  ]);
+  // Load favorite state, landlord's visiting hours (#106), any existing
+  // active visit request (#108), any active booking (#128), and record a
+  // unique view for this renter (#281) in parallel.
+  const [favoriteRes, availResult, activeVisitRequest, activeBooking] =
+    await Promise.all([
+      supabase
+        .from("favorites")
+        .select("listing_id")
+        .eq("renter_id", user.id)
+        .eq("listing_id", listing.id)
+        .maybeSingle(),
+      getLandlordAvailability(supabase, listing.landlord_id),
+      getActiveVisitRequestForListing(supabase, user.id, listing.id),
+      getActiveBookingForListing(supabase, user.id, listing.id),
+      profile?.role === "renter"
+        ? recordListingView(supabase, listing.id, user.id)
+        : Promise.resolve(),
+    ]);
 
-  const favoriteRow = favoriteRes.data;
-  const favoriteError = favoriteRes.error;
-
-  if (favoriteError) {
-    console.error("Error checking the favorite:", favoriteError);
+  if (favoriteRes.error) {
+    console.error("Error checking the favorite:", favoriteRes.error);
   }
 
   return (
     <div className="space-y-6 pb-12">
       <SignedInOnly />
 
-      {/* Breadcrumb, the way back, Chat Landlord, and Confirm Reservation */}
+      {/* Breadcrumb, the way back, Chat Landlord, Book Visit (#108), and Confirm Reservation (#128) */}
       <RenterListingDetailHeader
         listingId={listing.id}
         title={listing.title}
@@ -139,6 +138,9 @@ export default async function RenterListingDetailPage({
         monthlyRent={listing.monthly_rent}
         availableRooms={listing.available_rooms}
         availabilityStatus={listing.availability_status}
+        visitAvailability={availResult.availability}
+        visitAvailabilityLoadError={!availResult.ok}
+        activeVisitRequest={activeVisitRequest}
         activeBooking={activeBooking}
       />
 
@@ -152,7 +154,7 @@ export default async function RenterListingDetailPage({
           action={
             <FavoriteButton
               listingId={listing.id}
-              initialFavorited={favoriteRow !== null}
+              initialFavorited={favoriteRes.data !== null}
               userRole="renter"
               variant="detail"
             />

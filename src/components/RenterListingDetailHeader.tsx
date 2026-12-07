@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { ArrowLeft, MessageSquare } from "lucide-react";
-import ConfirmReservationModal from "@/components/ConfirmReservationModal";
+import BookVisitDialog from "@/components/BookVisitDialog";
+import ConfirmReservationDialog from "@/components/ConfirmReservationDialog";
 import type { ActiveBookingSummary } from "@/lib/create-booking";
+import type { ActiveVisitRequestSummary } from "@/lib/create-visit-request";
+import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 
 interface RenterListingDetailHeaderProps {
   /** The listing's title, for the breadcrumb. */
   title: string;
-  /** The listing's ID, for linking to in-platform chat and reservations. */
+  /** The listing's ID, for linking to in-platform chat, visits, and reservations. */
   listingId?: string;
   /** "favorites" when the renter opened the listing from Favorites. */
   from?: string;
@@ -16,19 +19,18 @@ interface RenterListingDetailHeaderProps {
   monthlyRent?: number;
   availableRooms?: number;
   availabilityStatus?: string;
+  visitAvailability?: LandlordVisitAvailability | null;
+  visitAvailabilityLoadError?: boolean;
+  activeVisitRequest?: ActiveVisitRequestSummary | null;
   activeBooking?: ActiveBookingSummary | null;
 }
 
 /**
  * The top of the renter's listing page (#291): the breadcrumb, the way
- * back, and a bar with Chat Landlord.
+ * back, and a bar with Chat Landlord, Book Visit (#108), and Confirm Reservation (#128).
  *
  * The listing's title, its tags and the Save button are in
- * ListingDetailView, under this, so they show once (#309). The Book
- * Visit dialog that used to be here is gone: it said "sent" even when
- * the request failed. #108 builds the real visit-request form.
- *
- * A Client Component for the Chat dialog.
+ * ListingDetailView, under this, so they show once (#309).
  */
 export default function RenterListingDetailHeader({
   title,
@@ -37,6 +39,9 @@ export default function RenterListingDetailHeader({
   monthlyRent = 0,
   availableRooms = 0,
   availabilityStatus = "available",
+  visitAvailability = null,
+  visitAvailabilityLoadError = false,
+  activeVisitRequest = null,
   activeBooking = null,
 }: RenterListingDetailHeaderProps) {
   const backHref =
@@ -78,8 +83,8 @@ export default function RenterListingDetailHeader({
         </Link>
       </div>
 
-      {/* 3. Callout Banner (Matches Pic 1 prototype) */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-purple-100 bg-purple-50/25 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-purple-900/30 dark:bg-purple-950/15">
+      {/* 3. Callout Banner */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-purple-100 bg-purple-50/25 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-purple-900/30 dark:bg-purple-950/15">
         <p className="text-xs font-medium text-zinc-700 sm:text-sm dark:text-zinc-300">
           Interested in this boarding house?{" "}
           <span className="font-semibold text-purple-700 dark:text-purple-400">
@@ -87,17 +92,27 @@ export default function RenterListingDetailHeader({
           </span>
         </p>
 
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           <Link
             href={chatHref}
-            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-3.5 text-xs font-bold text-purple-700 shadow-2xs transition-colors hover:bg-purple-50 dark:border-purple-800 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/50"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Chat Landlord</span>
           </Link>
 
+          {listingId && availabilityStatus !== "fully_occupied" && (
+            <BookVisitDialog
+              listingId={listingId}
+              listingTitle={title}
+              availability={visitAvailability}
+              availabilityLoadError={visitAvailabilityLoadError}
+              activeRequest={activeVisitRequest}
+            />
+          )}
+
           {listingId && (
-            <ConfirmReservationModal
+            <ConfirmReservationDialog
               listingId={listingId}
               listingTitle={title}
               monthlyRent={monthlyRent}

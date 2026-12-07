@@ -139,8 +139,7 @@ export async function createBooking(
     if (insertError.code === "23505") {
       if (
         insertError.message.includes(ALREADY_BOOKED_INDEX) ||
-        insertError.details?.includes(ALREADY_BOOKED_INDEX) ||
-        true
+        insertError.details?.includes(ALREADY_BOOKED_INDEX)
       ) {
         return fail(
           "already_booked",
