@@ -2,32 +2,39 @@
 
 import Link from "next/link";
 import { ArrowLeft, MessageSquare } from "lucide-react";
+import BookVisitDialog from "@/components/BookVisitDialog";
+import type { ActiveVisitRequestSummary } from "@/lib/create-visit-request";
+import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 
 interface RenterListingDetailHeaderProps {
   /** The listing's title, for the breadcrumb. */
   title: string;
-  /** The listing's ID, for linking to in-platform chat. */
+  /** The listing's ID, for linking to in-platform chat and booking visits. */
   listingId?: string;
   /** "favorites" when the renter opened the listing from Favorites. */
   from?: string;
   landlordContact?: string | null;
+  availabilityStatus?: string;
+  visitAvailability?: LandlordVisitAvailability | null;
+  visitAvailabilityLoadError?: boolean;
+  activeVisitRequest?: ActiveVisitRequestSummary | null;
 }
 
 /**
  * The top of the renter's listing page (#291): the breadcrumb, the way
- * back, and a bar with Chat Landlord.
+ * back, and a bar with Chat Landlord and Book Visit (#108).
  *
  * The listing's title, its tags and the Save button are in
- * ListingDetailView, under this, so they show once (#309). The Book
- * Visit dialog that used to be here is gone: it said "sent" even when
- * the request failed. #108 builds the real visit-request form.
- *
- * A Client Component for the Chat dialog.
+ * ListingDetailView, under this, so they show once (#309).
  */
 export default function RenterListingDetailHeader({
   title,
   listingId,
   from,
+  availabilityStatus,
+  visitAvailability = null,
+  visitAvailabilityLoadError = false,
+  activeVisitRequest = null,
 }: RenterListingDetailHeaderProps) {
   const backHref =
     from === "favorites" ? "/dashboard/renter/favorites" : "/dashboard/renter";
@@ -77,14 +84,24 @@ export default function RenterListingDetailHeader({
           </span>
         </p>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Link
             href={chatHref}
-            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-3.5 text-xs font-bold text-purple-700 shadow-2xs transition-colors hover:bg-purple-50 dark:border-purple-800 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/50"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Chat Landlord</span>
           </Link>
+
+          {listingId && availabilityStatus !== "fully_occupied" && (
+            <BookVisitDialog
+              listingId={listingId}
+              listingTitle={title}
+              availability={visitAvailability}
+              availabilityLoadError={visitAvailabilityLoadError}
+              activeRequest={activeVisitRequest}
+            />
+          )}
         </div>
       </div>
     </div>

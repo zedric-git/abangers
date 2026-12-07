@@ -270,17 +270,27 @@ export default function LandlordVisitRequestsView({
     setShowAvailability((prev) => !prev);
   };
 
-  const filtered = requests.filter((r) => {
-    const matchesTab = activeTab === "all" ? true : r.status === activeTab;
-    const matchesProp =
-      propertyFilter === "all" || r.listingId === propertyFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      r.renterName.toLowerCase().includes(q) ||
-      r.listingTitle.toLowerCase().includes(q);
-    return matchesTab && matchesProp && matchesSearch;
-  });
+  const filtered = requests
+    .filter((r) => {
+      const matchesTab = activeTab === "all" ? true : r.status === activeTab;
+      const matchesProp =
+        propertyFilter === "all" || r.listingId === propertyFilter;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        r.renterName.toLowerCase().includes(q) ||
+        r.listingTitle.toLowerCase().includes(q) ||
+        r.visitDate.includes(q) ||
+        formatVisitDate(r.visitDate).toLowerCase().includes(q);
+      return matchesTab && matchesProp && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (activeTab === "confirmed") {
+        const dateCmp = a.visitDate.localeCompare(b.visitDate);
+        return dateCmp !== 0 ? dateCmp : a.startTime.localeCompare(b.startTime);
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    });
 
   const selectedRequest =
     requests.find((r) => r.id === selectedRequestId) ?? null;
@@ -440,11 +450,21 @@ export default function LandlordVisitRequestsView({
                 <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
-                  placeholder="Search by renter name or property title..."
+                  placeholder="Search by renter name, property, or date..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
+                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
                 />
+                {searchQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
               <Select value={propertyFilter} onValueChange={setPropertyFilter}>
