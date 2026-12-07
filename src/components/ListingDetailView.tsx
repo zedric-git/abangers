@@ -34,6 +34,10 @@ interface ListingDetailViewProps {
    */
   action?: React.ReactNode;
   /**
+   * The Share button (ShareListingButton, #334), shown before `action`.
+   */
+  shareButton?: React.ReactNode;
+  /**
    * Shown in place of the landlord's contact details, e.g. a guest's
    * prompt to sign up (GuestContactPrompt, #333): guests can't read the
    * contact info (#338).
@@ -45,6 +49,7 @@ export default function ListingDetailView({
   listing,
   audience = "renter",
   action,
+  shareButton,
   contactPrompt,
 }: ListingDetailViewProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<string>(
@@ -183,7 +188,12 @@ export default function ListingDetailView({
             </span>
           </div>
 
-          {action && <div className="shrink-0">{action}</div>}
+          {(shareButton || action) && (
+            <div className="flex shrink-0 items-start gap-2">
+              {shareButton}
+              {action}
+            </div>
+          )}
         </div>
 
         <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl dark:text-zinc-50">

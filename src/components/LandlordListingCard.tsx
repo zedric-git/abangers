@@ -19,6 +19,7 @@ import {
 import { Listing } from "@/types/listing";
 import DeleteListingModal from "@/components/DeleteListingModal";
 import ListingStatusToggle from "@/components/ListingStatusToggle";
+import ShareListingButton from "@/components/ShareListingButton";
 import {
   archiveListingAction,
   restoreListingAction,
@@ -236,8 +237,9 @@ export default function LandlordListingCard({
           )}
         </div>
 
-        {/* Column 4: Actions */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {/* Column 4: Actions. max-w-full: on a narrow card the buttons wrap
+            onto a second line instead of running past the card's edge. */}
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
           {!isDraft && (
             <Link
               href={`/dashboard/landlord/listings/${listing.id}`}
@@ -253,6 +255,10 @@ export default function LandlordListingCard({
           >
             {isDraft ? "Edit Draft" : "Edit"}
           </Link>
+
+          {/* Share (#334): the listing's public page. It hides itself on
+              drafts and archived listings, whose link only works for you. */}
+          <ShareListingButton listing={listing} />
 
           {isDraft && (
             <button

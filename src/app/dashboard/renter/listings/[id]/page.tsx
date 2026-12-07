@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import FavoriteButton from "@/components/FavoriteButton";
 import ListingDetailView from "@/components/ListingDetailView";
 import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
+import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
@@ -147,6 +148,9 @@ export default async function RenterListingDetailPage({
               variant="detail"
             />
           }
+          // Share (#334), before Save: it shares /listings/<id>, which
+          // anyone can open, not this dashboard page.
+          shareButton={<ShareListingButton listing={listing} />}
         />
       </div>
     </div>
