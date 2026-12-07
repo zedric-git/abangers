@@ -31,7 +31,6 @@ interface LandlordRentersViewProps {
   tenants: LandlordTenantRecord[];
   interestedRenters: InterestedRenterRecord[];
   loadError: boolean;
-  isUnverified?: boolean;
   verificationBanner?: ReactNode;
 }
 
@@ -49,15 +48,26 @@ function formatPeso(amount: number): string {
   return `₱${amount.toLocaleString("en-PH")}/mo`;
 }
 
-function formatDate(isoOrDate: string): string {
-  const datePart = isoOrDate.split("T")[0];
+function formatDate(dateOnly: string): string {
+  const datePart = dateOnly.split("T")[0];
   const parsed = new Date(`${datePart}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return isoOrDate;
+  if (Number.isNaN(parsed.getTime())) return dateOnly;
   return parsed.toLocaleDateString("en-PH", {
     month: "short",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
+  });
+}
+
+function formatBookedDate(createdAt: string): string {
+  const parsed = new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) return createdAt;
+  return parsed.toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Asia/Manila",
   });
 }
 
@@ -74,7 +84,6 @@ export default function LandlordRentersView({
   tenants,
   interestedRenters,
   loadError,
-  isUnverified = false,
   verificationBanner,
 }: LandlordRentersViewProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("tenants");
@@ -160,18 +169,22 @@ export default function LandlordRentersView({
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100">
               Renter Management
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />
-              {tenants.length} {tenants.length === 1 ? "Tenant" : "Tenants"}
-            </span>
+            {!loadError && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />
+                {tenants.length} {tenants.length === 1 ? "Tenant" : "Tenants"}
+              </span>
+            )}
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-            <Building2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            {occupiedPropertyCount}{" "}
-            {occupiedPropertyCount === 1
-              ? "Occupied Property"
-              : "Occupied Properties"}
-          </span>
+          {!loadError && (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+              <Building2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              {occupiedPropertyCount}{" "}
+              {occupiedPropertyCount === 1
+                ? "Occupied Property"
+                : "Occupied Properties"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -194,10 +207,7 @@ export default function LandlordRentersView({
 
       {/* Pill Filter / Tab Bar + Search & View Toggle */}
       {!loadError && (
-        <div
-          aria-disabled={isUnverified || undefined}
-          className={`space-y-4 ${isUnverified ? "pointer-events-none opacity-50 grayscale select-none" : ""}`}
-        >
+        <div className="space-y-4">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
@@ -219,25 +229,20 @@ export default function LandlordRentersView({
               <button
                 type="button"
                 role="tab"
-                disabled={isUnverified}
                 aria-selected={activeTab === "tenants"}
                 onClick={() => setActiveTab("tenants")}
                 className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-                  isUnverified
-                    ? "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
-                    : activeTab === "tenants"
-                      ? "border-purple-600 bg-purple-600 text-white shadow-sm"
-                      : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
+                  activeTab === "tenants"
+                    ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                    : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
                 }`}
               >
                 <span>Current Tenants</span>
                 <span
                   className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
-                    isUnverified
-                      ? "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                      : activeTab === "tenants"
-                        ? "bg-white text-purple-700"
-                        : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
+                    activeTab === "tenants"
+                      ? "bg-white text-purple-700"
+                      : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
                   }`}
                 >
                   {tenants.length}
@@ -247,25 +252,20 @@ export default function LandlordRentersView({
               <button
                 type="button"
                 role="tab"
-                disabled={isUnverified}
                 aria-selected={activeTab === "interested"}
                 onClick={() => setActiveTab("interested")}
                 className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-                  isUnverified
-                    ? "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
-                    : activeTab === "interested"
-                      ? "border-purple-600 bg-purple-600 text-white shadow-sm"
-                      : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
+                  activeTab === "interested"
+                    ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                    : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
                 }`}
               >
                 <span>Interested Renters</span>
                 <span
                   className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
-                    isUnverified
-                      ? "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                      : activeTab === "interested"
-                        ? "bg-white text-purple-700"
-                        : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
+                    activeTab === "interested"
+                      ? "bg-white text-purple-700"
+                      : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
                   }`}
                 >
                   {interestedRenters.length}
@@ -280,7 +280,6 @@ export default function LandlordRentersView({
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <input
                 type="search"
-                disabled={isUnverified}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by renter name or property title..."
@@ -302,7 +301,6 @@ export default function LandlordRentersView({
             <div className="flex items-center gap-2">
               {propertyOptions.length > 0 && (
                 <Select
-                  disabled={isUnverified}
                   value={selectedPropertyId}
                   onValueChange={setSelectedPropertyId}
                 >
@@ -331,7 +329,6 @@ export default function LandlordRentersView({
               >
                 <button
                   type="button"
-                  disabled={isUnverified}
                   aria-pressed={viewMode === "grid"}
                   aria-label="Grid view"
                   onClick={() => setViewMode("grid")}
@@ -346,7 +343,6 @@ export default function LandlordRentersView({
                 </button>
                 <button
                   type="button"
-                  disabled={isUnverified}
                   aria-pressed={viewMode === "list"}
                   aria-label="List view"
                   onClick={() => setViewMode("list")}
@@ -426,7 +422,9 @@ export default function LandlordRentersView({
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                             {formatPeso(tenant.listing.monthlyRent)}
                           </span>
-                          <span>Booked {formatDate(tenant.bookedAt)}</span>
+                          <span>
+                            Booked {formatBookedDate(tenant.bookedAt)}
+                          </span>
                         </div>
 
                         {(tenant.renter.contactNumber ||
@@ -493,7 +491,7 @@ export default function LandlordRentersView({
                               Booked On
                             </span>
                             <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                              {formatDate(tenant.bookedAt)}
+                              {formatBookedDate(tenant.bookedAt)}
                             </p>
                           </div>
                         </div>

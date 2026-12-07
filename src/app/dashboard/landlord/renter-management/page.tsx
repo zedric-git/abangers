@@ -22,8 +22,6 @@ export default async function RenterManagementPage() {
     loadLandlordStatus(supabase, user.id),
   ]);
 
-  const isUnverified = status !== null && status.verification !== "verified";
-
   return (
     <>
       <SignedInOnly />
@@ -31,7 +29,6 @@ export default async function RenterManagementPage() {
         tenants={result.tenants}
         interestedRenters={result.interestedRenters}
         loadError={!result.ok}
-        isUnverified={isUnverified}
         verificationBanner={<VerificationBanner status={status} />}
       />
     </>

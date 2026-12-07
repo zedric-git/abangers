@@ -49,22 +49,13 @@ export interface LoadLandlordRentersResult {
   error?: { code?: string; message?: string } | null;
 }
 
-interface JoinedProfile {
-  id: string;
-  full_name: string | null;
-  email: string | null;
-  contact_number: string | null;
-}
-
-interface JoinedListing {
-  id: string;
-  title: string;
-  monthly_rent: number;
-  landlord_id: string;
-}
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 function normalizeProfile(
-  profile: JoinedProfile | null | undefined,
+  profile:
+    | Pick<ProfileRow, "id" | "full_name" | "email" | "contact_number">
+    | null
+    | undefined,
   fallbackId: string,
 ): RenterProfileSummary {
   const fullName = profile?.full_name?.trim() || "Renter";
@@ -160,49 +151,41 @@ export async function loadLandlordRenters(
   }
 
   const tenants: LandlordTenantRecord[] = (bookingsRes.data ?? []).map(
-    (row) => {
-      const profile = row.profiles as unknown as JoinedProfile | null;
-      const listing = row.listings as unknown as JoinedListing;
-      return {
-        id: row.id,
-        listingId: row.listing_id,
-        renterId: row.renter_id,
-        status: row.status,
-        bookedAt: row.created_at,
-        renter: normalizeProfile(profile, row.renter_id),
-        listing: {
-          id: listing.id,
-          title: listing.title,
-          monthlyRent: listing.monthly_rent,
-        },
-      };
-    },
+    (row) => ({
+      id: row.id,
+      listingId: row.listing_id,
+      renterId: row.renter_id,
+      status: row.status,
+      bookedAt: row.created_at,
+      renter: normalizeProfile(row.profiles, row.renter_id),
+      listing: {
+        id: row.listings.id,
+        title: row.listings.title,
+        monthlyRent: row.listings.monthly_rent,
+      },
+    }),
   );
 
   const interestedRenters: InterestedRenterRecord[] = (
     visitsRes.data ?? []
-  ).map((row) => {
-    const profile = row.profiles as unknown as JoinedProfile | null;
-    const listing = row.listings as unknown as JoinedListing;
-    return {
-      id: row.id,
-      listingId: row.listing_id,
-      renterId: row.renter_id,
-      status: row.status === "confirmed" ? "confirmed" : "pending",
-      visitDate: row.visit_date,
-      startTime: row.start_time,
-      endTime: row.end_time,
-      attendees: row.attendees,
-      message: row.message,
-      createdAt: row.created_at,
-      renter: normalizeProfile(profile, row.renter_id),
-      listing: {
-        id: listing.id,
-        title: listing.title,
-        monthlyRent: listing.monthly_rent,
-      },
-    };
-  });
+  ).map((row) => ({
+    id: row.id,
+    listingId: row.listing_id,
+    renterId: row.renter_id,
+    status: row.status === "confirmed" ? "confirmed" : "pending",
+    visitDate: row.visit_date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    attendees: row.attendees,
+    message: row.message,
+    createdAt: row.created_at,
+    renter: normalizeProfile(row.profiles, row.renter_id),
+    listing: {
+      id: row.listings.id,
+      title: row.listings.title,
+      monthlyRent: row.listings.monthly_rent,
+    },
+  }));
 
   return {
     ok: true,
