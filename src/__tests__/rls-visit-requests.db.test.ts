@@ -481,7 +481,7 @@ describe("visit_requests: status changes", () => {
 
     const declinePassed = await update(landlordB.client, ids.pendingPassed, {
       status: "declined",
-      ...STRAY_REASON,
+      ...TOO_LONG_REASON,
     });
     expect(declinePassed.error?.code).toBe("23514");
   });

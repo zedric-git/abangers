@@ -451,7 +451,7 @@ export default function LandlordVisitRequestsView({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
               {VISIT_TABS.map((tab) => {
                 const isSelected = activeTab === tab.value;
                 const count = tabCounts[tab.value];
@@ -1190,7 +1190,7 @@ export default function LandlordVisitRequestsView({
                 <strong className="text-zinc-800 dark:text-zinc-200">
                   {noShowRequest?.renterName}
                 </strong>{" "}
-                did not attend the scheduled tour for{" "}
+                did not attend the scheduled visit for{" "}
                 <strong className="text-zinc-800 dark:text-zinc-200">
                   {noShowRequest?.listingTitle}
                 </strong>

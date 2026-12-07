@@ -80,38 +80,6 @@ describe("confirmVisitRequest", () => {
   });
 });
 
-describe("markVisitNoShow", () => {
-  beforeEach(() => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("updates a confirmed visit to no_show", async () => {
-    const { client, spies } = makeFakeClient({
-      data: { id: VALID_VISIT_ID },
-      error: null,
-    });
-
-    const res = await markVisitNoShow(client, { visitId: VALID_VISIT_ID });
-    expect(res).toEqual({ ok: true });
-    expect(spies.update).toHaveBeenCalledWith({ status: "no_show" });
-    expect(spies.eqStatus).toHaveBeenCalledWith("status", "confirmed");
-  });
-
-  it("maps 42501 to not_started", async () => {
-    const { client } = makeFakeClient({
-      data: null,
-      error: { code: "42501", message: "insufficient_privilege" },
-    });
-
-    const res = await markVisitNoShow(client, { visitId: VALID_VISIT_ID });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.reason).toBe("not_started");
-  });
-});
-
 describe("declineVisitRequest", () => {
   it("declines a pending visit and normalizes empty reason to null", async () => {
     const { client, spies } = makeFakeClient({

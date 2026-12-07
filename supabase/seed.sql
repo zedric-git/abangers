@@ -403,7 +403,7 @@ on conflict (id) do update
 --
 -- The days count from today on the Philippine clock, the time zone 0017
 -- uses, so each run moves them along: the pending and confirmed requests
--- stay ahead (except request 2, which stays in the past). Each landlord's
+-- stay ahead (except requests 2 and 9, which stay in the past). Each landlord's
 -- pending and confirmed requests start at different hours, so moving
 -- them a day can never put two of them in one slot (0017's slot lock).
 --
