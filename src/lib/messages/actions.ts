@@ -61,3 +61,20 @@ export async function markMessagesAsReadAction(
   revalidatePath("/dashboard/renter", "layout");
   return { ok: true };
 }
+/**
+ * Creates a 10-minute short-lived signed URL for an attachment in chat-attachments.
+ */
+export async function getAttachmentSignedUrlAction(
+  storagePath: string,
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from("chat-attachments")
+    .createSignedUrl(storagePath, 600);
+
+  if (error || !data) {
+    return null;
+  }
+
+  return data.signedUrl;
+}

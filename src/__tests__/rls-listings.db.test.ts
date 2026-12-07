@@ -5,9 +5,13 @@
  *
  * Checks the policies in supabase/migrations/0001_init.sql, 0007 and 0010
  * (0011 rewrote 0010's insert policy with readable escapes, same rule;
- * 0012 made its contact number a PH mobile number, 09 + 9 digits):
+ * 0012 made its contact number a PH mobile number, 09 + 9 digits), and
+ * 0024's column grants for guests:
  * - Landlord A cannot update, delete, or insert-as Landlord B's listings.
  * - Anonymous visitors can read listings but not write them.
+ * - Guests can read only the columns in PUBLIC_LISTING_COLUMNS (#338,
+ *   0024): not contact_info, landlord_id or updated_at, and not `*`. A
+ *   signed-in renter still reads every column.
  * - A renter cannot create a listing, even under their own id (#173).
  * - Landlord A can still update their own listing (so we know the
  *   "blocked" results above are RLS working, not every write failing).
@@ -44,6 +48,10 @@ import {
   isProfileComplete,
   type ListingProfile,
 } from "@/lib/auth/can-create-listings";
+import {
+  loadBrowsableListings,
+  PUBLIC_LISTING_COLUMNS,
+} from "@/lib/public-listings";
 import {
   LANDLORD_A_EMAIL,
   LANDLORD_A_SUBMISSION_ID,
@@ -193,6 +201,54 @@ describe("listings RLS", () => {
     }
 
     expect(error?.code).toBe("42501");
+  });
+});
+
+// #338: guests can read only the columns in PUBLIC_LISTING_COLUMNS (0024),
+// so the database itself keeps the landlords' contact details from them.
+describe("listing columns a guest can read (#338)", () => {
+  it("a guest gets the browse pages' listings", async () => {
+    // The same query /listings runs for a guest.
+    const { data, error } = await loadBrowsableListings(newClient());
+    expect(error).toBeNull();
+    expect(data?.length).toBeGreaterThan(0);
+  });
+
+  it("a guest can open a listing by id with the public columns", async () => {
+    // What a guest's listing page selects (S3-14.1, #333).
+    const { data, error } = await newClient()
+      .from("listings")
+      .select(PUBLIC_LISTING_COLUMNS)
+      .eq("id", LANDLORD_B_LISTING_ID)
+      .single();
+    expect(error).toBeNull();
+    expect(data?.id).toBe(LANDLORD_B_LISTING_ID);
+  });
+
+  // Asking for a column anon wasn't granted refuses the whole query, and
+  // "*" includes contact_info, so it's refused too.
+  it.each(["*", "contact_info", "landlord_id", "updated_at"])(
+    "a guest can't select %s",
+    async (columns) => {
+      const { data, error } = await newClient()
+        .from("listings")
+        .select(columns)
+        .eq("id", LANDLORD_B_LISTING_ID);
+      expect(error?.code).toBe("42501");
+      expect(data).toBeNull();
+    },
+  );
+
+  it("a signed-in renter still reads every column, contact info included", async () => {
+    const renter = await signedInAs(RENTER_EMAIL);
+
+    const { data, error } = await renter.client
+      .from("listings")
+      .select("*")
+      .eq("id", LANDLORD_B_LISTING_ID)
+      .single();
+    expect(error).toBeNull();
+    expect(data?.contact_info).toEqual(expect.stringMatching(/\S/));
   });
 });
 
@@ -411,5 +467,148 @@ describe("listings insert rule: complete profile + approved verification", () =>
       .select("id");
     expect(error).toBeNull();
     expect(data).toHaveLength(1);
+  });
+});
+
+// S3-11 #275: landlords can archive listings and save drafts.
+// RLS select policy ensures published listings are viewable by anyone,
+// while drafts and archived listings are visible ONLY to the owner.
+describe("listing visibility RLS (S3-11 #275)", () => {
+  const ARCHIVED_ID = "a1b2c3d4-0000-4000-8000-000000000007";
+  const DRAFT_ID = "a1b2c3d4-0000-4000-8000-000000000008";
+
+  it("anonymous visitors cannot see drafts or archived listings", async () => {
+    const anon = newClient();
+
+    const { data: archived } = await anon
+      .from("listings")
+      .select(PUBLIC_LISTING_COLUMNS)
+      .eq("id", ARCHIVED_ID);
+    expect(archived).toEqual([]);
+
+    const { data: draft } = await anon
+      .from("listings")
+      .select(PUBLIC_LISTING_COLUMNS)
+      .eq("id", DRAFT_ID);
+    expect(draft).toEqual([]);
+  });
+
+  it("signed-in renters cannot see drafts or archived listings", async () => {
+    const renter = await signedInAs(RENTER_EMAIL);
+
+    const { data: archived } = await renter.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", ARCHIVED_ID);
+    expect(archived).toEqual([]);
+
+    const { data: draft } = await renter.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", DRAFT_ID);
+    expect(draft).toEqual([]);
+  });
+
+  it("another landlord cannot see drafts or archived listings", async () => {
+    const landlordB = await signedInAs(LANDLORD_B_EMAIL);
+
+    const { data: archived } = await landlordB.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", ARCHIVED_ID);
+    expect(archived).toEqual([]);
+
+    const { data: draft } = await landlordB.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", DRAFT_ID);
+    expect(draft).toEqual([]);
+  });
+
+  it("the owning landlord can see their own drafts and archived listings", async () => {
+    const landlordA = await signedInAs(LANDLORD_A_EMAIL);
+
+    const { data: archived, error: archivedErr } = await landlordA.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", ARCHIVED_ID)
+      .single();
+    expect(archivedErr).toBeNull();
+    expect(archived?.visibility).toBe("archived");
+
+    const { data: draft, error: draftErr } = await landlordA.client
+      .from("listings")
+      .select("id, title, visibility")
+      .eq("id", DRAFT_ID)
+      .single();
+    expect(draftErr).toBeNull();
+    expect(draft?.visibility).toBe("draft");
+  });
+
+  it("loadBrowsableListings hides a landlord's own drafts and archived listings on /listings", async () => {
+    const landlordA = await signedInAs(LANDLORD_A_EMAIL);
+
+    const { data, error } = await loadBrowsableListings(landlordA.client);
+    expect(error).toBeNull();
+    const ids = (data ?? []).map((row) => row.id);
+    expect(ids).toContain(LANDLORD_A_LISTING_ID);
+    expect(ids).not.toContain(ARCHIVED_ID);
+    expect(ids).not.toContain(DRAFT_ID);
+  });
+
+  it("the owning landlord can update visibility to archive and restore", async () => {
+    const landlordA = await signedInAs(LANDLORD_A_EMAIL);
+
+    // Read initial visibility (archived)
+    const { data: initial } = await landlordA.client
+      .from("listings")
+      .select("visibility")
+      .eq("id", ARCHIVED_ID)
+      .single();
+    expect(initial?.visibility).toBe("archived");
+
+    try {
+      // Temporarily restore to published
+      const { data: restored, error: restoreErr } = await landlordA.client
+        .from("listings")
+        .update({ visibility: "published" })
+        .eq("id", ARCHIVED_ID)
+        .eq("visibility", "archived")
+        .select("id, visibility");
+      expect(restoreErr).toBeNull();
+      expect(restored).toHaveLength(1);
+      expect(restored![0].visibility).toBe("published");
+
+      // Now anonymous visitors can see it while published
+      const { data: anonSeen } = await newClient()
+        .from("listings")
+        .select(PUBLIC_LISTING_COLUMNS)
+        .eq("id", ARCHIVED_ID);
+      expect(anonSeen).toHaveLength(1);
+
+      // Re-archive it
+      const { data: reArchived, error: archiveErr } = await landlordA.client
+        .from("listings")
+        .update({ visibility: "archived" })
+        .eq("id", ARCHIVED_ID)
+        .eq("visibility", "published")
+        .select("id, visibility");
+      expect(archiveErr).toBeNull();
+      expect(reArchived).toHaveLength(1);
+      expect(reArchived![0].visibility).toBe("archived");
+
+      // Anonymous visitors cannot see it again
+      const { data: anonBlocked } = await newClient()
+        .from("listings")
+        .select(PUBLIC_LISTING_COLUMNS)
+        .eq("id", ARCHIVED_ID);
+      expect(anonBlocked).toEqual([]);
+    } finally {
+      // Ensure row is restored to 'archived' in case of test failure
+      await landlordA.client
+        .from("listings")
+        .update({ visibility: "archived" })
+        .eq("id", ARCHIVED_ID);
+    }
   });
 });

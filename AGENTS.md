@@ -118,6 +118,39 @@ https://github.com/users/zedric-git/projects/3
   generated `listings` row). Rows use `null` for empty columns; convert
   with `listingRowToFormValues` before passing to the listing form or
   `ListingDetailView`.
+- **Guests can read only some of a listing's columns, never
+  `contact_info` (#338).** `anon` (a request with the anon key and no
+  account) can select only the columns in `PUBLIC_LISTING_COLUMNS`
+  (`src/lib/public-listings.ts`), which `0024` grants one by one;
+  signed-in users can read every column. So a guest's query names its
+  columns: `select("*")` (or `.select()` with nothing in it),
+  `contact_info`, `landlord_id` or `updated_at` as a guest is `42501`,
+  though the generated types allow it. A column grant doesn't cover
+  columns added later, so a new `listings` column starts out hidden from
+  guests. If guests should see it, the migration that adds it also runs
+  `grant select (<column>) on public.listings to anon;`, and the column
+  goes into `PUBLIC_LISTING_COLUMNS` and `ListingPreview`
+  (`rls-listings.db.test.ts` fails if that list names a column guests
+  can't read). Never grant `select` on the whole table to `anon` again:
+  that gives `contact_info` back.
+  A listing's page, `/listings/<id>`, is open to guests (#333), so a
+  shared link works without an account. Its guest version reads the
+  listing with `loadPublicListing` (`src/lib/public-listings.ts`), which
+  names `PUBLIC_LISTING_COLUMNS`, and shows `GuestContactPrompt` (sign up
+  or log in) where the contact info would be. Only landlords and admins
+  get `*` there; renters go to their dashboard's page. The link preview
+  (`generateMetadata`, `src/lib/listing-link-preview.ts`) uses public
+  columns only, because Facebook's crawler has no account either.
+- **Only the owner reads an unpublished listing (`0025`, #275, #251).**
+  `listings.visibility` is `'published'`, `'draft'` or `'archived'`
+  (default `'published'`). Guests read only published listings; signed-in
+  users read published listings plus their own drafts and archived
+  listings. Because a landlord can read their own unpublished listings,
+  any page that shows listings to the public (such as `loadBrowsableListings`
+  in `src/lib/public-listings.ts` for `/listings`) must filter
+  `.eq("visibility", "published")`, and `visibility` is in
+  `PUBLIC_LISTING_COLUMNS` and `ListingPreview` with an `anon` column
+  grant so that query works for guests too.
 - **Landlord verification lives in `landlord_verifications`, not
   `profiles`.** Any signed-in user can read `profiles` and landlords can
   edit it, so a status column there would be public and self-approvable.
@@ -239,7 +272,9 @@ https://github.com/users/zedric-git/projects/3
   (`src/components/SignedInOnly.tsx`) sends a signed-out browser home
   from such a copy: the landlord and admin layouts, `/profile-setup` and `/renter/profile-setup`
   render it, and any new page that shows a signed-in user's data outside
-  them (e.g. the renter dashboard's layout) should too.
+  them (e.g. the renter dashboard's layout) should too. `/listings/<id>`
+  renders it only when someone is signed in, so a guest's copy of a
+  shared listing stays (#333).
 - **There are no `/login` or `/signup` pages.** Login and sign-up both
   happen in `src/components/LandlordAuthModal.tsx`, opened from the home
   page. The old `/login` and `/signup` URLs redirect to `/` (see
@@ -544,15 +579,20 @@ next sprint instead of forcing the merge.
   all three, so try the verification flow on landlord2 and the review on
   landlord3, then re-run `npm run db:seed`: it deletes every other
   verification the seed landlords have and puts landlord3's back to
-  pending. landlord1 and landlord2 each have three seed listings that
-  fill in everything the listing form requires, so they open in Edit and
-  pass Preview as they are (#243). SQL can't upload files, so
+  pending. landlord1 and landlord2 each have three published seed listings
+  that fill in everything the listing form requires, so they open in Edit
+  and pass Preview as they are (#243); `seed.sql` resets all six back to
+  `visibility = 'published'` on every run. landlord1 also has an archived
+  listing (`...0007`) and an incomplete draft (`...0008`, whose photos and
+  description reset to `null` on every run) for testing S3-11 (#275,
+  #251). SQL can't upload files, so
   `npm run db:seed` runs `supabase/seed-storage.mjs` after `seed.sql`. It
   signs in as the seed landlords with the anon key (needs `.env.local`),
   uploads landlord1's and landlord3's sample ID photos and landlord1's
   and landlord2's sample listing photo (to
   `<landlord id>/seed/listing-sample.jpg`), and sets that photo as the
-  photo and cover of their seed listings. It skips files that are
+  photo and cover of their published and archived seed listings (leaving
+  landlord1's draft without photos). It skips files that are
   already there. Running the seed resets the seed listings for everyone,
   photos included, and CI runs it after every database merge. Put only
   placeholder images in `supabase/seed-storage/`, never a real ID or

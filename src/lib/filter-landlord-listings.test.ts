@@ -19,22 +19,46 @@ function listing(
   };
 }
 
-const available = listing("Room near USC");
+const available = listing("Room near USC", { inquiriesCount: 2 });
 const almostFull = listing("Bedspace in Lahug", {
   address: "45 Gorordo Ave",
   availability_status: "almost_full",
+  inquiriesCount: 0,
 });
 const occupied = listing("Studio by the IT Park", {
   address: "8 Salinas Dr",
   city: "Mandaue City",
   availability_status: "fully_occupied",
+  inquiriesCount: 1,
 });
 const noCity = listing("Shared room", {
   address: "Talamban Rd",
   city: null,
 });
 
-const listings = [available, almostFull, occupied, noCity];
+const archivedListing = listing("Old Dorm in Banilad", {
+  address: "Gov. Cuenco Ave",
+  city: "Cebu City",
+  visibility: "archived",
+  availability_status: "available",
+  inquiriesCount: 3,
+});
+const draftListing = listing("Upcoming Condo Unit", {
+  address: "Maximo V. Patalinghug Jr. Ave",
+  city: "Lapu-Lapu City",
+  visibility: "draft",
+  availability_status: "available",
+  inquiriesCount: 1,
+});
+
+const listings = [
+  available,
+  almostFull,
+  occupied,
+  noCity,
+  archivedListing,
+  draftListing,
+];
 
 function titles(found: FilterableListing[]): string[] {
   return found.map((item) => item.title);
@@ -69,13 +93,32 @@ describe("filterLandlordListings: tabs", () => {
     ).toEqual([]);
   });
 
-  it("With Inquiries and Archived return empty for now", () => {
+  it("Archived shows only archived listings", () => {
     expect(
-      filterLandlordListings(listings, { tab: "with_inquiries", search: "" }),
-    ).toEqual([]);
+      titles(filterLandlordListings(listings, { tab: "archived", search: "" })),
+    ).toEqual(["Old Dorm in Banilad"]);
+  });
+
+  it("Drafts shows only draft listings", () => {
     expect(
-      filterLandlordListings(listings, { tab: "archived", search: "" }),
-    ).toEqual([]);
+      titles(filterLandlordListings(listings, { tab: "draft", search: "" })),
+    ).toEqual(["Upcoming Condo Unit"]);
+  });
+
+  it("Active and Occupied exclude archived and draft listings even if availability is available", () => {
+    const activeTitles = titles(
+      filterLandlordListings(listings, { tab: "active", search: "" }),
+    );
+    expect(activeTitles).not.toContain("Old Dorm in Banilad");
+    expect(activeTitles).not.toContain("Upcoming Condo Unit");
+  });
+
+  it("With Inquiries shows only published listings where inquiriesCount > 0 (#282)", () => {
+    expect(
+      titles(
+        filterLandlordListings(listings, { tab: "with_inquiries", search: "" }),
+      ),
+    ).toEqual(["Room near USC", "Studio by the IT Park"]);
   });
 });
 
@@ -152,11 +195,12 @@ describe("filterLandlordListings: tab and search together", () => {
 describe("countListingsByTab", () => {
   it("counts every tab, whatever the search", () => {
     expect(countListingsByTab(listings)).toEqual({
-      all: 4,
+      all: 6,
       active: 3,
-      with_inquiries: 0,
+      with_inquiries: 2,
       occupied: 1,
-      archived: 0,
+      archived: 1,
+      draft: 1,
     });
   });
 
@@ -167,6 +211,7 @@ describe("countListingsByTab", () => {
       with_inquiries: 0,
       occupied: 0,
       archived: 0,
+      draft: 0,
     });
   });
 });

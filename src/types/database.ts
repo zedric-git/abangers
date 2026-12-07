@@ -230,6 +230,42 @@ export type Database = {
           },
         ];
       };
+      listing_views: {
+        Row: {
+          created_at: string;
+          id: string;
+          listing_id: string;
+          viewer_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          viewer_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          viewer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_views_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "listing_views_viewer_id_fkey";
+            columns: ["viewer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       listings: {
         Row: {
           address: string;
@@ -260,6 +296,7 @@ export type Database = {
           total_rooms: number | null;
           updated_at: string;
           utilities: string[] | null;
+          visibility: string;
         };
         Insert: {
           address: string;
@@ -290,6 +327,7 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Update: {
           address?: string;
@@ -320,6 +358,7 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Relationships: [
           {
@@ -333,28 +372,34 @@ export type Database = {
       };
       messages: {
         Row: {
-          content: string;
+          content: string | null;
           conversation_id: string;
           created_at: string;
+          file_name: string | null;
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path: string | null;
         };
         Insert: {
-          content: string;
+          content?: string | null;
           conversation_id: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id: string;
+          storage_path?: string | null;
         };
         Update: {
-          content?: string;
+          content?: string | null;
           conversation_id?: string;
           created_at?: string;
+          file_name?: string | null;
           id?: string;
           read_at?: string | null;
           sender_id?: string;
+          storage_path?: string | null;
         };
         Relationships: [
           {
@@ -537,12 +582,14 @@ export type Database = {
       send_first_message: {
         Args: { p_content?: string; p_listing_id: string };
         Returns: {
-          content: string;
+          content: string | null;
           conversation_id: string;
           created_at: string;
+          file_name: string | null;
           id: string;
           read_at: string | null;
           sender_id: string;
+          storage_path: string | null;
         };
         SetofOptions: {
           from: "*";

@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Archive,
+  ArrowRight,
+  Columns3,
   Heart,
   Search,
   X,
@@ -16,14 +19,25 @@ import {
 import type { ListingPreview } from "@/types/listing";
 import PublicListingCard from "@/components/PublicListingCard";
 import FavoriteButton from "@/components/FavoriteButton";
+import ShareListingButton from "@/components/ShareListingButton";
 import { createClient } from "@/lib/supabase/client";
-import { FAVORITE_REMOVE_ERROR_MESSAGE, removeFavorite } from "@/lib/favorites";
+import {
+  FAVORITE_REMOVE_ERROR_MESSAGE,
+  removeFavorite,
+  type FavoritedListingItem,
+} from "@/lib/favorites";
+import {
+  MAX_COMPARED_PLACES,
+  MIN_COMPARED_PLACES,
+  comparePagePath,
+} from "@/lib/validations/compare";
 
 // Find a Place: renters browse in their dashboard, not /listings (#309).
 const FIND_A_PLACE_PATH = "/dashboard/renter";
 
 interface RenterFavoritesListProps {
-  initialListings: ListingPreview[];
+  initialListings?: ListingPreview[];
+  initialItems?: FavoritedListingItem[];
 }
 
 /**
@@ -37,13 +51,23 @@ interface RenterFavoritesListProps {
  * - Smooth instant removal when unfavorited without full page reload (#98),
  *   and the card back with an error if the removal failed (#309)
  * - Informative empty state with 'Start Browsing Places' call-to-action
+ * - Compare (S3-15.1, #335): pick 2 to 4 saved places, and the bar at the
+ *   bottom opens them side by side on the compare page
  */
 export default function RenterFavoritesList({
   initialListings,
+  initialItems,
 }: RenterFavoritesListProps) {
   const router = useRouter();
   const supabase = createClient();
   const [searchQuery, setSearchQuery] = useState("");
+
+  const rawItems: FavoritedListingItem[] =
+    initialItems ??
+    (initialListings ?? []).map((listing) => ({
+      available: true as const,
+      listing,
+    }));
 
   // The cards the renter took off the list. A card goes as soon as its
   // heart or Remove is clicked, and comes back, in the same place, if the
@@ -94,21 +118,79 @@ export default function RenterFavoritesList({
     setRemoveError(result.error ?? FAVORITE_REMOVE_ERROR_MESSAGE);
   };
 
-  const listings = initialListings.filter((item) => !removedIds.has(item.id));
+  const visibleItems = rawItems.filter((item) => {
+    const id = item.available ? item.listing.id : item.listingId;
+    return !removedIds.has(id);
+  });
 
-  const filteredListings = listings.filter((item) => {
+  const filteredItems = visibleItems.filter((item) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
+    if (!item.available) {
+      return "no longer available".includes(q) || "archived".includes(q);
+    }
+    const { listing } = item;
     return (
-      item.title.toLowerCase().includes(q) ||
-      (item.city && item.city.toLowerCase().includes(q)) ||
-      item.address.toLowerCase().includes(q) ||
-      (item.property_type && item.property_type.toLowerCase().includes(q))
+      listing.title.toLowerCase().includes(q) ||
+      (listing.city && listing.city.toLowerCase().includes(q)) ||
+      listing.address.toLowerCase().includes(q) ||
+      (listing.property_type && listing.property_type.toLowerCase().includes(q))
     );
   });
 
   const countBadgeLabel =
-    listings.length === 1 ? "1 Saved" : `${listings.length} Saved`;
+    visibleItems.length === 1 ? "1 Saved" : `${visibleItems.length} Saved`;
+
+  // Picking places to compare (S3-15.1, #335). Only favorites the renter
+  // can still see can be picked: one that's no longer available (#278)
+  // has nothing to compare.
+  const [isPicking, setIsPicking] = useState(false);
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  // Shown after a try to pick one more than the compare page takes.
+  const [showPickLimit, setShowPickLimit] = useState(false);
+  const compareHintId = useId();
+
+  const comparableIds = visibleItems.flatMap((item) =>
+    item.available ? [item.listing.id] : [],
+  );
+  const canCompare = comparableIds.length >= MIN_COMPARED_PLACES;
+  // The picks still on the list, in the order picked: a card removed
+  // while picking drops out.
+  const picks = pickedIds.filter((id) => comparableIds.includes(id));
+
+  const startPicking = () => {
+    setIsPicking(true);
+    setShowPickLimit(false);
+    // With 2 to 4 favorites, all of them start ticked; with more, the
+    // renter picks.
+    setPickedIds(
+      comparableIds.length <= MAX_COMPARED_PLACES ? comparableIds : [],
+    );
+  };
+
+  const stopPicking = () => {
+    setIsPicking(false);
+    setPickedIds([]);
+    setShowPickLimit(false);
+  };
+
+  const togglePick = (listingId: string) => {
+    if (picks.includes(listingId)) {
+      setPickedIds(picks.filter((id) => id !== listingId));
+      setShowPickLimit(false);
+    } else if (picks.length >= MAX_COMPARED_PLACES) {
+      setShowPickLimit(true);
+    } else {
+      setPickedIds([...picks, listingId]);
+      setShowPickLimit(false);
+    }
+  };
+
+  const pickBarMessage = showPickLimit
+    ? `You can compare up to ${MAX_COMPARED_PLACES} places.`
+    : picks.length < MIN_COMPARED_PLACES
+      ? `Pick at least ${MIN_COMPARED_PLACES} places to compare.`
+      : `Pick up to ${MAX_COMPARED_PLACES}.`;
 
   return (
     <div className="w-full space-y-6">
@@ -132,13 +214,48 @@ export default function RenterFavoritesList({
           </div>
         </div>
 
-        <Link
-          href={FIND_A_PLACE_PATH}
-          className="inline-flex h-10 items-center gap-2 self-start rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 sm:self-auto"
-        >
-          <Search className="h-4 w-4" />
-          Find More Places
-        </Link>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <div className="flex items-center gap-2">
+            {/* Compare (S3-15.1, #335): starts picking, or stops it */}
+            {isPicking ? (
+              <button
+                type="button"
+                onClick={stopPicking}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
+              >
+                <X className="h-4 w-4" />
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startPicking}
+                disabled={!canCompare}
+                aria-describedby={canCompare ? undefined : compareHintId}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-zinc-200 disabled:hover:text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
+              >
+                <Columns3 className="h-4 w-4" />
+                Compare
+              </button>
+            )}
+
+            <Link
+              href={FIND_A_PLACE_PATH}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+            >
+              <Search className="h-4 w-4" />
+              Find More Places
+            </Link>
+          </div>
+          {!canCompare && (
+            <p
+              id={compareHintId}
+              className="text-[11px] text-zinc-500 dark:text-zinc-400"
+            >
+              Save at least {MIN_COMPARED_PLACES} places to compare.
+            </p>
+          )}
+        </div>
       </div>
 
       {/* A removal the database refused: the card is back, and this says why */}
@@ -153,7 +270,7 @@ export default function RenterFavoritesList({
       )}
 
       {/* In-place search filter (from .Abangers UI) */}
-      {listings.length > 0 && (
+      {visibleItems.length > 0 && (
         <div className="relative">
           <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
@@ -177,7 +294,7 @@ export default function RenterFavoritesList({
       )}
 
       {/* Favorites Content: Empty State vs Filtered Empty vs Grid */}
-      {listings.length === 0 ? (
+      {visibleItems.length === 0 ? (
         <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50">
             <Heart className="h-6 w-6" />
@@ -199,7 +316,7 @@ export default function RenterFavoritesList({
             </Link>
           </div>
         </div>
-      ) : filteredListings.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center dark:border-zinc-800">
           <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
             No saved places match &ldquo;{searchQuery}&rdquo;
@@ -214,7 +331,49 @@ export default function RenterFavoritesList({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredListings.map((listing) => {
+          {filteredItems.map((item) => {
+            if (!item.available) {
+              return (
+                <div
+                  key={item.listingId}
+                  className="flex min-h-[320px] flex-col justify-between rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/80 p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/40"
+                >
+                  <div className="space-y-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-200 px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      <Archive className="h-3 w-3" />
+                      No longer available
+                    </span>
+                    <div className="pt-2">
+                      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        Listing no longer available
+                      </h3>
+                      <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        This place was archived or removed by the landlord and
+                        is no longer viewable.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-zinc-200/60 pt-4 dark:border-zinc-800/60">
+                    {isPicking && (
+                      <p className="mb-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Can&apos;t be compared
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(item.listingId)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-rose-500 transition-colors hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            const { listing } = item;
             // The renter's own listing page, which leads back here (#309)
             const listingPage = `/dashboard/renter/listings/${listing.id}?from=favorites`;
             return (
@@ -224,17 +383,41 @@ export default function RenterFavoritesList({
                 href={listingPage}
                 flagOccupied
                 action={
-                  <FavoriteButton
-                    listingId={listing.id}
-                    initialFavorited={true}
-                    userRole="renter"
-                    onToggle={(favorited) =>
-                      handleToggle(listing.id, favorited)
-                    }
-                  />
+                  <div className="flex items-center gap-1.5">
+                    {/* Share (#334): /listings/<id>, which anyone can open */}
+                    <ShareListingButton listing={listing} variant="card" />
+                    <FavoriteButton
+                      listingId={listing.id}
+                      initialFavorited={true}
+                      userRole="renter"
+                      onToggle={(favorited) =>
+                        handleToggle(listing.id, favorited)
+                      }
+                    />
+                  </div>
                 }
                 footer={
                   <div className="space-y-2.5">
+                    {/* Picking places to compare (#335) */}
+                    {isPicking && (
+                      <label
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                          picks.includes(listing.id)
+                            ? "border-purple-300 bg-purple-50 text-purple-800 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-200"
+                            : "border-zinc-200 text-zinc-700 hover:border-purple-300 dark:border-zinc-700 dark:text-zinc-300"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={picks.includes(listing.id)}
+                          onChange={() => togglePick(listing.id)}
+                          aria-label={`Compare ${listing.title}`}
+                          className="h-4 w-4 cursor-pointer accent-purple-600"
+                        />
+                        Compare
+                      </label>
+                    )}
+
                     {/* Row 1: Remove on left, View & Inquire on right */}
                     <div className="flex items-center justify-between">
                       <button
@@ -277,6 +460,55 @@ export default function RenterFavoritesList({
               />
             );
           })}
+        </div>
+      )}
+
+      {/* The compare bar (#335): sticks to the bottom while picking */}
+      {isPicking && (
+        <div className="sticky bottom-3 z-30">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-purple-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-sm dark:border-purple-900/60 dark:bg-zinc-900/95">
+            <div role="status" className="min-w-0">
+              <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                {picks.length} picked
+              </p>
+              <p
+                className={`text-[11px] ${
+                  showPickLimit
+                    ? "font-semibold text-rose-600 dark:text-rose-400"
+                    : "text-zinc-500 dark:text-zinc-400"
+                }`}
+              >
+                {pickBarMessage}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={stopPicking}
+                className="inline-flex h-9 cursor-pointer items-center rounded-xl px-3 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              {picks.length >= MIN_COMPARED_PLACES ? (
+                <Link
+                  href={comparePagePath({ ids: picks })}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700"
+                >
+                  Compare
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white opacity-50"
+                >
+                  Compare
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

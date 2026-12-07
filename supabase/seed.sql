@@ -630,33 +630,41 @@ and id not in (
 );
 
 -- Seed messages: one read message and one unread message per conversation.
-insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at)
+insert into public.messages (id, conversation_id, sender_id, content, read_at, created_at, storage_path, file_name)
 select
   v.id::uuid,
   v.conversation_id::uuid,
   u.id,
   v.content,
   case when v.is_read then now() - interval '1 hour' else null end,
-  v.created_at
+  v.created_at,
+  v.storage_path,
+  v.file_name
 from (
   values
     ('f1b2c3d4-0000-4000-8000-000000000001', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours'),
+     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours',
+     null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000002', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes'),
+     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes',
+     'e1b2c3d4-0000-4000-8000-000000000001/sample-attachment.jpg', 'sample-attachment.jpg'),
 
     ('f1b2c3d4-0000-4000-8000-000000000003', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour'),
+     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour',
+     null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000004', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes')
-) as v (id, conversation_id, sender_email, content, is_read, created_at)
+     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes',
+     null::text, null::text)
+) as v (id, conversation_id, sender_email, content, is_read, created_at, storage_path, file_name)
 join auth.users as u on u.email = v.sender_email
 on conflict (id) do update
   set conversation_id = excluded.conversation_id,
       sender_id       = excluded.sender_id,
       content         = excluded.content,
       read_at         = excluded.read_at,
-      created_at      = excluded.created_at;
+      created_at      = excluded.created_at,
+      storage_path    = excluded.storage_path,
+      file_name       = excluded.file_name;
 
 
 -- ── 9. Notifications (S3-06, #24) ───────────────────────────────────
@@ -798,5 +806,119 @@ on conflict (id) do update
       link       = excluded.link,
       read       = excluded.read,
       created_at = excluded.created_at;
+
+-- ── 10. Listing Visibility: Reset seed listings, seed draft & archived (S3-11 #275) ──
+-- Explicitly reset the 6 baseline seed listings back to visibility = 'published'
+-- on every seed run so tests that archive them never leave them permanently archived.
+update public.listings
+set visibility = 'published'
+where id in (
+  'a1b2c3d4-0000-4000-8000-000000000001',
+  'a1b2c3d4-0000-4000-8000-000000000002',
+  'a1b2c3d4-0000-4000-8000-000000000003',
+  'a1b2c3d4-0000-4000-8000-000000000004',
+  'a1b2c3d4-0000-4000-8000-000000000005',
+  'a1b2c3d4-0000-4000-8000-000000000006'
+);
+
+-- Seed sample archived and draft listings for Maria Santos (landlord1).
+-- Resets images, cover_image and description back to null on conflict so
+-- ...0008 stays an incomplete draft across re-runs (seed-storage.mjs puts the
+-- sample photo back on ...0007 right after this file).
+insert into public.listings (
+  id, landlord_id, title, monthly_rent, available_rooms, total_rooms,
+  city, property_type, occupancy_type, allowed_gender, amenities,
+  house_rules, description, images, cover_image,
+  address, latitude, longitude, contact_info, availability_status,
+  visibility
+)
+select
+  v.id::uuid, u.id, v.title, v.monthly_rent, v.available_rooms, v.total_rooms,
+  v.city, v.property_type, v.occupancy_type, v.allowed_gender, v.amenities,
+  v.house_rules, v.description, v.images, v.cover_image,
+  v.address, v.latitude, v.longitude, v.contact_info, v.availability_status,
+  v.visibility
+from (
+  values
+    ('a1b2c3d4-0000-4000-8000-000000000007', 'landlord1@abangers.test',
+     'Archived Santos Dormitory Annex', 3000, 2, 4,
+     'Cebu City', 'Dormitory', 'Shared Room', 'Any / Co-ed',
+     array['WiFi', 'Shared kitchen'],
+     'Quiet hours after 10 PM.', null::text, null::text[], null::text,
+     'Nasipit Rd, Talamban, Cebu City', 10.3540, 123.9130,
+     'Maria Santos — 0917 555 0101', 'available', 'archived'),
+
+    ('a1b2c3d4-0000-4000-8000-000000000008', 'landlord1@abangers.test',
+     'Draft Listing: Upcoming Studio Unit', 5000, 1, 1,
+     'Cebu City', 'Apartment', 'Studio', 'Any / Co-ed',
+     array['WiFi'],
+     'Under renovation.', null::text, null::text[], null::text,
+     'Gorordo Ave, Lahug, Cebu City', 10.3235, 123.8995,
+     'Maria Santos — 0917 555 0101', 'available', 'draft')
+) as v (
+  id, landlord_email, title, monthly_rent, available_rooms, total_rooms,
+  city, property_type, occupancy_type, allowed_gender, amenities,
+  house_rules, description, images, cover_image,
+  address, latitude, longitude, contact_info, availability_status,
+  visibility
+)
+join auth.users as u on u.email = v.landlord_email
+on conflict (id) do update
+  set title               = excluded.title,
+      monthly_rent        = excluded.monthly_rent,
+      available_rooms     = excluded.available_rooms,
+      total_rooms         = excluded.total_rooms,
+      city                = excluded.city,
+      property_type       = excluded.property_type,
+      occupancy_type      = excluded.occupancy_type,
+      allowed_gender      = excluded.allowed_gender,
+      amenities           = excluded.amenities,
+      house_rules         = excluded.house_rules,
+      description         = excluded.description,
+      images              = excluded.images,
+      cover_image         = excluded.cover_image,
+      address             = excluded.address,
+      latitude            = excluded.latitude,
+      longitude           = excluded.longitude,
+      contact_info        = excluded.contact_info,
+      availability_status = excluded.availability_status,
+      visibility          = excluded.visibility;
+
+-- ── 11. Listing Views (S3-12 #279) ───────────────────────────────────
+-- Clear seed renters' existing views first so re-running the seed cleans up
+-- any views recorded during manual testing, then insert fixed-ID seed views.
+delete from public.listing_views
+where viewer_id in (
+  select id from auth.users
+  where email in ('renter1@abangers.test', 'renter2@abangers.test')
+);
+
+insert into public.listing_views (id, listing_id, viewer_id, created_at)
+select
+  v.id::uuid,
+  v.listing_id::uuid,
+  u.id,
+  v.created_at
+from (
+  values
+    -- renter1 & renter2 viewed landlord1's Santos Boarding House (2 unique views)
+    ('21b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter1@abangers.test', now() - interval '2 days'),
+    ('21b2c3d4-0000-4000-8000-000000000002', 'a1b2c3d4-0000-4000-8000-000000000001',
+     'renter2@abangers.test', now() - interval '1 day'),
+    -- renter1 viewed landlord1's Lahug Bedspace (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000003', 'a1b2c3d4-0000-4000-8000-000000000002',
+     'renter1@abangers.test', now() - interval '12 hours'),
+    -- renter1 viewed landlord2's Dela Cruz Dorm (1 unique view)
+    ('21b2c3d4-0000-4000-8000-000000000004', 'a1b2c3d4-0000-4000-8000-000000000004',
+     'renter1@abangers.test', now() - interval '6 hours')
+) as v (id, listing_id, viewer_email, created_at)
+join auth.users as u on u.email = v.viewer_email
+join public.listings as l on l.id = v.listing_id::uuid
+on conflict (id) do update
+  set listing_id = excluded.listing_id,
+      viewer_id  = excluded.viewer_id,
+      created_at = excluded.created_at;
+
 
 

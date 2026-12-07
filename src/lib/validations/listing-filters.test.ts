@@ -197,6 +197,65 @@ describe("parseListingFilterParams", () => {
   });
 });
 
+// Find a Place reads its filters from the URL the browser has
+// (useSearchParams), not from the page's searchParams, so Back and Forward
+// get the URL the renter left (#347). Both must give the same filters.
+describe("parseListingFilterParams: the browser's URL (#347)", () => {
+  // A URL as Next hands it to a page: a key repeated in the URL is a list.
+  const pageSearchParams = (search: URLSearchParams) => {
+    const raw: Record<string, string | string[]> = {};
+    for (const key of new Set(search.keys())) {
+      const values = search.getAll(key);
+      raw[key] = values.length > 1 ? values : values[0];
+    }
+    return raw;
+  };
+
+  it("reads the browser's URL like the page's searchParams", () => {
+    const search = new URLSearchParams(
+      "q=Lahug&min_rent=2000&max_rent=5000&property_type=Boarding+House" +
+        "&features=WiFi,CCTV&rules=No+Curfew" +
+        "&lat=10.35300&lng=123.91250&radius_km=1&near=USC+Talamban",
+    );
+    expect(parseListingFilterParams(search)).toEqual(
+      parseListingFilterParams(pageSearchParams(search)),
+    );
+    expect(parseListingFilterParams(search)).toEqual({
+      q: "Lahug",
+      min_rent: 2000,
+      max_rent: 5000,
+      property_type: "Boarding House",
+      features: ["Wi-Fi Included", "CCTV"],
+      rules: ["No Curfew"],
+      lat: 10.353,
+      lng: 123.9125,
+      radius_km: 1,
+      near: "USC Talamban",
+    });
+  });
+
+  it("reads a key repeated in the URL as a list, as Next does", () => {
+    const search = new URLSearchParams(
+      "q=Lahug&q=Talamban&features=CCTV&features=Water+Included",
+    );
+    expect(parseListingFilterParams(search)).toEqual(
+      parseListingFilterParams(pageSearchParams(search)),
+    );
+    expect(parseListingFilterParams(search)).toMatchObject({
+      // One search: the first one.
+      q: "Lahug",
+      features: ["CCTV", "Water Included"],
+    });
+  });
+
+  it("gives no filters for an empty URL", () => {
+    expect(parseListingFilterParams(new URLSearchParams())).toEqual({ q: "" });
+    expect(parseListingFilterParams(new URLSearchParams())).toEqual(
+      parseListingFilterParams({}),
+    );
+  });
+});
+
 describe("parseListingFilterParams: the radius search (S2-10)", () => {
   const parse = (query: string) =>
     parseListingFilterParams(new URLSearchParams(query));

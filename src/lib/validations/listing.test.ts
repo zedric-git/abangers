@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Listing } from "@/types/listing";
 import {
   availabilityStatusSchema,
+  draftListingSchema,
   listingRowToFormValues,
   listingSchema,
+  listingVisibilitySchema,
   parseAvailabilityStatus,
   type ListingInput,
+  type ListingRowForView,
 } from "./listing";
 
 // A row with every optional column empty, as Supabase returns it.
@@ -19,6 +22,7 @@ const sparseRow: Listing = {
   amenities: ["WiFi"],
   contact_info: "0917 000 0000",
   availability_status: "available",
+  visibility: "published",
   created_at: "2026-10-01T00:00:00Z",
   updated_at: "2026-10-01T00:00:00Z",
   city: null,
@@ -180,5 +184,134 @@ describe("listingRowToFormValues", () => {
     });
     expect(values.available_rooms).toBe(0);
     expect(values.availability_status).toBe("fully_occupied");
+  });
+
+  it("takes a guest's row, which has no contact info (#333)", () => {
+    // Guests can read only the public columns (#338): the row has no
+    // contact_info, landlord_id or updated_at.
+    const hiddenFromGuests = ["contact_info", "landlord_id", "updated_at"];
+    const guestRow = Object.fromEntries(
+      Object.entries(sparseRow).filter(
+        ([column]) => !hiddenFromGuests.includes(column),
+      ),
+    ) as ListingRowForView;
+    expect(guestRow).not.toHaveProperty("contact_info");
+
+    const values = listingRowToFormValues(guestRow);
+    expect(values.contact_info).toBeUndefined();
+    expect(values.title).toBe("Room near USC");
+    expect(values.monthly_rent).toBe(3500);
+  });
+});
+
+describe("draftListingSchema (#251)", () => {
+  const minimalDraft = {
+    title: "Draft Unit near CIT",
+    monthly_rent: 4000,
+    address: "N. Bacalso Ave, Cebu City",
+    contact_info: "0917 123 4567",
+  };
+
+  it("accepts a minimal draft with only the baseline required fields", () => {
+    const result = draftListingSchema.safeParse(minimalDraft);
+    expect(result.success).toBe(true);
+  });
+
+  it("fails if title is missing or shorter than 3 characters", () => {
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, title: "ab" }).success,
+    ).toBe(false);
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, title: "" }).success,
+    ).toBe(false);
+  });
+
+  it("fails if monthly_rent is 0 or negative", () => {
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, monthly_rent: 0 })
+        .success,
+    ).toBe(false);
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, monthly_rent: -500 })
+        .success,
+    ).toBe(false);
+  });
+
+  it("fails if address is missing or shorter than 5 characters", () => {
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, address: "Cebu" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("fails if contact_info is missing", () => {
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, contact_info: "" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("does not require photos, cover photo, or coordinates for drafts", () => {
+    const result = draftListingSchema.safeParse({
+      ...minimalDraft,
+      images: [],
+      cover_image: undefined,
+      latitude: undefined,
+      longitude: undefined,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts empty form strings for optional draft fields and still validates non-empty values", () => {
+    const emptyFormResult = draftListingSchema.safeParse({
+      ...minimalDraft,
+      city: "",
+      total_rooms: "",
+      available_rooms: "",
+      cover_image: "",
+      images: [],
+      latitude: undefined,
+      longitude: undefined,
+    });
+    expect(emptyFormResult.success).toBe(true);
+    if (emptyFormResult.success) {
+      expect(emptyFormResult.data.city).toBeUndefined();
+      expect(emptyFormResult.data.total_rooms).toBeUndefined();
+      expect(emptyFormResult.data.available_rooms).toBeUndefined();
+      expect(emptyFormResult.data.cover_image).toBeUndefined();
+    }
+
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, city: "A" }).success,
+    ).toBe(false);
+    expect(
+      draftListingSchema.safeParse({ ...minimalDraft, total_rooms: 0 }).success,
+    ).toBe(false);
+  });
+
+  it("enforces room counts when both are provided in a draft", () => {
+    const invalidRooms = draftListingSchema.safeParse({
+      ...minimalDraft,
+      total_rooms: 2,
+      available_rooms: 5,
+    });
+    expect(invalidRooms.success).toBe(false);
+    expect(invalidRooms.error?.issues[0].path).toEqual(["available_rooms"]);
+
+    const validRooms = draftListingSchema.safeParse({
+      ...minimalDraft,
+      total_rooms: 5,
+      available_rooms: 2,
+    });
+    expect(validRooms.success).toBe(true);
+  });
+});
+
+describe("listingVisibilitySchema (#275, #276)", () => {
+  it("accepts only published, draft, and archived", () => {
+    expect(listingVisibilitySchema.safeParse("published").success).toBe(true);
+    expect(listingVisibilitySchema.safeParse("draft").success).toBe(true);
+    expect(listingVisibilitySchema.safeParse("archived").success).toBe(true);
+    expect(listingVisibilitySchema.safeParse("hidden").success).toBe(false);
   });
 });

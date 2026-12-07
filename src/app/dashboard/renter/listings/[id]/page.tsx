@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import FavoriteButton from "@/components/FavoriteButton";
 import ListingDetailView from "@/components/ListingDetailView";
 import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
+import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
 import { getActiveVisitRequestForListing } from "@/lib/create-visit-request";
 import {
@@ -12,6 +13,7 @@ import {
   lookupListing,
   missingRenterListingRedirectPath,
 } from "@/lib/listing-lookup";
+import { recordListingView } from "@/lib/listings/views";
 import { listingRowToFormValues } from "@/lib/validations/listing";
 import { getLandlordAvailability } from "@/lib/visit-availability";
 import type { Listing } from "@/types/listing";
@@ -99,8 +101,9 @@ export default async function RenterListingDetailPage({
   const listing = lookup.listing;
   const formValues = listingRowToFormValues(listing);
 
-  // Load favorite state, landlord's visiting hours (#106), and any existing
-  // active visit request for this renter + listing (#108) in parallel.
+  // Load favorite state, landlord's visiting hours (#106), any existing
+  // active visit request for this renter + listing (#108), and record a
+  // unique view for this renter (#281) in parallel.
   const [favoriteRes, availResult, activeVisitRequest] = await Promise.all([
     supabase
       .from("favorites")
@@ -110,6 +113,9 @@ export default async function RenterListingDetailPage({
       .maybeSingle(),
     getLandlordAvailability(supabase, listing.landlord_id),
     getActiveVisitRequestForListing(supabase, user.id, listing.id),
+    profile?.role === "renter"
+      ? recordListingView(supabase, listing.id, user.id)
+      : Promise.resolve(),
   ]);
 
   if (favoriteRes.error) {
@@ -147,6 +153,9 @@ export default async function RenterListingDetailPage({
               variant="detail"
             />
           }
+          // Share (#334), before Save: it shares /listings/<id>, which
+          // anyone can open, not this dashboard page.
+          shareButton={<ShareListingButton listing={listing} />}
         />
       </div>
     </div>
