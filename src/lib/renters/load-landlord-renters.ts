@@ -1,0 +1,212 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+
+type BookingRow = Database["public"]["Tables"]["bookings"]["Row"];
+type VisitRequestRow = Database["public"]["Tables"]["visit_requests"]["Row"];
+
+export interface RenterProfileSummary {
+  id: string;
+  fullName: string;
+  email: string | null;
+  contactNumber: string | null;
+}
+
+export interface RenterListingSummary {
+  id: string;
+  title: string;
+  monthlyRent: number;
+}
+
+export interface LandlordTenantRecord {
+  id: BookingRow["id"];
+  listingId: BookingRow["listing_id"];
+  renterId: BookingRow["renter_id"];
+  status: BookingRow["status"];
+  bookedAt: BookingRow["created_at"];
+  renter: RenterProfileSummary;
+  listing: RenterListingSummary;
+}
+
+export interface InterestedRenterRecord {
+  id: VisitRequestRow["id"];
+  listingId: VisitRequestRow["listing_id"];
+  renterId: VisitRequestRow["renter_id"];
+  status: "pending" | "confirmed";
+  visitDate: VisitRequestRow["visit_date"];
+  startTime: VisitRequestRow["start_time"];
+  endTime: VisitRequestRow["end_time"];
+  attendees: VisitRequestRow["attendees"];
+  message: VisitRequestRow["message"];
+  createdAt: VisitRequestRow["created_at"];
+  renter: RenterProfileSummary;
+  listing: RenterListingSummary;
+}
+
+export interface LoadLandlordRentersResult {
+  ok: boolean;
+  tenants: LandlordTenantRecord[];
+  interestedRenters: InterestedRenterRecord[];
+  error?: { code?: string; message?: string } | null;
+}
+
+interface JoinedProfile {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  contact_number: string | null;
+}
+
+interface JoinedListing {
+  id: string;
+  title: string;
+  monthly_rent: number;
+  landlord_id: string;
+}
+
+function normalizeProfile(
+  profile: JoinedProfile | null | undefined,
+  fallbackId: string,
+): RenterProfileSummary {
+  const fullName = profile?.full_name?.trim() || "Renter";
+  return {
+    id: profile?.id ?? fallbackId,
+    fullName,
+    email: profile?.email ?? null,
+    contactNumber: profile?.contact_number ?? null,
+  };
+}
+
+/**
+ * Loads confirmed bookings (current tenants) and pending/confirmed visit
+ * requests (interested renters) for listings owned by `landlordId`.
+ *
+ * Uses `listings!inner(...)` so PostgREST drops rows whose listing doesn't
+ * match `landlord_id`, and is shared directly with `#285`'s RLS DB tests.
+ */
+export async function loadLandlordRenters(
+  supabase: SupabaseClient<Database>,
+  landlordId: string,
+): Promise<LoadLandlordRentersResult> {
+  const [bookingsRes, visitsRes] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(
+        `
+          id,
+          listing_id,
+          renter_id,
+          status,
+          created_at,
+          profiles!bookings_renter_id_fkey (
+            id,
+            full_name,
+            email,
+            contact_number
+          ),
+          listings!inner (
+            id,
+            title,
+            monthly_rent,
+            landlord_id
+          )
+        `,
+      )
+      .eq("status", "confirmed")
+      .eq("listings.landlord_id", landlordId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("visit_requests")
+      .select(
+        `
+          id,
+          listing_id,
+          renter_id,
+          status,
+          visit_date,
+          start_time,
+          end_time,
+          attendees,
+          message,
+          created_at,
+          profiles!visit_requests_renter_id_fkey (
+            id,
+            full_name,
+            email,
+            contact_number
+          ),
+          listings!inner (
+            id,
+            title,
+            monthly_rent,
+            landlord_id
+          )
+        `,
+      )
+      .in("status", ["pending", "confirmed"])
+      .eq("listings.landlord_id", landlordId)
+      .order("visit_date", { ascending: true })
+      .order("start_time", { ascending: true }),
+  ]);
+
+  if (bookingsRes.error || visitsRes.error) {
+    const firstError = bookingsRes.error ?? visitsRes.error;
+    console.error("Failed to load landlord renters:", firstError);
+    return {
+      ok: false,
+      tenants: [],
+      interestedRenters: [],
+      error: firstError,
+    };
+  }
+
+  const tenants: LandlordTenantRecord[] = (bookingsRes.data ?? []).map(
+    (row) => {
+      const profile = row.profiles as unknown as JoinedProfile | null;
+      const listing = row.listings as unknown as JoinedListing;
+      return {
+        id: row.id,
+        listingId: row.listing_id,
+        renterId: row.renter_id,
+        status: row.status,
+        bookedAt: row.created_at,
+        renter: normalizeProfile(profile, row.renter_id),
+        listing: {
+          id: listing.id,
+          title: listing.title,
+          monthlyRent: listing.monthly_rent,
+        },
+      };
+    },
+  );
+
+  const interestedRenters: InterestedRenterRecord[] = (
+    visitsRes.data ?? []
+  ).map((row) => {
+    const profile = row.profiles as unknown as JoinedProfile | null;
+    const listing = row.listings as unknown as JoinedListing;
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      renterId: row.renter_id,
+      status: row.status === "confirmed" ? "confirmed" : "pending",
+      visitDate: row.visit_date,
+      startTime: row.start_time,
+      endTime: row.end_time,
+      attendees: row.attendees,
+      message: row.message,
+      createdAt: row.created_at,
+      renter: normalizeProfile(profile, row.renter_id),
+      listing: {
+        id: listing.id,
+        title: listing.title,
+        monthlyRent: listing.monthly_rent,
+      },
+    };
+  });
+
+  return {
+    ok: true,
+    tenants,
+    interestedRenters,
+  };
+}
