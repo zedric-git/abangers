@@ -42,17 +42,23 @@ export default function ConfirmReservationDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [awaitingRefresh, setAwaitingRefresh] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const busy = submitting || (awaitingRefresh && !activeBooking);
+  const isOpen = open && !(awaitingRefresh && Boolean(activeBooking));
 
   const isFullyOccupied =
     availabilityStatus === "fully_occupied" || availableRooms <= 0;
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (submitting) return;
-    setOpen(nextOpen);
-    if (!nextOpen) {
+    if (busy) return;
+    if (nextOpen) {
+      setAwaitingRefresh(false);
+    } else {
       setErrorMessage(null);
     }
+    setOpen(nextOpen);
   };
 
   const handleConfirm = async () => {
@@ -61,8 +67,8 @@ export default function ConfirmReservationDialog({
     try {
       const res = await createBookingAction({ listing_id: listingId });
       if (res.ok) {
+        setAwaitingRefresh(true);
         router.refresh();
-        setOpen(false);
         return;
       }
       if (res.reason === "already_booked" || res.reason === "no_rooms") {
@@ -80,7 +86,9 @@ export default function ConfirmReservationDialog({
 
   // Only swap to the badge or hide the button when the dialog is closed so
   // router.refresh() never unmounts an open dialog (and its error state).
-  if (!open && activeBooking) {
+  // Once a successful booking's refresh brings back activeBooking, isOpen
+  // flips to false on that render so the badge replaces "Reserving..." directly.
+  if (!isOpen && activeBooking) {
     return (
       <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
         <CheckCircle2 className="h-3.5 w-3.5" />
@@ -89,12 +97,12 @@ export default function ConfirmReservationDialog({
     );
   }
 
-  if (!open && isFullyOccupied) {
+  if (!isOpen && isFullyOccupied) {
     return null;
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+    <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <button
           type="button"
@@ -160,19 +168,19 @@ export default function ConfirmReservationDialog({
 
         <AlertDialogFooter className="pt-2">
           <AlertDialogCancel
-            disabled={submitting}
+            disabled={busy}
             className="h-9 rounded-xl text-xs font-semibold"
           >
             Cancel
           </AlertDialogCancel>
           <button
             type="button"
-            disabled={submitting}
+            disabled={busy}
             onClick={handleConfirm}
             className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>{submitting ? "Reserving..." : "Confirm Reservation"}</span>
+            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <span>{busy ? "Reserving..." : "Confirm Reservation"}</span>
           </button>
         </AlertDialogFooter>
       </AlertDialogContent>
