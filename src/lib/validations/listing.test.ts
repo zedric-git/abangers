@@ -8,6 +8,7 @@ import {
   listingVisibilitySchema,
   parseAvailabilityStatus,
   type ListingInput,
+  type ListingRowForView,
 } from "./listing";
 
 // A row with every optional column empty, as Supabase returns it.
@@ -183,6 +184,23 @@ describe("listingRowToFormValues", () => {
     });
     expect(values.available_rooms).toBe(0);
     expect(values.availability_status).toBe("fully_occupied");
+  });
+
+  it("takes a guest's row, which has no contact info (#333)", () => {
+    // Guests can read only the public columns (#338): the row has no
+    // contact_info, landlord_id or updated_at.
+    const hiddenFromGuests = ["contact_info", "landlord_id", "updated_at"];
+    const guestRow = Object.fromEntries(
+      Object.entries(sparseRow).filter(
+        ([column]) => !hiddenFromGuests.includes(column),
+      ),
+    ) as ListingRowForView;
+    expect(guestRow).not.toHaveProperty("contact_info");
+
+    const values = listingRowToFormValues(guestRow);
+    expect(values.contact_info).toBeUndefined();
+    expect(values.title).toBe("Room near USC");
+    expect(values.monthly_rent).toBe(3500);
   });
 });
 

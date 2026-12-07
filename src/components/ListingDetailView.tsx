@@ -33,12 +33,19 @@ interface ListingDetailViewProps {
    * Optional action slot (e.g. FavoriteButton on public detail page, S2-08 #96).
    */
   action?: React.ReactNode;
+  /**
+   * Shown in place of the landlord's contact details, e.g. a guest's
+   * prompt to sign up (GuestContactPrompt, #333): guests can't read the
+   * contact info (#338).
+   */
+  contactPrompt?: React.ReactNode;
 }
 
 export default function ListingDetailView({
   listing,
   audience = "renter",
   action,
+  contactPrompt,
 }: ListingDetailViewProps) {
   const [selectedPhoto, setSelectedPhoto] = useState<string>(
     listing.cover_image || listing.images?.[0] || "",
@@ -481,25 +488,27 @@ export default function ListingDetailView({
         </div>
       </div>
 
-      {/* Landlord Contact Info Card */}
-      <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 shadow-xs sm:p-5 dark:border-purple-900/40 dark:bg-purple-950/30">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-base font-bold text-purple-950 dark:text-purple-100">
-              Landlord Contact Details
-            </h3>
-            <p className="mt-0.5 text-xs text-purple-700 dark:text-purple-300">
-              {audience === "landlord"
-                ? "Renters will reach out to you via the contact info below."
-                : "Reach out to the landlord via the contact info below."}
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-purple-950 shadow-xs dark:bg-purple-900 dark:text-purple-100">
-            <Phone className="h-4 w-4 text-purple-700 dark:text-purple-300" />
-            <span>{listing.contact_info || "Contact info not provided"}</span>
+      {/* Landlord Contact Info Card, or a guest's prompt to sign up (#333) */}
+      {contactPrompt ?? (
+        <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 shadow-xs sm:p-5 dark:border-purple-900/40 dark:bg-purple-950/30">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-base font-bold text-purple-950 dark:text-purple-100">
+                Landlord Contact Details
+              </h3>
+              <p className="mt-0.5 text-xs text-purple-700 dark:text-purple-300">
+                {audience === "landlord"
+                  ? "Renters will reach out to you via the contact info below."
+                  : "Reach out to the landlord via the contact info below."}
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-purple-950 shadow-xs dark:bg-purple-900 dark:text-purple-100">
+              <Phone className="h-4 w-4 text-purple-700 dark:text-purple-300" />
+              <span>{listing.contact_info || "Contact info not provided"}</span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

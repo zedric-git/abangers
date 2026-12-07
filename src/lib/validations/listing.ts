@@ -245,12 +245,49 @@ export function parseListingVisibility(
 }
 
 /**
+ * The columns listingRowToFormValues reads. A full `Listing` row fits.
+ * So does a guest's row, which has no `contact_info`: guests can read
+ * only PUBLIC_LISTING_COLUMNS (#338), and /listings/<id> shows them the
+ * listing without it (#333).
+ */
+export type ListingRowForView = Pick<
+  Listing,
+  | "title"
+  | "address"
+  | "city"
+  | "monthly_rent"
+  | "total_rooms"
+  | "available_rooms"
+  | "property_type"
+  | "occupancy_type"
+  | "allowed_gender"
+  | "amenities"
+  | "utilities"
+  | "room_features"
+  | "bathroom_features"
+  | "kitchen_features"
+  | "laundry_features"
+  | "safety_features"
+  | "description"
+  | "house_rules"
+  | "images"
+  | "cover_image"
+  | "latitude"
+  | "longitude"
+  | "availability_status"
+> &
+  Partial<Pick<Listing, "contact_info">>;
+
+/**
  * Converts a database row into the shape the listing form and
  * ListingDetailView use. The database returns `null` for empty optional
  * columns; the form expects `undefined` / empty values instead.
  * Values are passed through as-is — no defaults are invented here.
+ * A guest's row has no contact info, so `contact_info` stays undefined.
  */
-export function listingRowToFormValues(row: Listing): Partial<ListingInput> {
+export function listingRowToFormValues(
+  row: ListingRowForView,
+): Partial<ListingInput> {
   return {
     title: row.title,
     address: row.address,

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, Home, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { dashboardFor, parseRole } from "@/lib/auth/post-login";
 import PublicListingsView from "@/components/PublicListingsView";
-import HeaderAuthButtons from "@/components/HeaderAuthButtons";
+import PublicTopBar from "@/components/PublicTopBar";
 import MissingListingNote from "@/components/MissingListingNote";
 import { MISSING_LISTING_NOTICE } from "@/lib/listing-lookup";
 import { loadBrowsableListings } from "@/lib/public-listings";
@@ -71,36 +71,11 @@ export default async function PublicListingsPage({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-zinc-50/70 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {/* Top Navigation Bar: Abangers logo on the left; Home and Log In /
-          Sign Up (guests) or My Dashboard / Log Out (signed in) on the right (#86) */}
-      <header className="sticky top-0 z-30 shrink-0 border-b border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-90 sm:gap-2.5"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white shadow-xs">
-              <Home className="h-5 w-5" />
-            </div>
-            <span className="text-base font-bold tracking-tight text-zinc-950 sm:text-lg dark:text-zinc-50">
-              Abangers
-            </span>
-          </Link>
-
-          <nav className="flex items-center gap-1.5 sm:gap-3">
-            <Link
-              href="/"
-              className="rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:px-3.5 sm:py-2 sm:text-sm dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-            >
-              Home
-            </Link>
-            <HeaderAuthButtons
-              isAuthenticated={Boolean(user)}
-              dashboardPath={dashboardPath}
-            />
-          </nav>
-        </div>
-      </header>
+      {/* Logo, Home, and Log In / Sign Up or My Dashboard / Log Out (#86) */}
+      <PublicTopBar
+        isAuthenticated={Boolean(user)}
+        dashboardPath={dashboardPath}
+      />
 
       {/* Main Content: Natural document scrolling down the page */}
       <main className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4 lg:px-8">
@@ -137,7 +112,6 @@ export default async function PublicListingsPage({
             <PublicListingsView
               listings={listings}
               userRole={userRole}
-              isAuthenticated={Boolean(user)}
               variant="public"
             />
           )}

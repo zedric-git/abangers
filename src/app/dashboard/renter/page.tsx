@@ -78,7 +78,6 @@ export default async function RenterDashboardPage({
         listings={listings}
         favoritedIds={favoritedIds}
         userRole="renter"
-        isAuthenticated={Boolean(user)}
         variant="dashboard"
       />
     </>

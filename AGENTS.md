@@ -133,6 +133,14 @@ https://github.com/users/zedric-git/projects/3
   (`rls-listings.db.test.ts` fails if that list names a column guests
   can't read). Never grant `select` on the whole table to `anon` again:
   that gives `contact_info` back.
+  A listing's page, `/listings/<id>`, is open to guests (#333), so a
+  shared link works without an account. Its guest version reads the
+  listing with `loadPublicListing` (`src/lib/public-listings.ts`), which
+  names `PUBLIC_LISTING_COLUMNS`, and shows `GuestContactPrompt` (sign up
+  or log in) where the contact info would be. Only landlords and admins
+  get `*` there; renters go to their dashboard's page. The link preview
+  (`generateMetadata`, `src/lib/listing-link-preview.ts`) uses public
+  columns only, because Facebook's crawler has no account either.
 - **Only the owner reads an unpublished listing (`0025`, #275, #251).**
   `listings.visibility` is `'published'`, `'draft'` or `'archived'`
   (default `'published'`). Guests read only published listings; signed-in
@@ -264,7 +272,9 @@ https://github.com/users/zedric-git/projects/3
   (`src/components/SignedInOnly.tsx`) sends a signed-out browser home
   from such a copy: the landlord and admin layouts, `/profile-setup` and `/renter/profile-setup`
   render it, and any new page that shows a signed-in user's data outside
-  them (e.g. the renter dashboard's layout) should too.
+  them (e.g. the renter dashboard's layout) should too. `/listings/<id>`
+  renders it only when someone is signed in, so a guest's copy of a
+  shared listing stays (#333).
 - **There are no `/login` or `/signup` pages.** Login and sign-up both
   happen in `src/components/LandlordAuthModal.tsx`, opened from the home
   page. The old `/login` and `/signup` URLs redirect to `/` (see
