@@ -11,6 +11,7 @@ export type AnswerVisitReason =
   | "not_signed_in"
   | "invalid_input"
   | "already_answered"
+  | "already_started"
   | "not_started"
   | "not_allowed"
   | "save_failed";
@@ -23,6 +24,8 @@ const MESSAGES: Record<AnswerVisitReason, string> = {
   invalid_input: "Invalid visit request.",
   already_answered:
     "This visit request was already updated or cancelled in the meantime.",
+  already_started:
+    "This visit time has already passed, so it can't be confirmed anymore.",
   not_started: "This visit hasn't started yet (Philippine time).",
   not_allowed: "You don't have permission to update this visit request.",
   save_failed: "We couldn't update this visit request. Please try again.",
@@ -64,7 +67,9 @@ export async function confirmVisitRequest(
 
   if (error) {
     console.error("Confirm visit request error:", error);
-    return mapUpdateError(error);
+    return cannotAnswerVisit(
+      error.code === "42501" ? "already_started" : "save_failed",
+    );
   }
 
   return updated ? { ok: true } : cannotAnswerVisit("already_answered");
@@ -126,6 +131,37 @@ export async function completeVisitRequest(
 
   if (error) {
     console.error("Complete visit request error:", error);
+    return cannotAnswerVisit(
+      error.code === "42501" ? "not_started" : "save_failed",
+    );
+  }
+
+  return updated ? { ok: true } : cannotAnswerVisit("already_answered");
+}
+
+/**
+ * Marks a confirmed visit as no-show (#327). Filters by `.eq("status", "confirmed")`
+ * and relies on 0027's trigger to enforce ownership and Philippine-time start check.
+ */
+export async function markVisitNoShow(
+  supabase: SupabaseClient<Database>,
+  values: VisitRequestIdInput,
+): Promise<AnswerVisitResult> {
+  const parsed = visitRequestIdSchema.safeParse(values);
+  if (!parsed.success) {
+    return cannotAnswerVisit("invalid_input", parsed.error.issues[0]?.message);
+  }
+
+  const { data: updated, error } = await supabase
+    .from("visit_requests")
+    .update({ status: "no_show" })
+    .eq("id", parsed.data.visitId)
+    .eq("status", "confirmed")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Mark visit no-show error:", error);
     return cannotAnswerVisit(
       error.code === "42501" ? "not_started" : "save_failed",
     );

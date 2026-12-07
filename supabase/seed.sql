@@ -397,6 +397,9 @@ on conflict (id) do update
 --   6  renter1  Dela Cruz Dorm (landlord2)            pending    in 3 days, 14:00
 --   7  renter2  Budget Rooms near USJ-R (landlord2)   confirmed  in 2 days, 16:00
 --                                                     (too early to mark completed)
+--   8  renter2  Santos Boarding House (landlord1)     no_show    3 days ago, 12:00
+--   9  renter2  Dela Cruz Dorm (landlord2)            pending    2 days ago, 11:00
+--                                                     (passed "No response")
 --
 -- The days count from today on the Philippine clock, the time zone 0017
 -- uses, so each run moves them along: the pending and confirmed requests
@@ -430,7 +433,9 @@ where vr.renter_id = u.id
     'c1b2c3d4-0000-4000-8000-000000000004',
     'c1b2c3d4-0000-4000-8000-000000000005',
     'c1b2c3d4-0000-4000-8000-000000000006',
-    'c1b2c3d4-0000-4000-8000-000000000007'
+    'c1b2c3d4-0000-4000-8000-000000000007',
+    'c1b2c3d4-0000-4000-8000-000000000008',
+    'c1b2c3d4-0000-4000-8000-000000000009'
   );
 
 insert into public.visit_requests (
@@ -490,7 +495,19 @@ from (
      'a1b2c3d4-0000-4000-8000-000000000006', 'renter2@abangers.test',
      2, '16:00', '17:00', 1,
      null,
-     'confirmed', null)
+     'confirmed', null),
+
+    ('c1b2c3d4-0000-4000-8000-000000000008',
+     'a1b2c3d4-0000-4000-8000-000000000001', 'renter2@abangers.test',
+     -3, '12:00', '13:00', 1,
+     null,
+     'no_show', null),
+
+    ('c1b2c3d4-0000-4000-8000-000000000009',
+     'a1b2c3d4-0000-4000-8000-000000000004', 'renter2@abangers.test',
+     -2, '11:00', '12:00', 1,
+     'Can I drop by before lunch?',
+     'pending', null)
 ) as v (
   id, listing_id, renter_email, days_from_today, start_time, end_time,
   attendees, message, status, decline_reason

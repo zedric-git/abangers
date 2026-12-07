@@ -184,6 +184,8 @@ describe("visit_requests: the seed requests", () => {
       [ids.cancelled]: "cancelled",
       [ids.landlordBPending]: "pending",
       [ids.confirmedSoon]: "confirmed",
+      [ids.noShow]: "no_show",
+      [ids.pendingPassed]: "pending",
     });
     // The time-based tests below need one confirmed visit in the past
     // and one still ahead.
@@ -302,14 +304,26 @@ describe("visit_requests: the slot lock and one request per listing", () => {
     );
   });
 
-  it("a renter can have only one pending or confirmed request per listing", async () => {
-    // renter2 already has the seed's pending request for Santos Boarding
-    // House. This asks for another one there, at a free slot.
+  it("a renter can have only one unstarted pending or confirmed request per listing", async () => {
+    // renter2 already has the seed's upcoming pending request for Santos Boarding
+    // House. Asking for another one there fails with 23505.
     const error = await request(renterB.client, requestFrom(renterB.userId));
     expect(error?.code).toBe("23505");
     expect(error?.message).toContain(
       "visit_requests_one_active_request_per_listing",
     );
+  });
+
+  it("a passed pending or confirmed request no longer blocks a new request for the same listing", async () => {
+    // renter1 has confirmedYesterday on Lahug bedspace (...0002), which has
+    // already passed. Sending an UNSAVEABLE request there clears the trigger
+    // and hits the CHECK rule (23514) instead of 23505.
+    const error = await request(renterA.client, {
+      ...requestFrom(renterA.userId),
+      listing_id: "a1b2c3d4-0000-4000-8000-000000000002",
+      ...UNSAVEABLE,
+    });
+    expect(error?.code).toBe("23514");
   });
 });
 
@@ -438,6 +452,40 @@ describe("visit_requests: status changes", () => {
     expect(pending.error?.code).toBe("42501");
   });
 
+  it("a landlord can mark a confirmed visit as no-show once it has started", async () => {
+    const allowed = await update(landlordA.client, ids.confirmedYesterday, {
+      status: "no_show",
+      ...STRAY_REASON,
+    });
+    expect(allowed.error?.code).toBe("23514");
+
+    const early = await update(landlordB.client, ids.confirmedSoon, {
+      status: "no_show",
+      ...STRAY_REASON,
+    });
+    expect(early.error?.code).toBe("42501");
+
+    const pending = await update(landlordA.client, ids.pending, {
+      status: "no_show",
+      ...STRAY_REASON,
+    });
+    expect(pending.error?.code).toBe("42501");
+  });
+
+  it("a landlord cannot confirm a pending request after its visit time has passed, but can decline it", async () => {
+    const confirmPassed = await update(landlordB.client, ids.pendingPassed, {
+      status: "confirmed",
+      ...STRAY_REASON,
+    });
+    expect(confirmPassed.error?.code).toBe("42501");
+
+    const declinePassed = await update(landlordB.client, ids.pendingPassed, {
+      status: "declined",
+      ...STRAY_REASON,
+    });
+    expect(declinePassed.error?.code).toBe("23514");
+  });
+
   it("a landlord cannot cancel a request", async () => {
     const { error } = await update(landlordA.client, ids.pending, {
       status: "cancelled",
@@ -470,7 +518,12 @@ describe("visit_requests: status changes", () => {
     expect(error?.code).toBe("42501");
   });
 
-  it("declined, cancelled and completed requests are final", async () => {
+  it("declined, cancelled, completed and no_show requests are final", async () => {
+    const reopenNoShow = await update(landlordA.client, ids.noShow, {
+      status: "confirmed",
+      ...STRAY_REASON,
+    });
+    expect(reopenNoShow.error?.code).toBe("42501");
     const reopenDeclined = await update(landlordA.client, ids.declined, {
       status: "confirmed",
       ...STRAY_REASON,

@@ -16,6 +16,7 @@ import {
   Phone,
   Search,
   Settings,
+  UserX,
   X,
   XCircle,
 } from "lucide-react";
@@ -36,8 +37,13 @@ import {
   completeVisitRequestAction,
   confirmVisitRequestAction,
   declineVisitRequestAction,
+  markVisitNoShowAction,
 } from "@/app/dashboard/landlord/visit-requests/actions";
-import { canMarkCompleted, canTransitionVisitStatus } from "@/lib/visit-status";
+import {
+  canMarkCompleted,
+  canTransitionVisitStatus,
+  isUnansweredPassedVisit,
+} from "@/lib/visit-status";
 import {
   MAX_DECLINE_REASON_LENGTH,
   declineVisitSchema,
@@ -51,6 +57,7 @@ const VISIT_TABS = [
   { value: "pending", label: "Pending" },
   { value: "confirmed", label: "Confirmed" },
   { value: "completed", label: "Completed" },
+  { value: "no_show", label: "No-Show" },
   { value: "declined", label: "Declined" },
   { value: "cancelled", label: "Cancelled" },
 ] as const;
@@ -138,6 +145,8 @@ export default function LandlordVisitRequestsView({
     useState<LandlordVisitRequest | null>(null);
   const [completingRequest, setCompletingRequest] =
     useState<LandlordVisitRequest | null>(null);
+  const [noShowRequest, setNoShowRequest] =
+    useState<LandlordVisitRequest | null>(null);
   const [decliningRequest, setDecliningRequest] =
     useState<LandlordVisitRequest | null>(null);
   const [declineReason, setDeclineReason] = useState("");
@@ -145,6 +154,7 @@ export default function LandlordVisitRequestsView({
 
   const confirmCancelRef = useRef<HTMLButtonElement>(null);
   const completeCancelRef = useRef<HTMLButtonElement>(null);
+  const noShowCancelRef = useRef<HTMLButtonElement>(null);
   const declineCancelRef = useRef<HTMLButtonElement>(null);
 
   const tabCounts: Record<VisitTab, number> = {
@@ -152,6 +162,7 @@ export default function LandlordVisitRequestsView({
     pending: requests.filter((r) => r.status === "pending").length,
     confirmed: requests.filter((r) => r.status === "confirmed").length,
     completed: requests.filter((r) => r.status === "completed").length,
+    no_show: requests.filter((r) => r.status === "no_show").length,
     declined: requests.filter((r) => r.status === "declined").length,
     cancelled: requests.filter((r) => r.status === "cancelled").length,
   };
@@ -218,6 +229,34 @@ export default function LandlordVisitRequestsView({
         "We couldn't mark this visit completed. Please try again.",
       );
       setCompletingRequest(null);
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleConfirmNoShow = async () => {
+    if (!noShowRequest) return;
+    setSavingId(noShowRequest.id);
+    setActionError(null);
+    try {
+      const result = await markVisitNoShowAction({
+        visitId: noShowRequest.id,
+      });
+      if (result.ok) {
+        setNoShowRequest(null);
+        router.refresh();
+      } else {
+        setActionError(result.message);
+        setNoShowRequest(null);
+        if (result.reason === "already_answered") {
+          router.refresh();
+        }
+      }
+    } catch {
+      setActionError(
+        "We couldn't mark this visit as no-show. Please try again.",
+      );
+      setNoShowRequest(null);
     } finally {
       setSavingId(null);
     }
@@ -412,7 +451,7 @@ export default function LandlordVisitRequestsView({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
               {VISIT_TABS.map((tab) => {
                 const isSelected = activeTab === tab.value;
                 const count = tabCounts[tab.value];
@@ -531,6 +570,11 @@ export default function LandlordVisitRequestsView({
                     req.visitDate,
                     req.startTime,
                   );
+                  const noResponse = isUnansweredPassedVisit(
+                    req.status,
+                    req.visitDate,
+                    req.startTime,
+                  );
                   const isSaving = savingId === req.id;
 
                   return (
@@ -592,19 +636,25 @@ export default function LandlordVisitRequestsView({
                         >
                           {req.status === "pending" && (
                             <>
-                              <button
-                                type="button"
-                                disabled={isSaving}
-                                onClick={() => setConfirmingRequest(req)}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
-                              >
-                                {isSaving ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                )}
-                                Confirm Slot
-                              </button>
+                              {noResponse ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                                  No response
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => setConfirmingRequest(req)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
+                                >
+                                  {isSaving ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                  )}
+                                  Confirm Slot
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={isSaving}
@@ -627,15 +677,26 @@ export default function LandlordVisitRequestsView({
                                 Confirmed
                               </span>
                               {allowMarkCompleted ? (
-                                <button
-                                  type="button"
-                                  disabled={isSaving}
-                                  onClick={() => setCompletingRequest(req)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                  Mark Completed
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isSaving}
+                                    onClick={() => setCompletingRequest(req)}
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                    Mark Completed
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSaving}
+                                    onClick={() => setNoShowRequest(req)}
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
+                                  >
+                                    <UserX className="h-3.5 w-3.5 text-amber-600" />
+                                    Mark No-Show
+                                  </button>
+                                </>
                               ) : (
                                 <span
                                   title="Mark as Completed becomes available once the scheduled visit starts."
@@ -651,6 +712,13 @@ export default function LandlordVisitRequestsView({
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Completed
+                            </span>
+                          )}
+
+                          {req.status === "no_show" && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                              <UserX className="h-3.5 w-3.5" />
+                              No-Show
                             </span>
                           )}
 
@@ -856,18 +924,28 @@ export default function LandlordVisitRequestsView({
             <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">
               {selectedRequest.status === "pending" && (
                 <>
-                  <button
-                    type="button"
-                    disabled={savingId === selectedRequest.id}
-                    onClick={() => {
-                      setConfirmingRequest(selectedRequest);
-                      setSelectedRequestId(null);
-                    }}
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Confirm Slot
-                  </button>
+                  {isUnansweredPassedVisit(
+                    selectedRequest.status,
+                    selectedRequest.visitDate,
+                    selectedRequest.startTime,
+                  ) ? (
+                    <div className="flex h-10 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-bold text-amber-700 dark:text-amber-300">
+                      No response (visit passed)
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={savingId === selectedRequest.id}
+                      onClick={() => {
+                        setConfirmingRequest(selectedRequest);
+                        setSelectedRequestId(null);
+                      }}
+                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Confirm Slot
+                    </button>
+                  )}
                   {canTransitionVisitStatus(
                     selectedRequest.status,
                     "declined",
@@ -897,18 +975,32 @@ export default function LandlordVisitRequestsView({
                   selectedRequest.visitDate,
                   selectedRequest.startTime,
                 ) ? (
-                  <button
-                    type="button"
-                    disabled={savingId === selectedRequest.id}
-                    onClick={() => {
-                      setCompletingRequest(selectedRequest);
-                      setSelectedRequestId(null);
-                    }}
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Mark Completed
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={savingId === selectedRequest.id}
+                      onClick={() => {
+                        setCompletingRequest(selectedRequest);
+                        setSelectedRequestId(null);
+                      }}
+                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Mark Completed
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingId === selectedRequest.id}
+                      onClick={() => {
+                        setNoShowRequest(selectedRequest);
+                        setSelectedRequestId(null);
+                      }}
+                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold text-amber-800 shadow-2xs transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                    >
+                      <UserX className="h-4 w-4" />
+                      Mark No-Show
+                    </button>
+                  </>
                 ) : (
                   <div className="flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-xs font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
                     Scheduled for {formatVisitDate(selectedRequest.visitDate)}
@@ -919,6 +1011,13 @@ export default function LandlordVisitRequestsView({
                 <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Visit Completed
+                </div>
+              )}
+
+              {selectedRequest.status === "no_show" && (
+                <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-bold text-amber-700 dark:text-amber-300">
+                  <UserX className="h-4 w-4" />
+                  Marked No-Show
                 </div>
               )}
 
@@ -1061,6 +1160,67 @@ export default function LandlordVisitRequestsView({
                 <CheckCircle2 className="h-3.5 w-3.5" />
               )}
               Yes, Mark Completed
+            </button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mark No-Show AlertDialog (#327) */}
+      <AlertDialog
+        open={noShowRequest !== null}
+        onOpenChange={(next) => !next && !savingId && setNoShowRequest(null)}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            noShowCancelRef.current?.focus();
+          }}
+          className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <UserX className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Mark Visit as No-Show?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+                Record that{" "}
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {noShowRequest?.renterName}
+                </strong>{" "}
+                did not attend the scheduled tour for{" "}
+                <strong className="text-zinc-800 dark:text-zinc-200">
+                  {noShowRequest?.listingTitle}
+                </strong>
+                . No-show visits cannot be reverted.
+              </AlertDialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center justify-end gap-2.5">
+            <button
+              ref={noShowCancelRef}
+              type="button"
+              disabled={savingId !== null}
+              onClick={() => setNoShowRequest(null)}
+              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingId !== null}
+              onClick={handleConfirmNoShow}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+            >
+              {savingId ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <UserX className="h-3.5 w-3.5" />
+              )}
+              Yes, Mark No-Show
             </button>
           </div>
         </AlertDialogContent>

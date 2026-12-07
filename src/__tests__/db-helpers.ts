@@ -53,6 +53,10 @@ export const VISIT_REQUEST_IDS = {
   landlordBPending: "c1b2c3d4-0000-4000-8000-000000000006",
   /** renter2 on landlord2's Budget Rooms near USJ-R: confirmed, in 2 days. */
   confirmedSoon: "c1b2c3d4-0000-4000-8000-000000000007",
+  /** renter2 on landlord1's Santos Boarding House: no_show, 3 days ago. */
+  noShow: "c1b2c3d4-0000-4000-8000-000000000008",
+  /** renter2 on landlord2's Dela Cruz Dorm: pending, 2 days ago (passed). */
+  pendingPassed: "c1b2c3d4-0000-4000-8000-000000000009",
 } as const;
 
 /** A fresh client with its own session, so two users don't share one. */

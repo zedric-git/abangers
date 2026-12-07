@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cancelVisitRequestAction } from "@/app/dashboard/renter/visits/actions";
-import { hasVisitStarted } from "@/lib/visit-status";
+import { hasVisitStarted, isUnansweredPassedVisit } from "@/lib/visit-status";
 import type { RenterVisitRequest } from "@/types/visit-request";
 
 const VISIT_TABS = [
@@ -33,6 +33,7 @@ const VISIT_TABS = [
   { id: "confirmed", label: "Confirmed" },
   { id: "pending", label: "Pending" },
   { id: "completed", label: "Completed" },
+  { id: "no_show", label: "No-Show" },
   { id: "declined", label: "Declined" },
   { id: "cancelled", label: "Cancelled" },
 ] as const;
@@ -119,7 +120,11 @@ export default function RenterVisitsView({
     VISIT_TABS.find((t) => t.id === activeTab) ?? VISIT_TABS[0];
   const activeListingIds = new Set(
     visits
-      .filter((v) => v.status === "pending" || v.status === "confirmed")
+      .filter(
+        (v) =>
+          (v.status === "pending" || v.status === "confirmed") &&
+          !hasVisitStarted(v.visitDate, v.startTime),
+      )
       .map((v) => v.listingId),
   );
 
@@ -200,7 +205,7 @@ export default function RenterVisitsView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
           {VISIT_TABS.map((tab) => {
             const isSelected = activeTab === tab.id;
             const count =
@@ -307,16 +312,19 @@ export default function RenterVisitsView({
                               ? "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300"
                               : item.status === "completed"
                                 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : item.status === "declined"
-                                  ? "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300"
-                                  : "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-400"
+                                : item.status === "no_show"
+                                  ? "bg-amber-50 text-amber-800 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300"
+                                  : item.status === "declined"
+                                    ? "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300"
+                                    : "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-400"
                         }`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             item.status === "confirmed"
                               ? "bg-purple-600"
-                              : item.status === "pending"
+                              : item.status === "pending" ||
+                                  item.status === "no_show"
                                 ? "bg-amber-500"
                                 : item.status === "completed"
                                   ? "bg-emerald-500"
@@ -325,7 +333,15 @@ export default function RenterVisitsView({
                                     : "bg-zinc-400"
                           }`}
                         />
-                        {item.status.toUpperCase()}
+                        {isUnansweredPassedVisit(
+                          item.status,
+                          item.visitDate,
+                          item.startTime,
+                        )
+                          ? "NO RESPONSE"
+                          : item.status === "no_show"
+                            ? "NO-SHOW"
+                            : item.status.toUpperCase()}
                       </span>
                     </div>
 
@@ -377,7 +393,8 @@ export default function RenterVisitsView({
                     </Link>
 
                     {(item.status === "cancelled" ||
-                      item.status === "declined") &&
+                      item.status === "declined" ||
+                      item.status === "no_show") &&
                       !activeListingIds.has(item.listingId) && (
                         <Link
                           href={`/dashboard/renter/listings/${item.listingId}`}

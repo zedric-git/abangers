@@ -14,13 +14,14 @@ import { z } from "zod";
  * reason gets its schema here too (#110).
  */
 
-/** Every status a request can have: 0017's status_is_known CHECK. */
+/** Every status a request can have: 0027's status_is_known CHECK. */
 export const VISIT_REQUEST_STATUSES = [
   "pending",
   "confirmed",
   "declined",
   "cancelled",
   "completed",
+  "no_show",
 ] as const;
 
 export const visitRequestStatusSchema = z.enum(VISIT_REQUEST_STATUSES);

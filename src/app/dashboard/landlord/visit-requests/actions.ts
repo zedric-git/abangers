@@ -7,6 +7,7 @@ import {
   completeVisitRequest,
   confirmVisitRequest,
   declineVisitRequest,
+  markVisitNoShow,
   type AnswerVisitResult,
 } from "@/lib/answer-visit-request";
 import type { VisitAvailabilityInput } from "@/lib/validations/visit-availability";
@@ -71,6 +72,13 @@ export async function completeVisitRequestAction(
   return withSignedInLandlord((supabase) =>
     completeVisitRequest(supabase, input),
   );
+}
+
+/** Marks a confirmed visit request as no-show (#327). */
+export async function markVisitNoShowAction(
+  input: VisitRequestIdInput,
+): Promise<AnswerVisitResult> {
+  return withSignedInLandlord((supabase) => markVisitNoShow(supabase, input));
 }
 
 /** Saves or updates the signed-in landlord's visiting hours (#106). */
