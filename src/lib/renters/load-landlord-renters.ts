@@ -1,4 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  type BookingStatus,
+} from "@/lib/validations/booking";
 import type { Database } from "@/types/database";
 
 type BookingRow = Database["public"]["Tables"]["bookings"]["Row"];
@@ -21,7 +25,7 @@ export interface LandlordTenantRecord {
   id: BookingRow["id"];
   listingId: BookingRow["listing_id"];
   renterId: BookingRow["renter_id"];
-  status: BookingRow["status"];
+  status: Extract<BookingStatus, "reserved" | "active">;
   bookedAt: BookingRow["created_at"];
   renter: RenterProfileSummary;
   listing: RenterListingSummary;
@@ -68,8 +72,9 @@ function normalizeProfile(
 }
 
 /**
- * Loads confirmed bookings (current tenants) and pending/confirmed visit
- * requests (interested renters) for listings owned by `landlordId`.
+ * Loads reserved/active bookings (current tenants until #363 splits them)
+ * and pending/confirmed visit requests (interested renters) for listings
+ * owned by `landlordId`.
  *
  * Uses `listings!inner(...)` so PostgREST drops rows whose listing doesn't
  * match `landlord_id`, and is shared directly with `#285`'s RLS DB tests.
@@ -102,7 +107,7 @@ export async function loadLandlordRenters(
           )
         `,
       )
-      .eq("status", "confirmed")
+      .in("status", [...ACTIVE_BOOKING_STATUSES])
       .eq("listings.landlord_id", landlordId)
       .order("created_at", { ascending: false }),
     supabase
@@ -155,7 +160,7 @@ export async function loadLandlordRenters(
       id: row.id,
       listingId: row.listing_id,
       renterId: row.renter_id,
-      status: row.status,
+      status: row.status === "active" ? "active" : "reserved",
       bookedAt: row.created_at,
       renter: normalizeProfile(row.profiles, row.renter_id),
       listing: {

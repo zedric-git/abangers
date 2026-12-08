@@ -16,7 +16,7 @@ function makeFakeClient(
     if (table === "bookings") {
       return {
         select: () => ({
-          eq: () => ({
+          in: () => ({
             eq: () => ({
               order: async () => bookingsResult,
             }),
@@ -44,7 +44,7 @@ function makeFakeClient(
 }
 
 describe("loadLandlordRenters", () => {
-  it("maps confirmed bookings and active visit requests", async () => {
+  it("maps reserved and active bookings and active visit requests", async () => {
     const client = makeFakeClient(
       {
         data: [
@@ -52,7 +52,7 @@ describe("loadLandlordRenters", () => {
             id: "booking-1",
             listing_id: "listing-1",
             renter_id: "renter-1",
-            status: "confirmed",
+            status: "active",
             created_at: "2026-12-01T08:00:00Z",
             profiles: {
               id: "renter-1",

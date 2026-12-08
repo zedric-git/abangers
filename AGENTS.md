@@ -315,12 +315,20 @@ https://github.com/users/zedric-git/projects/3
   dashes, arrows, `₱`, full-width digits, emoji.
 - **Branch flow: `feature/*` → `dev` → `main`.** See "Branching strategy"
   below for the full rules and sprint schedule.
-- **Bookings change `listings.available_rooms` in the database.** Inserting
-  into `bookings` (`0020`) runs a `security definer` trigger that decrements
-  `available_rooms` and sets `availability_status` to `fully_occupied` at `0`
-  (and refuses with `42501` if `0` rooms remain). Seed bookings and anything
-  inserted from the SQL editor skip the trigger (`auth.uid()` is null), so they
-  don't change the room count. Never update `listings` from renter app code.
+- **Bookings change `listings.available_rooms` in the database (`0020`, `0028`).**
+  A new booking starts as `reserved` (0028) and runs a `security definer` trigger
+  (`0020`) that decrements `available_rooms` and sets `availability_status` to
+  `fully_occupied` at `0` (refusing with `42501` if `0` rooms remain). After
+  that, only `status` can change (`0028`): the listing's landlord can move
+  `reserved` → `active` (Confirm Move-In, room count unchanged) or `cancelled`,
+  and `active` → `completed` (End Stay); the booking's renter can move
+  `reserved` → `cancelled` (`cancelled` and `completed` are final, anything else
+  is `42501`, and nobody can delete a booking). Moving to `cancelled` or
+  `completed` runs a `security definer` trigger that increments `available_rooms`
+  (capped at `total_rooms` when set) and flips `fully_occupied` to `almost_full`.
+  Seed bookings and SQL editor runs skip both triggers (`auth.uid()` is null /
+  `current_user` not `authenticated`/`anon`), so they don't change the room
+  count. Never update `listings` from renter app code.
 
 ## Plan before you build
 
