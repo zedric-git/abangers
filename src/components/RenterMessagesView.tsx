@@ -1115,7 +1115,7 @@ export default function RenterMessagesView({
 
             {/* Empty Chat Space */}
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto p-8 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
                 <ShieldCheck className="h-7 w-7" />
               </div>
               <h4 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
