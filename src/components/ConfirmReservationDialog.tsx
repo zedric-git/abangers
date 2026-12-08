@@ -89,10 +89,12 @@ export default function ConfirmReservationDialog({
   // Once a successful booking's refresh brings back activeBooking, isOpen
   // flips to false on that render so the badge replaces "Reserving..." directly.
   if (!isOpen && activeBooking) {
+    const label =
+      activeBooking.status === "active" ? "You live here" : "Room Reserved";
     return (
       <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
         <CheckCircle2 className="h-3.5 w-3.5" />
-        <span>Room Reserved</span>
+        <span>{label}</span>
       </span>
     );
   }

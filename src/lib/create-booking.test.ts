@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { createBooking } from "./create-booking";
+import { createBooking, getActiveBookingForListing } from "./create-booking";
 
 const VALID_LISTING_ID = "a1b2c3d4-0000-4000-8000-000000000001";
 
@@ -177,5 +177,76 @@ describe("createBooking", () => {
       { listing_id: VALID_LISTING_ID },
     );
     expect(res).toEqual({ ok: true, bookingId: "booking-123" });
+  });
+});
+
+function makeActiveBookingClient(result: {
+  data: { id: string; status: string; created_at: string } | null;
+  error: { message: string } | null;
+}) {
+  const maybeSingle = vi.fn().mockResolvedValue(result);
+  const inFn = vi.fn().mockReturnValue({ maybeSingle });
+  const eqListing = vi.fn().mockReturnValue({ in: inFn });
+  const eqRenter = vi.fn().mockReturnValue({ eq: eqListing });
+  const selectFn = vi.fn().mockReturnValue({ eq: eqRenter });
+
+  const client = {
+    from: vi.fn((table: string) => {
+      if (table === "bookings") return { select: selectFn };
+      throw new Error(`Unexpected table: ${table}`);
+    }),
+  } as unknown as SupabaseClient<Database>;
+
+  return { client, inFn };
+}
+
+describe("getActiveBookingForListing", () => {
+  it("queries reserved and active statuses and returns the active summary", async () => {
+    const { client, inFn } = makeActiveBookingClient({
+      data: {
+        id: "booking-1",
+        status: "active",
+        created_at: "2026-12-07T08:00:00Z",
+      },
+      error: null,
+    });
+
+    const res = await getActiveBookingForListing(
+      client,
+      "renter-1",
+      VALID_LISTING_ID,
+    );
+
+    expect(inFn).toHaveBeenCalledWith("status", ["reserved", "active"]);
+    expect(res).toEqual({
+      id: "booking-1",
+      status: "active",
+      created_at: "2026-12-07T08:00:00Z",
+    });
+  });
+
+  it("returns null when no reserved/active booking exists or on read error", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const empty = makeActiveBookingClient({ data: null, error: null });
+    expect(
+      await getActiveBookingForListing(
+        empty.client,
+        "renter-1",
+        VALID_LISTING_ID,
+      ),
+    ).toBeNull();
+
+    const failed = makeActiveBookingClient({
+      data: null,
+      error: { message: "connection lost" },
+    });
+    expect(
+      await getActiveBookingForListing(
+        failed.client,
+        "renter-1",
+        VALID_LISTING_ID,
+      ),
+    ).toBeNull();
+    spy.mockRestore();
   });
 });

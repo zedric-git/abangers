@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { bookingSchema, type BookingInput } from "./validations/booking";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  bookingSchema,
+  type BookingInput,
+  type BookingStatus,
+} from "./validations/booking";
 
 /**
  * Server-side room booking creation (#129, S3-10.3).
@@ -26,7 +31,7 @@ export type CreateBookingResult =
 
 export interface ActiveBookingSummary {
   id: string;
-  status: string;
+  status: Extract<BookingStatus, "reserved" | "active">;
   created_at: string;
 }
 
@@ -40,8 +45,9 @@ function fail(
 }
 
 /**
- * Loads the signed-in renter's active (`confirmed`) booking for `listingId`,
- * if one exists (#128). Returns `null` when none exists or on read error.
+ * Loads the signed-in renter's active (`reserved` or `active`) booking for
+ * `listingId`, if one exists (#128, #362). Returns `null` when none exists or
+ * on read error.
  */
 export async function getActiveBookingForListing(
   supabase: SupabaseClient<Database>,
@@ -53,7 +59,7 @@ export async function getActiveBookingForListing(
     .select("id, status, created_at")
     .eq("renter_id", renterId)
     .eq("listing_id", listingId)
-    .eq("status", "confirmed")
+    .in("status", [...ACTIVE_BOOKING_STATUSES])
     .maybeSingle();
 
   if (error) {
@@ -61,7 +67,13 @@ export async function getActiveBookingForListing(
     return null;
   }
 
-  return data ?? null;
+  if (!data) return null;
+
+  return {
+    id: data.id,
+    status: data.status === "active" ? "active" : "reserved",
+    created_at: data.created_at,
+  };
 }
 
 export async function createBooking(

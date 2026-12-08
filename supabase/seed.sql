@@ -559,21 +559,29 @@ on conflict (landlord_id) do update
 
 
 -- ── 7. Bookings ─────────────────────────────────────────────────────
--- Two confirmed seed bookings for Renter Management (#284, #285) and DB
--- tests (rls-bookings.db.test.ts):
---   renter1  IT Park Studio Rooms (landlord1)
---   renter2  Budget Rooms near USJ-R Main (landlord2)
+-- Five fixed-id bookings covering all four stages (0028, #362) for
+-- Renter Management (#284, #285, #363) and DB tests (rls-bookings.db.test.ts):
+--   1  renter1  IT Park Studio Rooms (landlord1)             active
+--   2  renter2  Budget Rooms near USJ-R Main (landlord2)     reserved
+--   3  renter2  IT Park Studio Rooms (landlord1)             reserved
+--   4  renter1  Dela Cruz Dorm (landlord2)                   completed
+--   5  renter1  Female-only Boarding House (landlord2)       cancelled
 --
 -- Leaves Santos Boarding House (...0001) and Lahug bedspace (...0002)
 -- free for renter1 in #128/#129 tests. Any other bookings by seed
--- renters are deleted first so re-running stays idempotent.
+-- renters are deleted first so re-running stays idempotent (a booking
+-- made after a cancel won't clash with putting booking 2 back to
+-- reserved).
 delete from public.bookings as b
 using auth.users as u
 where b.renter_id = u.id
   and u.email in ('renter1@abangers.test', 'renter2@abangers.test')
   and b.id not in (
     'd1b2c3d4-0000-4000-8000-000000000001',
-    'd1b2c3d4-0000-4000-8000-000000000002'
+    'd1b2c3d4-0000-4000-8000-000000000002',
+    'd1b2c3d4-0000-4000-8000-000000000003',
+    'd1b2c3d4-0000-4000-8000-000000000004',
+    'd1b2c3d4-0000-4000-8000-000000000005'
   );
 
 insert into public.bookings (id, renter_id, listing_id, status)
@@ -581,9 +589,15 @@ select v.id::uuid, u.id, v.listing_id::uuid, v.status
 from (
   values
     ('d1b2c3d4-0000-4000-8000-000000000001', 'renter1@abangers.test',
-     'a1b2c3d4-0000-4000-8000-000000000003', 'confirmed'),
+     'a1b2c3d4-0000-4000-8000-000000000003', 'active'),
     ('d1b2c3d4-0000-4000-8000-000000000002', 'renter2@abangers.test',
-     'a1b2c3d4-0000-4000-8000-000000000006', 'confirmed')
+     'a1b2c3d4-0000-4000-8000-000000000006', 'reserved'),
+    ('d1b2c3d4-0000-4000-8000-000000000003', 'renter2@abangers.test',
+     'a1b2c3d4-0000-4000-8000-000000000003', 'reserved'),
+    ('d1b2c3d4-0000-4000-8000-000000000004', 'renter1@abangers.test',
+     'a1b2c3d4-0000-4000-8000-000000000004', 'completed'),
+    ('d1b2c3d4-0000-4000-8000-000000000005', 'renter1@abangers.test',
+     'a1b2c3d4-0000-4000-8000-000000000005', 'cancelled')
 ) as v (id, renter_email, listing_id, status)
 join auth.users as u on u.email = v.renter_email
 on conflict (id) do update

@@ -26,6 +26,9 @@ import {
 
 const SEED_RENTER1_BOOKING_ID = "d1b2c3d4-0000-4000-8000-000000000001";
 const SEED_RENTER2_BOOKING_ID = "d1b2c3d4-0000-4000-8000-000000000002";
+const SEED_LANDLORD1_RESERVED_ID = "d1b2c3d4-0000-4000-8000-000000000003";
+const SEED_COMPLETED_BOOKING_ID = "d1b2c3d4-0000-4000-8000-000000000004";
+const SEED_CANCELLED_BOOKING_ID = "d1b2c3d4-0000-4000-8000-000000000005";
 
 describe("Renter Management RLS (#285)", () => {
   let landlord1: SeedUser;
@@ -50,7 +53,10 @@ describe("Renter Management RLS (#285)", () => {
 
     const tenantIds = result.tenants.map((t) => t.id);
     expect(tenantIds).toContain(SEED_RENTER1_BOOKING_ID);
+    expect(tenantIds).toContain(SEED_LANDLORD1_RESERVED_ID);
     expect(tenantIds).not.toContain(SEED_RENTER2_BOOKING_ID);
+    expect(tenantIds).not.toContain(SEED_COMPLETED_BOOKING_ID);
+    expect(tenantIds).not.toContain(SEED_CANCELLED_BOOKING_ID);
 
     const interestedIds = result.interestedRenters.map((r) => r.id);
     expect(interestedIds).toContain(VISIT_REQUEST_IDS.pending);

@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { bookingSchema } from "./booking";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  BOOKING_STATUSES,
+  bookingSchema,
+  bookingStatusSchema,
+} from "./booking";
+
+describe("BOOKING_STATUSES", () => {
+  it("matches 0028's booking stages", () => {
+    expect(BOOKING_STATUSES).toEqual([
+      "reserved",
+      "active",
+      "cancelled",
+      "completed",
+    ]);
+    expect(ACTIVE_BOOKING_STATUSES).toEqual(["reserved", "active"]);
+    expect(bookingStatusSchema.safeParse("confirmed").success).toBe(false);
+    expect(bookingStatusSchema.safeParse("reserved").success).toBe(true);
+  });
+});
 
 describe("bookingSchema", () => {
   it("accepts a valid listing_id UUID", () => {
