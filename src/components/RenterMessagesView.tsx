@@ -1114,7 +1114,7 @@ export default function RenterMessagesView({
             </div>
 
             {/* Empty Chat Space */}
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-8 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto p-8 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
                 <ShieldCheck className="h-7 w-7" />
               </div>
@@ -1361,7 +1361,7 @@ export default function RenterMessagesView({
 
               {/* Right Info Drawer */}
               {isInfoOpen && (
-                <div className="absolute inset-0 z-10 w-full space-y-4 overflow-y-auto bg-white p-4 md:static md:z-auto md:w-72 md:shrink-0 md:border-l md:border-zinc-200 dark:bg-zinc-900 md:dark:border-zinc-800">
+                <div className="absolute inset-0 z-10 w-full space-y-4 overflow-y-auto bg-white p-4 xl:static xl:z-auto xl:w-72 xl:shrink-0 xl:border-l xl:border-zinc-200 dark:bg-zinc-900 xl:dark:border-zinc-800">
                   <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
                     <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
                       Details
