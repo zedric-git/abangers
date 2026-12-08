@@ -1,4 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  bookingStatusSchema,
+  type BookingStatus,
+} from "@/lib/validations/booking";
 import type { Database } from "@/types/database";
 
 export interface RenterBookingListing {
@@ -13,7 +17,7 @@ export interface RenterBookingListing {
 export interface RenterBookingItem {
   id: string;
   listingId: string;
-  status: string;
+  status: BookingStatus;
   statusLabel: string;
   bookedAt: string;
   listing: RenterBookingListing | null;
@@ -22,8 +26,7 @@ export interface RenterBookingItem {
 export type LoadRenterBookingsResult =
   { ok: true; bookings: RenterBookingItem[] } | { ok: false; bookings: [] };
 
-const STATUS_LABELS: Record<string, string> = {
-  confirmed: "Reserved",
+const STATUS_LABELS: Record<BookingStatus, string> = {
   reserved: "Reserved",
   active: "You live here",
   completed: "Completed",
@@ -31,8 +34,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 /** Maps a booking's database status to the renter-facing label (#358). */
-export function bookingStatusLabel(status: string): string {
-  return STATUS_LABELS[status] ?? "Reserved";
+export function bookingStatusLabel(status: BookingStatus): string {
+  return STATUS_LABELS[status];
 }
 
 /**
@@ -73,24 +76,31 @@ export async function loadRenterBookings(
     return { ok: false, bookings: [] };
   }
 
-  const bookings: RenterBookingItem[] = (data ?? []).map((row) => ({
-    id: row.id,
-    listingId: row.listing_id,
-    status: row.status,
-    statusLabel: bookingStatusLabel(row.status),
-    bookedAt: row.created_at,
-    listing: row.listings
-      ? {
-          id: row.listings.id,
-          title: row.listings.title?.trim() || "Listing",
-          address: row.listings.address?.trim() || "",
-          city: row.listings.city?.trim() || null,
-          monthlyRent: row.listings.monthly_rent,
-          coverPhoto:
-            row.listings.cover_image || row.listings.images?.[0] || null,
-        }
-      : null,
-  }));
+  const bookings: RenterBookingItem[] = (data ?? []).map((row) => {
+    const parsedStatus = bookingStatusSchema.safeParse(row.status);
+    const status: BookingStatus = parsedStatus.success
+      ? parsedStatus.data
+      : "reserved";
+
+    return {
+      id: row.id,
+      listingId: row.listing_id,
+      status,
+      statusLabel: bookingStatusLabel(status),
+      bookedAt: row.created_at,
+      listing: row.listings
+        ? {
+            id: row.listings.id,
+            title: row.listings.title?.trim() || "Listing",
+            address: row.listings.address?.trim() || "",
+            city: row.listings.city?.trim() || null,
+            monthlyRent: row.listings.monthly_rent,
+            coverPhoto:
+              row.listings.cover_image || row.listings.images?.[0] || null,
+          }
+        : null,
+    };
+  });
 
   return { ok: true, bookings };
 }

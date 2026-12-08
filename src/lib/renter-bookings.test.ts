@@ -23,7 +23,6 @@ function makeFakeClient(result: FakeBookingsResult) {
 
 describe("bookingStatusLabel", () => {
   it("maps booking statuses to renter-facing labels", () => {
-    expect(bookingStatusLabel("confirmed")).toBe("Reserved");
     expect(bookingStatusLabel("reserved")).toBe("Reserved");
     expect(bookingStatusLabel("active")).toBe("You live here");
     expect(bookingStatusLabel("completed")).toBe("Completed");
@@ -38,7 +37,7 @@ describe("loadRenterBookings", () => {
         {
           id: "booking-1",
           listing_id: "listing-1",
-          status: "confirmed",
+          status: "reserved",
           created_at: "2026-12-07T10:00:00Z",
           listings: {
             id: "listing-1",
@@ -68,7 +67,7 @@ describe("loadRenterBookings", () => {
         {
           id: "booking-3",
           listing_id: "listing-3",
-          status: "confirmed",
+          status: "cancelled",
           created_at: "2026-12-05T08:00:00Z",
           listings: null,
         },
@@ -87,7 +86,7 @@ describe("loadRenterBookings", () => {
         {
           id: "booking-1",
           listingId: "listing-1",
-          status: "confirmed",
+          status: "reserved",
           statusLabel: "Reserved",
           bookedAt: "2026-12-07T10:00:00Z",
           listing: {
@@ -117,8 +116,8 @@ describe("loadRenterBookings", () => {
         {
           id: "booking-3",
           listingId: "listing-3",
-          status: "confirmed",
-          statusLabel: "Reserved",
+          status: "cancelled",
+          statusLabel: "Cancelled",
           bookedAt: "2026-12-05T08:00:00Z",
           listing: null,
         },
