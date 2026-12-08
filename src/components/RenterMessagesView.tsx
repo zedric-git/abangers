@@ -217,7 +217,7 @@ export default function RenterMessagesView({
   const [deleteModalConv, setDeleteModalConv] =
     useState<ConversationItem | null>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesListRef = useRef<HTMLDivElement>(null);
   const activeConvIdRef = useRef<string | null>(activeConvId);
   const conversationsRef = useRef(conversations);
 
@@ -367,9 +367,15 @@ export default function RenterMessagesView({
     return () => window.removeEventListener("click", handleClose);
   }, []);
 
-  // Scroll to bottom on new messages
+  // Scroll only the message list to the bottom on new messages (#367)
+  // Using list.scrollTo instead of scrollIntoView prevents scrolling ancestor
+  // containers (like the dashboard shell on shorter viewports) and pushing the
+  // chat header off-screen.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const list = messagesListRef.current;
+    if (list) {
+      list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+    }
   }, [conversations, activeConvId, newThreadListing]);
 
   const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
@@ -922,15 +928,15 @@ export default function RenterMessagesView({
   const hasNoConversations = visibleConversations.length === 0;
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] w-full overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
       {/* ── Left Column: Conversation List ──────────────────────────── */}
       <div
-        className={`flex w-full flex-col border-r border-zinc-200 bg-zinc-50/50 md:w-80 md:shrink-0 lg:w-96 dark:border-zinc-800 dark:bg-zinc-900/50 ${
+        className={`flex min-h-0 w-full flex-col border-r border-zinc-200 bg-zinc-50/50 md:w-80 md:shrink-0 lg:w-96 dark:border-zinc-800 dark:bg-zinc-900/50 ${
           activeConvId || isNewThread ? "hidden md:flex" : "flex"
         }`}
       >
         {/* Header & Search */}
-        <div className="space-y-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="shrink-0 space-y-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
@@ -1056,15 +1062,15 @@ export default function RenterMessagesView({
 
       {/* ── Right Column: Chat Thread ────────────────────────────────── */}
       <div
-        className={`flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-900 ${
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-900 ${
           !activeConvId && !isNewThread ? "hidden md:flex" : "flex"
         }`}
       >
         {isNewThread && newThreadListing ? (
           /* New Thread Composer */
-          <div className="flex flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -1088,7 +1094,7 @@ export default function RenterMessagesView({
             </div>
 
             {/* Listing Context Pill */}
-            <div className="border-b border-zinc-100 bg-purple-50/50 p-4 dark:border-zinc-800 dark:bg-purple-950/10">
+            <div className="shrink-0 border-b border-zinc-100 bg-purple-50/50 p-4 dark:border-zinc-800 dark:bg-purple-950/10">
               <div className="flex items-center gap-3 rounded-2xl border border-purple-200/60 bg-white p-3 shadow-2xs dark:border-purple-900/40 dark:bg-zinc-900">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
                   <Building className="h-6 w-6" />
@@ -1108,7 +1114,7 @@ export default function RenterMessagesView({
             </div>
 
             {/* Empty Chat Space */}
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-8 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
                 <ShieldCheck className="h-7 w-7" />
               </div>
@@ -1122,7 +1128,7 @@ export default function RenterMessagesView({
             </div>
 
             {/* Message Input Form */}
-            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
               <form
                 onSubmit={handleSendMessage}
                 className="flex items-center gap-2"
@@ -1133,12 +1139,12 @@ export default function RenterMessagesView({
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Type your message..."
                   disabled={isSending}
-                  className="h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="h-9 min-w-0 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
                   disabled={!inputText.trim() || isSending}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />
                 </button>
@@ -1147,9 +1153,9 @@ export default function RenterMessagesView({
           </div>
         ) : activeConv ? (
           /* Active Thread */
-          <div className="flex flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -1193,7 +1199,7 @@ export default function RenterMessagesView({
 
             {/* Notice Banner */}
             {displayNotice && (
-              <div className="flex items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="flex shrink-0 items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>{displayNotice}</span>
@@ -1209,8 +1215,11 @@ export default function RenterMessagesView({
             )}
 
             {/* Chat Body & Messages */}
-            <div className="flex flex-1 overflow-hidden">
-              <div className="flex flex-1 flex-col space-y-4 overflow-y-auto p-4">
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              <div
+                ref={messagesListRef}
+                className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto p-4"
+              >
                 {activeConv.messages.length === 0 ? (
                   <div className="m-auto text-center text-xs text-zinc-400">
                     No messages in this conversation yet.
@@ -1348,12 +1357,11 @@ export default function RenterMessagesView({
                     );
                   })
                 )}
-                <div ref={messagesEndRef} />
               </div>
 
               {/* Right Info Drawer */}
               {isInfoOpen && (
-                <div className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="absolute inset-0 z-10 w-full space-y-4 overflow-y-auto bg-white p-4 md:static md:z-auto md:w-72 md:shrink-0 md:border-l md:border-zinc-200 dark:bg-zinc-900 md:dark:border-zinc-800">
                   <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
                     <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
                       Details
@@ -1420,7 +1428,7 @@ export default function RenterMessagesView({
             </div>
 
             {/* Input Form */}
-            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
               {/* Attachment Preview */}
               {selectedFile && (
                 <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
@@ -1492,12 +1500,12 @@ export default function RenterMessagesView({
                       : "Type your message..."
                   }
                   disabled={isSending}
-                  className="h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="h-9 min-w-0 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
                   disabled={(!inputText.trim() && !selectedFile) || isSending}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />
                 </button>
