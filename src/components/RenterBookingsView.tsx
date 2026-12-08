@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
@@ -96,7 +97,6 @@ export default function RenterBookingsView({
   );
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const keepBtnRef = useRef<HTMLButtonElement>(null);
 
   const tabCounts = useMemo(
     () => ({
@@ -179,7 +179,7 @@ export default function RenterBookingsView({
           <div
             role="tablist"
             aria-label="Booking statuses"
-            className="grid grid-cols-3 gap-2 sm:max-w-lg"
+            className="flex flex-wrap gap-2"
           >
             {RENTER_BOOKING_TABS.map((tab) => {
               const isSelected = activeTab === tab.id;
@@ -192,7 +192,7 @@ export default function RenterBookingsView({
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition-all ${
+                  className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-semibold transition-all ${
                     isSelected
                       ? "bg-purple-600 text-white shadow-xs"
                       : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
@@ -418,13 +418,7 @@ export default function RenterBookingsView({
           }
         }}
       >
-        <AlertDialogContent
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            keepBtnRef.current?.focus();
-          }}
-          className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900"
-        >
+        <AlertDialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900">
           {pendingCancel && (
             <>
               <div className="flex items-start gap-3">
@@ -458,18 +452,13 @@ export default function RenterBookingsView({
               )}
 
               <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  ref={keepBtnRef}
-                  type="button"
+                <AlertDialogCancel
+                  variant="ghost"
                   disabled={saving}
-                  onClick={() => {
-                    setPendingCancel(null);
-                    setActionError(null);
-                  }}
                   className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
                   Keep Reservation
-                </button>
+                </AlertDialogCancel>
                 <button
                   type="button"
                   disabled={saving}
