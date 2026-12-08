@@ -627,7 +627,27 @@ export default function DashboardSidebar({
           normal block flow a button only grows to fit its content, which
           made their hover shades shorter than Profile's / My Listings'.
         */}
-        <nav className="flex flex-1 flex-col justify-between pt-5 pr-0 pb-5 pl-3.5">
+        {/*
+          Scrolls when the window is shorter than the rows (#368). The
+          sidebar needs about 583px for the renter's rows; on a shorter
+          window (a laptop at 125% scaling, a phone turned sideways) Log Out
+          used to sit below the screen with no way to reach it, because the
+          dashboard shell is h-dvh + overflow-hidden.
+            - min-h-0: lets the nav shrink below its rows' height inside the
+              flex-col <aside>, so overflow-y-auto has something to scroll.
+            - -mr-[2px] pr-[2px]: the active tab is 2px wider than the nav
+              (-mr-[2px] on it) so it overlaps <main> and no seam shows. A
+              scrolling box clips whatever is past its padding box, so the
+              nav reaches 2px into <main> and the tab's extra 2px land in
+              that padding. The content box, and so every row, stays put.
+            - overflow-x-hidden: overflow-y-auto makes x clip anyway; this
+              just says so, and stops sideways scrolling.
+            - No visible scrollbar (like ProfileSetupModal): on Windows it
+              takes ~10px of width, which would pull the active tab away
+              from <main>. The half-cut row at the bottom shows there's more,
+              and the mouse wheel, touchpad, touch and Tab all scroll it.
+        */}
+        <nav className="-mr-[2px] flex min-h-0 flex-1 [scrollbar-width:none] flex-col justify-between overflow-x-hidden overflow-y-auto pt-5 pr-[2px] pb-5 pl-3.5 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex flex-col gap-1.5">
             {topItems.map((item, index) =>
               renderDesktopItem(item, index, isCollapsed),
