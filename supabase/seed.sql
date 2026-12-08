@@ -26,12 +26,26 @@
 --
 -- IDEMPOTENT: safe to run as many times as you like. Running it again
 -- does NOT create duplicates — it brings the seed accounts and listings
--- back to exactly what's written below (resetting passwords, names,
--- roles, landlord profiles, verifications, listing details, visit
--- hours, visit requests and bookings). Anything NOT in this file (e.g. accounts you created by
+-- back to exactly what's written below (resetting names, roles, landlord
+-- profiles, verifications, listing details, visit hours, visit requests
+-- and bookings). Anything NOT in this file (e.g. accounts you created by
 -- signing up in the app) is left alone.
 --
--- TEST ACCOUNTS — every account uses the same password: Abangers123!
+-- TEST ACCOUNTS — every account uses the same password, SEED_PASSWORD
+-- (#319). It's never written in this repo: the repo is public, and the
+-- admin account can open every landlord's ID photos. The PM keeps it in
+-- the shared-db environment's secrets on GitHub and sends it to the team,
+-- who put it in their .env.local (see .env.example).
+--
+-- THIS FILE NEVER SETS IT. A new seed account gets a random password
+-- nobody knows, and an existing one keeps the password it has, so no
+-- run of this file can bring back an old password.
+-- supabase/set-seed-password.sql sets it, and CI runs that: on every PR
+-- with a password it makes up for the run, and on the shared project
+-- after every database merge with the SEED_PASSWORD secret. So after
+-- `npx supabase db reset --linked`, nobody can log in as a seed account
+-- until the PM runs the CI workflow on dev with "apply" ticked.
+--
 --   landlord1@abangers.test   Maria Santos      (landlord, verified)
 --   landlord2@abangers.test   Jun Dela Cruz     (landlord, NOT verified)
 --   landlord3@abangers.test   Rosa Villanueva   (landlord, verification
@@ -85,6 +99,10 @@ begin
     if user_id is null then
       -- New account. The empty-string token columns matter: Supabase Auth
       -- errors on login ("converting NULL to string") if they're NULL.
+      --
+      -- Its password is 32 random bytes that nobody ever sees, so nobody
+      -- can log in as it until supabase/set-seed-password.sql sets the
+      -- real one (#319, see the header).
       user_id := gen_random_uuid();
 
       insert into auth.users (
@@ -94,7 +112,11 @@ begin
         confirmation_token, recovery_token, email_change_token_new, email_change
       ) values (
         '00000000-0000-0000-0000-000000000000', user_id, 'authenticated', 'authenticated',
-        acct.email, extensions.crypt('Abangers123!', extensions.gen_salt('bf')),
+        acct.email,
+        extensions.crypt(
+          encode(extensions.gen_random_bytes(32), 'hex'),
+          extensions.gen_salt('bf')
+        ),
         now(),
         '{"provider": "email", "providers": ["email"]}',
         jsonb_build_object('full_name', acct.full_name, 'role', acct.role),
@@ -102,10 +124,10 @@ begin
         '', '', '', ''
       );
     else
-      -- Existing account: reset it back to the seed state.
+      -- Existing account: reset it back to the seed state, except its
+      -- password, which stays as it is (#319, see the header).
       update auth.users
-      set encrypted_password = extensions.crypt('Abangers123!', extensions.gen_salt('bf')),
-          email_confirmed_at = coalesce(email_confirmed_at, now()),
+      set email_confirmed_at = coalesce(email_confirmed_at, now()),
           raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
                                || jsonb_build_object('full_name', acct.full_name, 'role', acct.role),
           updated_at = now()

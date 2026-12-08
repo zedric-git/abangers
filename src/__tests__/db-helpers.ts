@@ -7,8 +7,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-// Dev-only seed credentials, already public in supabase/seed.sql.
-export const SEED_PASSWORD = "Abangers123!";
+// The seed accounts (supabase/seed.sql). Their password comes from
+// SEED_PASSWORD: see seedPassword() below.
 export const LANDLORD_A_EMAIL = "landlord1@abangers.test";
 export const LANDLORD_B_EMAIL = "landlord2@abangers.test";
 export const LANDLORD_C_EMAIL = "landlord3@abangers.test";
@@ -73,16 +73,31 @@ export function newClient(): SupabaseClient {
   });
 }
 
+/**
+ * The seed accounts' password (#319). It's never written in the repo: CI
+ * sets SEED_PASSWORD for each run, and by hand it comes from .env.local
+ * (vitest.config.ts loads it). Ask the PM for it.
+ */
+function seedPassword(): string {
+  const password = process.env.SEED_PASSWORD;
+  if (!password) {
+    throw new Error(
+      "Missing SEED_PASSWORD, the seed accounts' password. Ask the PM for it and add it to .env.local (see .env.example).",
+    );
+  }
+  return password;
+}
+
 /** Signs in as a seed account and returns its client + user id. */
 export async function signedInAs(email: string) {
   const client = newClient();
   const { data, error } = await client.auth.signInWithPassword({
     email,
-    password: SEED_PASSWORD,
+    password: seedPassword(),
   });
   if (error || !data.user) {
     throw new Error(
-      `Couldn't sign in as ${email} (${error?.message}). Is the seed data loaded? Run: npm run db:seed`,
+      `Couldn't sign in as ${email} (${error?.message}). Is the seed data loaded (npm run db:seed), and is SEED_PASSWORD the PM's current one?`,
     );
   }
   return { client, userId: data.user.id };

@@ -425,6 +425,8 @@ In Claude Code, `/start-task` walks through all of this.
    - `src/lib/validations/` — Zod schemas
    - `supabase/migrations/` — SQL migrations, sequentially numbered
    - `supabase/seed.sql` — dev test accounts + sample listings
+   - `supabase/set-seed-password.sql` — sets the seed accounts'
+     password from `SEED_PASSWORD` (CI only, #319)
    - `supabase/seed-storage.mjs` + `supabase/seed-storage/` — uploads
      the seed data's sample files (placeholder ID photos) to Storage
    - `supabase/config.toml` — settings for CI's throwaway Supabase only
@@ -524,10 +526,11 @@ next sprint instead of forcing the merge.
     checks the types (see "The database schema is the source of truth
     for types").
   - After a PR that changes `supabase/migrations/`, `seed.sql`,
-    `seed-storage.mjs` or `seed-storage/` merges into `dev`, the
-    `apply-database` job applies it to the shared project, one run at a
-    time and only once `checks` and `database` passed on that commit:
-    `db push --dry-run`, then `db push`, the seed and `test:db`. It
+    `set-seed-password.sql`, `seed-storage.mjs` or `seed-storage/`
+    merges into `dev`, the `apply-database` job applies it to the shared
+    project, one run at a time and only once `checks` and `database`
+    passed on that commit: `db push --dry-run`, then `db push`, the seed
+    (and the seed accounts' password), and `test:db`. It
     comments on the merged PR with what was applied, and @-mentions the
     team, or with which step failed and what to do next. (Who it
     mentions is the `TEAM` line in `.github/workflows/ci.yml`: update it
@@ -551,8 +554,10 @@ next sprint instead of forcing the merge.
   1. **The environment:** deployment branch `dev` only (set that before
      adding secrets), with the secrets `SUPABASE_DB_PASSWORD` (the
      database password; the job connects with `--db-url`, built from
-     `supabase/.temp/pooler-url`, so it needs no personal access token)
-     and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+     `supabase/.temp/pooler-url`, so it needs no personal access token),
+     `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SEED_PASSWORD` (the seed
+     accounts' password, at least 16 characters: see "The seed accounts'
+     password" below).
   2. **The types bot:** `abangers-types-bot`, a GitHub App on the PM's
      account (Settings → Developer settings → GitHub Apps) that can only
      write this repo's contents. Its `DB_BOT_APP_ID` (a variable) and
@@ -566,15 +571,31 @@ next sprint instead of forcing the merge.
 - **`npx supabase db reset --linked` wipes the shared database for the
   whole team** (all accounts and listings), then re-applies migrations
   and runs `supabase/seed.sql` (run `npm run db:seed` after it for the
-  sample files). Never run it without asking the team first.
+  sample files). Nobody can log in as a seed account afterwards until
+  the PM runs the CI workflow on `dev` with "apply" ticked, which sets
+  their password again (#319). Never run it without asking the team
+  first.
 - **`supabase/seed.sql` must stay idempotent** (safe to re-run with
   `npm run db:seed`): CI runs it twice on every PR, and again on the
   shared project after every database merge. Seed accounts are matched
   by email and seed listings by fixed UUID, with
   `on conflict ... do update`. Follow that
   pattern for any new seed data — no plain `INSERT`s that duplicate on
-  a second run. Seed credentials are dev-only; the shared password is in
-  the file header.
+  a second run.
+- **The seed accounts' password is never in the repo (#319).** The repo
+  is public, and the seed admin can open every landlord's ID photos. The
+  password is `SEED_PASSWORD`: the PM keeps it in the `shared-db`
+  environment's secrets and sends it to the team privately, and everyone
+  puts it in `.env.local` (see `.env.example`). Never write it in a file,
+  an issue, a PR or an AI chat. `seed.sql` never sets it: a new seed
+  account gets a random password nobody knows, and an existing one keeps
+  its password, so no seed run can bring an old one back.
+  `supabase/set-seed-password.sql` sets it (psql only), and CI runs it:
+  the `database` job with a random password of its own on every PR (so
+  PRs need no secret), and `apply-database` with the secret after the
+  seed. To change it, update the secret, run the CI workflow on `dev`
+  with "apply" ticked, then send the new one to the team. The app never
+  reads it, so it never goes into a deployment's settings.
 - **Seed landlords: landlord1 is verified, landlord2 isn't, landlord3
   is waiting for review** (#206, #255). All three have a complete
   profile; landlord1 also has an approved verification with sample ID
@@ -592,7 +613,8 @@ next sprint instead of forcing the merge.
   description reset to `null` on every run) for testing S3-11 (#275,
   #251). SQL can't upload files, so
   `npm run db:seed` runs `supabase/seed-storage.mjs` after `seed.sql`. It
-  signs in as the seed landlords with the anon key (needs `.env.local`),
+  signs in as the seed landlords with the anon key (needs `.env.local`,
+  with `SEED_PASSWORD`),
   uploads landlord1's and landlord3's sample ID photos and landlord1's
   and landlord2's sample listing photo (to
   `<landlord id>/seed/listing-sample.jpg`), and sets that photo as the
@@ -685,8 +707,9 @@ entry in the PR that closes it.
 - `npm run test:db` — tests against a real Supabase (`*.db.test.ts`),
   e.g. the listings RLS test. CI runs them on every PR (on its
   throwaway Supabase) and on the shared project after every database
-  merge. Run by hand, they use `.env.local` and the seed data, so they
-  hit the **shared** project. Any new table's RLS policies should get a
+  merge. Run by hand, they use `.env.local` (with `SEED_PASSWORD`) and
+  the seed data, so they hit the **shared** project. Any new table's RLS
+  policies should get a
   test here; DB tests must leave shared data unchanged. The files run
   one at a time (`singleFork` in `vitest.config.ts`, #311): some tests
   change a seed row for a moment and put it back in a `finally`, and
@@ -713,9 +736,10 @@ entry in the PR that closes it.
 - `npm run db:seed` — load test accounts + sample listings from
   `supabase/seed.sql` into the linked project, then upload the seed
   verifications' and listings' sample files (`supabase/seed-storage.mjs`,
-  needs `.env.local`); safe to re-run. CI already runs it after every
-  database merge; run it yourself only to reset seed data you changed
-  while testing.
+  needs `.env.local` with `SEED_PASSWORD`); safe to re-run. It doesn't
+  change the seed accounts' password (#319). CI already runs it after
+  every database merge; run it yourself only to reset seed data you
+  changed while testing.
 
 ## Agent guardrails (Claude Code)
 

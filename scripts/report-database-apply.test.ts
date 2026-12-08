@@ -34,6 +34,7 @@ describe("buildReport", () => {
     expect(report).toContain(SUCCESS.team);
     expect(report).toContain("git pull origin dev");
     expect(report).toContain(SUCCESS.runUrl);
+    expect(report).toContain("`SEED_PASSWORD` secret");
     expect(report).not.toContain("earlier merge");
   });
 
@@ -70,6 +71,9 @@ describe("buildReport", () => {
       withOutcomes({ connect: "failure", pending: "skipped" }),
     );
     expect(report).toContain("SUPABASE_DB_PASSWORD");
+    expect(report).toContain("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    // The seed accounts' password (#319).
+    expect(report).toContain("SEED_PASSWORD");
     expect(report).toContain("shared-db");
   });
 
@@ -142,6 +146,34 @@ describe("buildReport", () => {
     expect(report).toContain(SUCCESS.pm);
   });
 
+  it("asks for a fix to the seed when the seed fails", () => {
+    const report = buildReport({
+      ...withOutcomes({ seed: "failure", tests: "skipped" }),
+      logs: {
+        ...SUCCESS.logs,
+        seed: 'ERROR:  insert or update on table "bookings" violates foreign key constraint',
+      },
+    });
+    expect(report).toContain("the seed failed");
+    expect(report).toContain("violates foreign key constraint");
+    expect(report).toContain("Fix `supabase/seed.sql`");
+    expect(report).toContain(SUCCESS.team);
+  });
+
+  it("asks for a longer SEED_PASSWORD secret when set-seed-password.sql refuses it", () => {
+    const report = buildReport({
+      ...withOutcomes({ seed: "failure", tests: "skipped" }),
+      logs: {
+        ...SUCCESS.logs,
+        seed: "ERROR:  SEED_PASSWORD must be set and at least 16 characters long (it has 9).",
+      },
+    });
+    expect(report).toContain("the seed failed");
+    expect(report).toContain("`SEED_PASSWORD` secret is too short");
+    expect(report).not.toContain("Fix `supabase/seed.sql`");
+    expect(report).toContain(SUCCESS.pm);
+  });
+
   it("tells the team the database changed even when the DB tests failed", () => {
     const report = buildReport({
       ...withOutcomes({ tests: "failure" }),
@@ -162,7 +194,7 @@ describe("buildReport", () => {
       logs: {
         ...SUCCESS.logs,
         tests:
-          " FAIL  src/__tests__/rls-profiles.db.test.ts > profiles role lock\nError: Couldn't sign in as renter1@abangers.test (Request rate limit reached). Is the seed data loaded? Run: npm run db:seed",
+          " FAIL  src/__tests__/rls-profiles.db.test.ts > profiles role lock\nError: Couldn't sign in as renter1@abangers.test (Request rate limit reached). Is the seed data loaded (npm run db:seed), and is SEED_PASSWORD the PM's current one?",
       },
     });
     expect(report).toContain("Authentication → Rate Limits");

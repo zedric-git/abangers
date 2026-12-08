@@ -16,12 +16,13 @@
 //      chat-attachments bucket (0023, #329).
 //
 // HOW TO RUN: `npm run db:seed` runs this right after seed.sql. On its
-// own: `node supabase/seed-storage.mjs`. It needs NEXT_PUBLIC_SUPABASE_URL
-// and NEXT_PUBLIC_SUPABASE_ANON_KEY, from .env.local (read automatically,
-// like `next dev` does) or from the environment. CI runs it too
-// (.github/workflows/ci.yml, #258): twice on every PR, against its
-// throwaway Supabase, and on the shared project after every database
-// merge, with those two variables set for the run.
+// own: `node supabase/seed-storage.mjs`. It needs NEXT_PUBLIC_SUPABASE_URL,
+// NEXT_PUBLIC_SUPABASE_ANON_KEY and SEED_PASSWORD (the seed accounts'
+// password, which is never in the repo: ask the PM, #319), from
+// .env.local (read automatically, like `next dev` does) or from the
+// environment. CI runs it too (.github/workflows/ci.yml, #258): twice on
+// every PR, against its throwaway Supabase, and on the shared project
+// after every database merge, with those three variables set for the run.
 //
 // NO SERVICE KEY: it signs in as each seed landlord with the anon key,
 // like the app does, so every upload and update goes through the
@@ -51,11 +52,11 @@ const LISTING_PHOTOS_BUCKET = "listing-photos";
 const LANDLORD1_SUBMISSION_ID = "b1b2c3d4-0000-4000-8000-000000000001";
 const LANDLORD3_SUBMISSION_ID = "b1b2c3d4-0000-4000-8000-000000000002";
 
-// Dev-only seed credentials, already public in supabase/seed.sql.
+// The seed accounts (supabase/seed.sql). Their password comes from
+// SEED_PASSWORD, below.
 const LANDLORD1_EMAIL = "landlord1@abangers.test";
 const LANDLORD2_EMAIL = "landlord2@abangers.test";
 const LANDLORD3_EMAIL = "landlord3@abangers.test";
-const PASSWORD = "Abangers123!";
 
 // Each seed landlord's listings: the fixed ids in seed.sql, section 4.
 const SEED_LISTING_IDS = {
@@ -96,6 +97,14 @@ if (!url || !anonKey) {
   );
 }
 
+// The seed accounts' password: never written in the repo (#319).
+const password = process.env.SEED_PASSWORD;
+if (!password) {
+  fail(
+    "missing SEED_PASSWORD, the seed accounts' password. Ask the PM for it and add it to .env.local (see .env.example).",
+  );
+}
+
 // One client per landlord, so each one's uploads and updates run as them.
 // There's no signOut() at the end: its default scope is "global", which
 // would also log that seed account out of every browser using it.
@@ -106,11 +115,11 @@ async function signInAs(email) {
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
-    password: PASSWORD,
+    password,
   });
   if (error) {
     fail(
-      `couldn't sign in as ${email} (${error.message}). Load seed.sql first: npm run db:seed`,
+      `couldn't sign in as ${email} (${error.message}). Load seed.sql first (npm run db:seed), and check SEED_PASSWORD is the PM's current one.`,
     );
   }
 

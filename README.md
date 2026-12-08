@@ -42,8 +42,10 @@ You need **Node.js 22+** (CI uses 22 — see `.nvmrc`) and **npm**.
    cp .env.example .env.local
    ```
 
-   Paste the two values from step 2 into `.env.local`. It's gitignored —
-   never commit real keys.
+   Paste the two values from step 2 into `.env.local`. Also ask the PM
+   for the seed accounts' password and put it in `SEED_PASSWORD` (see
+   "Test accounts" below). `.env.local` is gitignored — never commit
+   real keys.
 
 4. **Link the Supabase CLI.** The CLI is a project devDependency (not a
    global install), so always prefix it with `npx`:
@@ -72,8 +74,11 @@ migrations yourself: CI does it after your PR merges (see below).
 ## Test accounts
 
 `supabase/seed.sql` creates these accounts (already confirmed, ready to
-log in). They all share one password — it's in the header comment of
-`supabase/seed.sql`.
+log in). They all share one password, which the PM sends you privately:
+put it in `.env.local` as `SEED_PASSWORD`. It's never written in this
+repo, because the repo is public and the admin account can open every
+landlord's ID photos (#319), so never put it in a file, an issue, a PR
+or an AI chat.
 
 | Email                     | Name            | Role     | Listings | Verified           |
 | ------------------------- | --------------- | -------- | -------- | ------------------ |
@@ -93,9 +98,10 @@ the admin account only comes from the seed (or SQL).
 
 If the seed data gets messed up, run `npm run db:seed` — it's safe to
 re-run and puts the seed accounts, listings and verifications back
-without touching anything else. It also uploads the seed verifications'
-sample ID photos, so it needs `.env.local`. CI also re-runs it after
-every PR that changes the database.
+without touching anything else (the accounts keep their password). It
+also uploads the seed verifications' sample ID photos, signing in as the
+seed landlords, so it needs `.env.local` with `SEED_PASSWORD`. CI also
+re-runs it after every PR that changes the database.
 
 ## Everyday commands
 
@@ -120,8 +126,10 @@ happens for you on `git commit`.
 > [!WARNING]
 > `npx supabase db reset --linked` **wipes the shared database for the
 > whole team** — every account and listing, not just yours — then
-> re-runs migrations and the seed. Ask in the group chat before running
-> it.
+> re-runs migrations and the seed. Nobody can log in as a test account
+> afterwards until the PM runs the CI workflow on `dev` with "apply"
+> ticked, which sets their password again. Ask in the group chat before
+> running it.
 
 ## How we work
 
@@ -217,6 +225,7 @@ src/
 supabase/
   migrations/              SQL migrations, applied in order (0001, 0002, ...)
   seed.sql                 test accounts + sample listings
+  set-seed-password.sql    sets the test accounts' password (CI only)
   seed-storage.mjs         uploads the seed's sample files (seed-storage/)
   config.toml              settings for CI's throwaway Supabase only
 scripts/                   repo checks run by `npm run check` and CI, and

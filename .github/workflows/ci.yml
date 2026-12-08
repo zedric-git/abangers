@@ -96,8 +96,9 @@ jobs:
       # "true" when src/types/database.ts doesn't match the migrations:
       # database-types then commits the new file to the PR's branch.
       types-changed: ${{ steps.types.outputs.changed }}
-      # "true" when this push changed a migration or the seed (always, for
-      # "Run workflow"): apply-database then applies it, on dev.
+      # "true" when this push changed a migration, the seed or the seed
+      # password step (always, for "Run workflow"): apply-database then
+      # applies it, on dev.
       database-changed: ${{ steps.changes.outputs.database }}
     steps:
       - uses: actions/checkout@v4
@@ -115,7 +116,8 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
             ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- supabase/migrations \
-              supabase/seed.sql supabase/seed-storage.mjs supabase/seed-storage; then
+              supabase/seed.sql supabase/set-seed-password.sql \
+              supabase/seed-storage.mjs supabase/seed-storage; then
             echo "database=true" >> "$GITHUB_OUTPUT"
           else
             echo "database=false" >> "$GITHUB_OUTPUT"
@@ -141,6 +143,19 @@ jobs:
           jq -r '"NEXT_PUBLIC_SUPABASE_URL=\(.API_URL)",
             "NEXT_PUBLIC_SUPABASE_ANON_KEY=\(.ANON_KEY)",
             "LOCAL_DB_URL=\(.DB_URL)"' "$RUNNER_TEMP/supabase-status.json" >> "$GITHUB_ENV"
+
+      # The seed gives new accounts a random password nobody knows (#319),
+      # so this run makes up a password of its own and sets it, the way
+      # apply-database sets the SEED_PASSWORD secret on the shared project.
+      # So a PR needs no secret. seed-storage.mjs and the DB tests read it
+      # from SEED_PASSWORD, and the seed's second run below must leave it
+      # alone, or they can't sign in.
+      - name: Give the seed accounts this run's password
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "SEED_PASSWORD=$password" >> "$GITHUB_ENV"
+          SEED_PASSWORD="$password" psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/set-seed-password.sql
 
       # Regenerates src/types/database.ts from this database (see
       # scripts/db-types.mjs) and compares it with the committed file.
@@ -271,9 +286,9 @@ jobs:
   # Runs on dev only, and only once checks and database passed on the
   # same commit (otherwise it reports that and stops):
   # - after a push (a merge) that changed supabase/migrations/,
-  #   supabase/seed.sql, supabase/seed-storage.mjs or
-  #   supabase/seed-storage/, while the repo variable DB_AUTO_APPLY is
-  #   "true" (the off switch);
+  #   supabase/seed.sql, supabase/set-seed-password.sql,
+  #   supabase/seed-storage.mjs or supabase/seed-storage/, while the repo
+  #   variable DB_AUTO_APPLY is "true" (the off switch);
   # - from "Run workflow" on the Actions tab: a dry run that only reads,
   #   unless "apply" is ticked.
   apply-database:
@@ -286,9 +301,9 @@ jobs:
           needs.database.outputs.database-changed == 'true' &&
           vars.DB_AUTO_APPLY == 'true'))
     runs-on: ubuntu-latest
-    # Holds the shared project's database password and anon key. GitHub
-    # only lets jobs on dev use it, so a PR's workflow (even from a fork)
-    # can never read them.
+    # Holds the shared project's database password and anon key, and the
+    # seed accounts' password. GitHub only lets jobs on dev use it, so a
+    # PR's workflow (even from a fork) can never read them.
     environment: shared-db
     # One at a time: two runs must never push to the shared database at
     # once. A newer run waits for the one in progress.
@@ -333,14 +348,17 @@ jobs:
       # The session pooler's connection string, which `supabase link`
       # saved in supabase/.temp/pooler-url (committed), with the password
       # added. With --db-url the CLI needs no personal access token.
+      # Also checks the SEED_PASSWORD secret is there (#319): the seed step
+      # and the DB tests need it, and failing here changes nothing.
       - name: Connect to the shared project
         id: connect
         env:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
         run: |
-          if [ -z "$DB_PASSWORD" ] || [ -z "$ANON_KEY" ]; then
-            echo "::error::The shared-db environment is missing the SUPABASE_DB_PASSWORD or NEXT_PUBLIC_SUPABASE_ANON_KEY secret (AGENTS.md, \"Database (Supabase)\")."
+          if [ -z "$DB_PASSWORD" ] || [ -z "$ANON_KEY" ] || [ -z "$SEED_PASSWORD" ]; then
+            echo "::error::The shared-db environment is missing the SUPABASE_DB_PASSWORD, NEXT_PUBLIC_SUPABASE_ANON_KEY or SEED_PASSWORD secret (AGENTS.md, \"Database (Supabase)\")."
             exit 1
           fi
           # Percent-encoded for the URL. Masked too: the logs only hide the
@@ -381,16 +399,26 @@ jobs:
       # file as one prepared statement, which can't hold the seed's many
       # statements, so this uses psql: all of seed.sql in one transaction,
       # stopping at the first error.
+      #
+      # The seed leaves the seed accounts' passwords alone (#319), so
+      # set-seed-password.sql then sets them from the SEED_PASSWORD secret:
+      # that's how a new secret reaches the shared project.
+      # seed-storage.mjs and the DB tests sign in with it.
       - name: Re-run the seed
         id: seed
         if: env.DRY_RUN != 'true'
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
         run: |
           psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f supabase/seed.sql 2>&1 | tee "$RUNNER_TEMP/apply-database/seed.log"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/set-seed-password.sql 2>&1 | tee -a "$RUNNER_TEMP/apply-database/seed.log"
           node supabase/seed-storage.mjs 2>&1 | tee -a "$RUNNER_TEMP/apply-database/seed.log"
 
       - name: DB tests on the shared project
         id: tests
         if: env.DRY_RUN != 'true'
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
         run: npm run test:db 2>&1 | tee "$RUNNER_TEMP/apply-database/tests.log"
 
       # Whatever happened: writes the run's summary, and comments on the

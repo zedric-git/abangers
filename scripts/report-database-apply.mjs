@@ -112,7 +112,7 @@ export function buildReport({
     return [
       "### ⚠️ The shared database wasn't updated",
       "",
-      `${run} couldn't connect: the \`shared-db\` environment is missing its \`SUPABASE_DB_PASSWORD\` or \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` secret. Add it (AGENTS.md, "Database (Supabase)"), then re-run this job.`,
+      `${run} couldn't connect: the \`shared-db\` environment is missing its \`SUPABASE_DB_PASSWORD\`, \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` or \`SEED_PASSWORD\` secret. Add it (AGENTS.md, "Database (Supabase)"), then re-run this job.`,
       "",
       pm,
     ].join("\n");
@@ -176,6 +176,11 @@ export function buildReport({
   }
 
   if (outcomes.seed !== "success") {
+    // set-seed-password.sql refuses a SEED_PASSWORD secret shorter than
+    // 16 characters (#319): that's the secret to fix, not the seed.
+    const fix = logs.seed.includes("SEED_PASSWORD must be")
+      ? `The \`shared-db\` environment's \`SEED_PASSWORD\` secret is too short: \`supabase/set-seed-password.sql\` needs at least 16 characters. Replace the secret, then re-run this job. ${pm}`
+      : `It worked on CI's throwaway database, so the shared project's data is probably the difference. Fix \`supabase/seed.sql\` or \`supabase/seed-storage.mjs\` in a new PR: merging it re-runs this job. ${pm}`;
     return [
       "### ⚠️ Migrations applied, but the seed failed",
       "",
@@ -183,7 +188,7 @@ export function buildReport({
       "",
       details("The log", lastLines(logs.seed, 40)),
       "",
-      `It worked on CI's throwaway database, so the shared project's data is probably the difference. Fix \`supabase/seed.sql\` or \`supabase/seed-storage.mjs\` in a new PR: merging it re-runs this job. ${pm}`,
+      fix,
       "",
       changed,
     ].join("\n");
@@ -229,7 +234,7 @@ export function buildReport({
     `After this merge (${run}):`,
     "",
     `- **Migrations:** ${migrations}`,
-    "- **Seed:** re-ran `supabase/seed.sql` and `supabase/seed-storage.mjs`, so the seed accounts and sample listings are back to their seed state.",
+    "- **Seed:** re-ran `supabase/seed.sql` and `supabase/seed-storage.mjs`, so the seed accounts and sample listings are back to their seed state, and set the seed accounts' password from the `SEED_PASSWORD` secret.",
     "- **DB tests on the shared project:** passed.",
     ...(earlier.length > 0
       ? [
