@@ -44,7 +44,7 @@ function makeFakeClient(
 }
 
 describe("loadLandlordRenters", () => {
-  it("maps reserved and active bookings and active visit requests", async () => {
+  it("splits reserved and active bookings and maps active visit requests", async () => {
     const client = makeFakeClient(
       {
         data: [
@@ -64,6 +64,25 @@ describe("loadLandlordRenters", () => {
               id: "listing-1",
               title: "Santos Boarding House",
               monthly_rent: 5500,
+              landlord_id: "landlord-1",
+            },
+          },
+          {
+            id: "booking-2",
+            listing_id: "listing-2",
+            renter_id: "renter-2",
+            status: "reserved",
+            created_at: "2026-12-02T08:00:00Z",
+            profiles: {
+              id: "renter-2",
+              full_name: "Paolo Garcia",
+              email: "renter2@abangers.test",
+              contact_number: "09295550505",
+            },
+            listings: {
+              id: "listing-2",
+              title: "Lahug Bedspace",
+              monthly_rent: 4500,
               landlord_id: "landlord-1",
             },
           },
@@ -104,9 +123,16 @@ describe("loadLandlordRenters", () => {
     const result = await loadLandlordRenters(client, "landlord-1");
 
     expect(result.ok).toBe(true);
+    expect(result.reservedRenters).toHaveLength(1);
+    expect(result.reservedRenters[0]).toMatchObject({
+      id: "booking-2",
+      status: "reserved",
+      renter: { fullName: "Paolo Garcia" },
+    });
     expect(result.tenants).toHaveLength(1);
     expect(result.tenants[0]).toMatchObject({
       id: "booking-1",
+      status: "active",
       renter: {
         fullName: "Ana Reyes",
         email: "renter1@abangers.test",
@@ -141,6 +167,7 @@ describe("loadLandlordRenters", () => {
 
     const result = await loadLandlordRenters(client, "landlord-1");
     expect(result.ok).toBe(false);
+    expect(result.reservedRenters).toEqual([]);
     expect(result.tenants).toEqual([]);
     expect(result.interestedRenters).toEqual([]);
     expect(result.error?.code).toBe("42501");

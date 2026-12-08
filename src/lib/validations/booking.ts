@@ -23,3 +23,9 @@ export const bookingSchema = z.object({
 });
 
 export type BookingInput = z.infer<typeof bookingSchema>;
+
+export const bookingActionSchema = z.object({
+  bookingId: z.string().uuid("Invalid booking ID."),
+});
+
+export type BookingActionInput = z.infer<typeof bookingActionSchema>;

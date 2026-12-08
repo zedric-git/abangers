@@ -26,6 +26,7 @@ export default async function RenterManagementPage() {
     <>
       <SignedInOnly />
       <LandlordRentersView
+        reservedRenters={result.reservedRenters}
         tenants={result.tenants}
         interestedRenters={result.interestedRenters}
         loadError={!result.ok}
