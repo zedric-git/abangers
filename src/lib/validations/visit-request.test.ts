@@ -200,11 +200,20 @@ describe("matches 0017's CHECK rules", () => {
     return match[1];
   }
 
+  const migration0027 = readFileSync(
+    new URL(
+      "../../../supabase/migrations/0027_visit_no_show_and_unblock.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
   it("has the same statuses", () => {
-    const list = find(
+    const match = migration0027.match(
       /constraint status_is_known check \(\s*status in \(([^)]*)\)/,
     );
-    const statuses = list.split(",").map((s) => s.trim().replace(/'/g, ""));
+    if (!match) throw new Error("status_is_known not in 0027");
+    const statuses = match[1].split(",").map((s) => s.trim().replace(/'/g, ""));
     expect(statuses).toEqual([...VISIT_REQUEST_STATUSES]);
   });
 

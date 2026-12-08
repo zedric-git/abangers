@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/types/database";
-import { createVisitRequest } from "./create-visit-request";
+import {
+  createVisitRequest,
+  getActiveVisitRequestForListing,
+} from "./create-visit-request";
 import * as visitStatus from "./visit-status";
 
 const LISTING_ID = "11111111-1111-4111-8111-111111111111";
@@ -297,5 +300,106 @@ describe("createVisitRequest", () => {
       attendees: 2,
       message: "Looking forward to visiting!",
     });
+  });
+});
+
+interface ActiveVisitRow {
+  id: string;
+  visit_date: string;
+  start_time: string;
+  end_time: string;
+  status: string;
+}
+
+function makeActiveRequestClient(result: {
+  data: ActiveVisitRow[] | null;
+  error: { message: string } | null;
+}) {
+  const orderSecond = vi.fn().mockResolvedValue(result);
+  const orderFirst = vi.fn().mockReturnValue({ order: orderSecond });
+  const inFn = vi.fn().mockReturnValue({ order: orderFirst });
+  const eqListing = vi.fn().mockReturnValue({ in: inFn });
+  const eqRenter = vi.fn().mockReturnValue({ eq: eqListing });
+  const selectFn = vi.fn().mockReturnValue({ eq: eqRenter });
+
+  return {
+    from: vi.fn((table: string) => {
+      if (table === "visit_requests") return { select: selectFn };
+      throw new Error(`Unexpected table: ${table}`);
+    }),
+  } as unknown as SupabaseClient<Database>;
+}
+
+describe("getActiveVisitRequestForListing", () => {
+  const NOW = new Date("2026-12-07T12:00:00+08:00");
+
+  it("returns the unstarted row when a started row is also present", async () => {
+    const startedRow: ActiveVisitRow = {
+      id: "visit-started",
+      visit_date: "2026-12-07",
+      start_time: "10:00:00",
+      end_time: "11:00:00",
+      status: "pending",
+    };
+    const upcomingRow: ActiveVisitRow = {
+      id: "visit-upcoming",
+      visit_date: "2026-12-08",
+      start_time: "14:00:00",
+      end_time: "15:00:00",
+      status: "confirmed",
+    };
+    const client = makeActiveRequestClient({
+      data: [startedRow, upcomingRow],
+      error: null,
+    });
+
+    const res = await getActiveVisitRequestForListing(
+      client,
+      RENTER_ID,
+      LISTING_ID,
+      NOW,
+    );
+
+    expect(res).toEqual(upcomingRow);
+  });
+
+  it("returns null when only started rows are returned", async () => {
+    const client = makeActiveRequestClient({
+      data: [
+        {
+          id: "visit-started",
+          visit_date: "2026-12-07",
+          start_time: "10:00:00",
+          end_time: "11:00:00",
+          status: "pending",
+        },
+      ],
+      error: null,
+    });
+
+    const res = await getActiveVisitRequestForListing(
+      client,
+      RENTER_ID,
+      LISTING_ID,
+      NOW,
+    );
+
+    expect(res).toBeNull();
+  });
+
+  it("returns null when reading active visit requests fails", async () => {
+    const client = makeActiveRequestClient({
+      data: null,
+      error: { message: "connection lost" },
+    });
+
+    const res = await getActiveVisitRequestForListing(
+      client,
+      RENTER_ID,
+      LISTING_ID,
+      NOW,
+    );
+
+    expect(res).toBeNull();
   });
 });

@@ -43,14 +43,16 @@ export interface ActiveVisitRequestSummary {
 }
 
 /**
- * Loads the signed-in renter's active (`pending` or `confirmed`) visit request
- * for `listingId`, if one exists (#108). Returns `null` when none exists or on
- * read error.
+ * Loads the signed-in renter's unstarted active (`pending` or `confirmed`)
+ * visit request for `listingId`, if one exists (#108, #327).
+ * Passed requests no longer block new bookings, so we read all pending/confirmed
+ * rows without `.maybeSingle()` and keep the unstarted one.
  */
 export async function getActiveVisitRequestForListing(
   supabase: SupabaseClient<Database>,
   renterId: string,
   listingId: string,
+  now: Date = new Date(),
 ): Promise<ActiveVisitRequestSummary | null> {
   const { data, error } = await supabase
     .from("visit_requests")
@@ -58,7 +60,8 @@ export async function getActiveVisitRequestForListing(
     .eq("renter_id", renterId)
     .eq("listing_id", listingId)
     .in("status", ["pending", "confirmed"])
-    .maybeSingle();
+    .order("visit_date", { ascending: false })
+    .order("start_time", { ascending: false });
 
   if (error) {
     console.error(
@@ -68,15 +71,19 @@ export async function getActiveVisitRequestForListing(
     return null;
   }
 
-  if (!data) return null;
-  if (data.status !== "pending" && data.status !== "confirmed") return null;
+  const active = (data ?? []).find(
+    (row) =>
+      (row.status === "pending" || row.status === "confirmed") &&
+      !hasVisitStarted(row.visit_date, row.start_time, now),
+  );
+  if (!active) return null;
 
   return {
-    id: data.id,
-    visit_date: data.visit_date,
-    start_time: data.start_time,
-    end_time: data.end_time,
-    status: data.status,
+    id: active.id,
+    visit_date: active.visit_date,
+    start_time: active.start_time,
+    end_time: active.end_time,
+    status: active.status === "confirmed" ? "confirmed" : "pending",
   };
 }
 

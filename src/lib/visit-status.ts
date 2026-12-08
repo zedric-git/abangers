@@ -1,5 +1,5 @@
 export type VisitStatus =
-  "pending" | "confirmed" | "completed" | "declined" | "cancelled";
+  "pending" | "confirmed" | "completed" | "no_show" | "declined" | "cancelled";
 
 export type VisitActorRole = "landlord" | "renter";
 
@@ -55,27 +55,42 @@ export function hasVisitStarted(
 }
 
 /**
+ * Returns true when a pending visit request's start time has already passed on
+ * the Philippine clock ("No response").
+ */
+export function isUnansweredPassedVisit(
+  status: VisitStatus,
+  visitDate: string | Date,
+  startTime?: string,
+  now: Date = new Date(),
+): boolean {
+  return status === "pending" && hasVisitStarted(visitDate, startTime, now);
+}
+
+/**
  * Validates whether a visit request can legally transition from `current` to
- * `next` (matching 0017's trigger).
+ * `next` (matching 0027's trigger).
  *
  * Rules:
- * - Landlord: pending -> confirmed | declined; confirmed -> completed (once started).
+ * - Landlord: pending -> confirmed (before start) | declined; confirmed -> completed | no_show (once started).
  * - Renter: pending | confirmed -> cancelled (before it starts).
- * - Completed, Declined, and Cancelled are terminal states.
+ * - Completed, No-Show, Declined, and Cancelled are terminal states.
  */
 export function canTransitionVisitStatus(
   current: VisitStatus,
   next: VisitStatus,
   role?: VisitActorRole,
+  options?: { hasStarted?: boolean },
 ): boolean {
   if (current === next) return false;
 
   if (role === "landlord") {
     if (current === "pending") {
-      return next === "confirmed" || next === "declined";
+      if (next === "confirmed") return options?.hasStarted !== true;
+      return next === "declined";
     }
     if (current === "confirmed") {
-      return next === "completed";
+      return next === "completed" || next === "no_show";
     }
     return false;
   }
@@ -89,12 +104,12 @@ export function canTransitionVisitStatus(
 
   switch (current) {
     case "pending":
-      return (
-        next === "confirmed" || next === "declined" || next === "cancelled"
-      );
+      if (next === "confirmed") return options?.hasStarted !== true;
+      return next === "declined" || next === "cancelled";
     case "confirmed":
-      return next === "completed" || next === "cancelled";
+      return next === "completed" || next === "no_show" || next === "cancelled";
     case "completed":
+    case "no_show":
     case "declined":
     case "cancelled":
       return false;

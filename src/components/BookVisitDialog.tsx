@@ -218,17 +218,6 @@ export default function BookVisitDialog({
     if (!activeRequest) return null;
     const dateText = formatDateReadable(activeRequest.visit_date);
     const timeText = `${formatTime12h(activeRequest.start_time)} – ${formatTime12h(activeRequest.end_time)}`;
-    const alreadyStarted = hasVisitStarted(
-      activeRequest.visit_date,
-      activeRequest.start_time,
-    );
-
-    if (activeRequest.status === "confirmed" && alreadyStarted) {
-      return `Your visit on ${dateText} (${timeText}) is waiting for the landlord to mark it completed.`;
-    }
-    if (activeRequest.status === "pending" && alreadyStarted) {
-      return `Your visit request for ${dateText} (${timeText}) is waiting for landlord action.`;
-    }
     const statusLabel =
       activeRequest.status === "confirmed" ? "Confirmed" : "Pending approval";
     return `You've asked to visit this on ${dateText} (${timeText}) — ${statusLabel}.`;

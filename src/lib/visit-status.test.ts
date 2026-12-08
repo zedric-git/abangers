@@ -3,6 +3,7 @@ import {
   canMarkCompleted,
   canTransitionVisitStatus,
   hasVisitStarted,
+  isUnansweredPassedVisit,
   type VisitStatus,
 } from "./visit-status";
 
@@ -35,6 +36,22 @@ describe("canTransitionVisitStatus", () => {
     );
     expect(canTransitionVisitStatus("confirmed", "completed", "landlord")).toBe(
       true,
+    );
+    expect(canTransitionVisitStatus("confirmed", "no_show", "landlord")).toBe(
+      true,
+    );
+    expect(
+      canTransitionVisitStatus("pending", "confirmed", "landlord", {
+        hasStarted: true,
+      }),
+    ).toBe(false);
+    expect(
+      canTransitionVisitStatus("pending", "declined", "landlord", {
+        hasStarted: true,
+      }),
+    ).toBe(true);
+    expect(canTransitionVisitStatus("no_show", "confirmed", "landlord")).toBe(
+      false,
     );
     expect(canTransitionVisitStatus("confirmed", "declined", "landlord")).toBe(
       false,
@@ -129,5 +146,20 @@ describe("canMarkCompleted", () => {
     expect(canMarkCompleted("confirmed", futureDate, undefined, today)).toBe(
       false,
     );
+  });
+});
+
+describe("isUnansweredPassedVisit", () => {
+  it("is true only for pending visits whose start time has passed", () => {
+    const now = new Date("2026-11-28T10:30:00+08:00");
+    expect(isUnansweredPassedVisit("pending", "2026-11-28", "10:00", now)).toBe(
+      true,
+    );
+    expect(isUnansweredPassedVisit("pending", "2026-11-28", "11:00", now)).toBe(
+      false,
+    );
+    expect(
+      isUnansweredPassedVisit("confirmed", "2026-11-28", "10:00", now),
+    ).toBe(false);
   });
 });

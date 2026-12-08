@@ -212,30 +212,35 @@ https://github.com/users/zedric-git/projects/3
 - **Visit requests (`visit_requests`, #107) change only in ways a
   trigger allows.** The app calls an in-person visit to a place a
   "visit", never a "viewing" (#321): `0017_create_viewing_requests.sql`
-  created the table as `viewing_requests`, and `0018` renamed it and
-  everything in it, so read 0017's "viewing" names as "visit". Write
+  created the table as `viewing_requests`, `0018` renamed it and
+  everything in it, and `0027` added `no_show` and passed-visit unblocking
+  (#327), so read 0017's "viewing" names as "visit". Write
   "visit" in new code, pages and issues. A renter sends a request as
   `pending`. After that only its `status` and `decline_reason` can
-  change, and the trigger (0017, renamed in 0018) lets the landlord confirm or
-  decline a pending request and mark a confirmed one completed once it
-  has started, and lets the renter cancel a pending or confirmed one
-  before it starts. Anything else is `42501`, and nobody can delete a
-  request. So filter an update by the status you expect
+  change, and the trigger (`0027`) lets the landlord confirm a pending
+  request before it starts or decline it anytime, mark a confirmed one
+  `completed` or `no_show` once it has started, and lets the renter cancel
+  a pending or confirmed one before it starts (`declined`, `cancelled`,
+  `completed`, and `no_show` are final). Anything else is `42501`, and
+  nobody can delete a request. So filter an update by the status you expect
   (`.eq("status", "pending")`), and treat "no row back" as "it changed
   in the meantime". The generated types make `landlord_id` required on
   insert, so send the listing's landlord: another trigger replaces
   whatever comes in with the listing's own `landlord_id`, so a wrong one
   can't stick. A pending or confirmed request holds the
-  landlord's date and start time, and a renter can't have two for one
-  listing (`23505`, and the message names the index). "Started" means
+  landlord's date and start time, and a `before insert` trigger (`0027`)
+  stops a renter from having two unstarted pending/confirmed requests for
+  one listing (`23505`, naming `visit_requests_one_active_request_per_listing`;
+  passed requests no longer block new ones). "Started" means
   `visit_date + start_time` on the Philippine clock
   (`now() at time zone 'Asia/Manila'`), never the server's UTC `now()`,
   so compare the same way in app code. Two foreign keys point at
   `profiles`, so a join names the one it wants
-  (`profiles!visit_requests_renter_id_fkey`). The seed has seven
-  requests with fixed ids, one in each status, on landlord1's and
-  landlord2's listings, dated from the day it runs. Running it again
-  resets them and deletes the seed renters' other requests.
+  (`profiles!visit_requests_renter_id_fkey`). The seed has nine
+  requests with fixed ids, covering every status plus a passed pending
+  request, on landlord1's and landlord2's listings, dated from the day it
+  runs. Running it again resets them and deletes the seed renters' other
+  requests.
 - **Storage errors arrive as HTTP 400 — read `error.statusCode`, not
   `error.status`.** Supabase Storage answers every refused request with
   status 400 and puts the real code in the response body, which
