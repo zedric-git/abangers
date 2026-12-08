@@ -8,6 +8,7 @@ import {
   User,
   LogOut,
   Bell,
+  BookmarkCheck,
   CalendarCheck,
   MessageSquare,
 } from "lucide-react";
@@ -55,6 +56,13 @@ export default function RenterDashboardShell({
       icon: CalendarCheck,
       description:
         "Schedule property visits, track visit requests, and cancel appointments.",
+    },
+    {
+      label: "My Bookings",
+      href: "/dashboard/renter/bookings",
+      icon: BookmarkCheck,
+      description:
+        "View the rooms you've reserved and reach their listings or landlords.",
     },
     {
       label: "Messages",
