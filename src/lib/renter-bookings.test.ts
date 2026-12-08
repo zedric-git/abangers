@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { bookingStatusLabel, loadRenterBookings } from "./renter-bookings";
+import {
+  bookingStatusLabel,
+  filterRenterBookingsByTab,
+  loadRenterBookings,
+  type RenterBookingItem,
+} from "./renter-bookings";
 
 interface FakeBookingsResult {
   data: unknown[] | null;
@@ -141,5 +146,57 @@ describe("loadRenterBookings", () => {
     const result = await loadRenterBookings(client, "renter-1");
     expect(result).toEqual({ ok: false, bookings: [] });
     spy.mockRestore();
+  });
+});
+
+describe("filterRenterBookingsByTab", () => {
+  const sampleBookings: RenterBookingItem[] = [
+    {
+      id: "b-reserved",
+      listingId: "l-1",
+      status: "reserved",
+      statusLabel: "Reserved",
+      bookedAt: "2026-12-08T00:00:00Z",
+      listing: null,
+    },
+    {
+      id: "b-active",
+      listingId: "l-2",
+      status: "active",
+      statusLabel: "You live here",
+      bookedAt: "2026-12-07T00:00:00Z",
+      listing: null,
+    },
+    {
+      id: "b-completed",
+      listingId: "l-3",
+      status: "completed",
+      statusLabel: "Completed",
+      bookedAt: "2026-12-06T00:00:00Z",
+      listing: null,
+    },
+    {
+      id: "b-cancelled",
+      listingId: "l-4",
+      status: "cancelled",
+      statusLabel: "Cancelled",
+      bookedAt: "2026-12-05T00:00:00Z",
+      listing: null,
+    },
+  ];
+
+  it("groups reserved and active under Active", () => {
+    expect(
+      filterRenterBookingsByTab(sampleBookings, "active").map((b) => b.id),
+    ).toEqual(["b-reserved", "b-active"]);
+  });
+
+  it("filters Completed and Cancelled to their own tabs", () => {
+    expect(
+      filterRenterBookingsByTab(sampleBookings, "completed").map((b) => b.id),
+    ).toEqual(["b-completed"]);
+    expect(
+      filterRenterBookingsByTab(sampleBookings, "cancelled").map((b) => b.id),
+    ).toEqual(["b-cancelled"]);
   });
 });

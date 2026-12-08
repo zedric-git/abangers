@@ -38,6 +38,33 @@ export function bookingStatusLabel(status: BookingStatus): string {
   return STATUS_LABELS[status];
 }
 
+export const RENTER_BOOKING_TABS = [
+  { id: "active", label: "Active" },
+  { id: "completed", label: "Completed" },
+  { id: "cancelled", label: "Cancelled" },
+] as const;
+
+export type RenterBookingTab = (typeof RENTER_BOOKING_TABS)[number]["id"];
+
+/** Returns whether a booking belongs to the given My Bookings tab (#359). */
+export function matchesRenterBookingTab(
+  status: BookingStatus,
+  tab: RenterBookingTab,
+): boolean {
+  if (tab === "active") {
+    return status === "reserved" || status === "active";
+  }
+  return status === tab;
+}
+
+/** Filters bookings for the selected My Bookings tab (#359). */
+export function filterRenterBookingsByTab(
+  bookings: readonly RenterBookingItem[],
+  tab: RenterBookingTab,
+): RenterBookingItem[] {
+  return bookings.filter((b) => matchesRenterBookingTab(b.status, tab));
+}
+
 /**
  * Loads all bookings for `renterId` (#358), newest first.
  *
