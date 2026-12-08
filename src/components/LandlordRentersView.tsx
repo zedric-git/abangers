@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogTitle,
@@ -208,7 +209,6 @@ export default function LandlordRentersView({
     useState<PendingBookingAction | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const cancelBtnRef = useRef<HTMLButtonElement>(null);
 
   const occupiedPropertyCount = useMemo(
     () => new Set(tenants.map((t) => t.listingId)).size,
@@ -733,14 +733,14 @@ export default function LandlordRentersView({
                     viewMode === "list" ? (
                       <article
                         key={prospect.id}
-                        className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900"
+                        className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900"
                       >
-                        <div className="flex min-w-0 items-center gap-3 lg:flex-1">
+                        <div className="flex min-w-0 items-center gap-3 lg:min-w-[240px] lg:flex-1">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
                             {getInitials(prospect.renter.fullName)}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                                 {prospect.renter.fullName}
                               </h2>
@@ -907,13 +907,7 @@ export default function LandlordRentersView({
           }
         }}
       >
-        <AlertDialogContent
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            cancelBtnRef.current?.focus();
-          }}
-          className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900"
-        >
+        <AlertDialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900">
           {pendingAction &&
             (() => {
               const config = ACTION_DIALOG_CONFIG[pendingAction.kind];
@@ -956,18 +950,13 @@ export default function LandlordRentersView({
                   )}
 
                   <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
-                    <button
-                      ref={cancelBtnRef}
-                      type="button"
+                    <AlertDialogCancel
+                      variant="ghost"
                       disabled={saving}
-                      onClick={() => {
-                        setPendingAction(null);
-                        setActionError(null);
-                      }}
                       className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
                     >
                       {config.closeLabel}
-                    </button>
+                    </AlertDialogCancel>
                     <button
                       type="button"
                       disabled={saving}
@@ -1007,13 +996,13 @@ function BookingRenterCard({
 
   if (viewMode === "list") {
     return (
-      <article className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex min-w-0 items-center gap-3 lg:flex-1">
+      <article className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex min-w-0 items-center gap-3 lg:min-w-[240px] lg:flex-1">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-200">
             {getInitials(booking.renter.fullName)}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {booking.renter.fullName}
               </h2>
@@ -1059,7 +1048,9 @@ function BookingRenterCard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {actions}
+        </div>
       </article>
     );
   }
