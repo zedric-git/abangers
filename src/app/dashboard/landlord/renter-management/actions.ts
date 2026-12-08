@@ -22,9 +22,11 @@ async function runBookingStatusAction(
 
     if (result.ok) {
       revalidatePath("/dashboard/landlord/renter-management");
-      revalidatePath("/dashboard/landlord/listings");
-      revalidatePath("/dashboard/renter/listings");
+      revalidatePath("/dashboard/landlord/listings", "layout");
+      revalidatePath("/dashboard/renter");
+      revalidatePath("/dashboard/renter/listings", "layout");
       revalidatePath("/dashboard/renter/bookings");
+      revalidatePath("/listings", "layout");
     }
 
     return result;
