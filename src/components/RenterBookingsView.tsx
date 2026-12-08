@@ -269,7 +269,7 @@ export default function RenterBookingsView({
                   className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs transition-all hover:border-purple-300 hover:shadow-md sm:p-6 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-purple-700/60"
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center">
                       {/* Listing Cover Photo */}
                       <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-zinc-100 sm:h-28 sm:w-40 dark:bg-zinc-800">
                         {listing?.coverPhoto ? (
@@ -288,23 +288,23 @@ export default function RenterBookingsView({
                       </div>
 
                       {/* Booking Details */}
-                      <div className="min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                           {listing ? (
                             <Link
                               href={`/dashboard/renter/listings/${listing.id}`}
-                              className="text-base font-bold text-zinc-900 transition-colors hover:text-purple-600 dark:text-zinc-50 dark:hover:text-purple-400"
+                              className="min-w-0 text-base font-bold text-zinc-900 transition-colors hover:text-purple-600 sm:truncate dark:text-zinc-50 dark:hover:text-purple-400"
                             >
                               {listing.title}
                             </Link>
                           ) : (
-                            <span className="text-base font-bold text-zinc-500 dark:text-zinc-400">
+                            <span className="min-w-0 text-base font-bold text-zinc-500 sm:truncate dark:text-zinc-400">
                               No longer listed
                             </span>
                           )}
 
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClasses(
+                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClasses(
                               booking.status,
                             )}`}
                           >
@@ -367,7 +367,7 @@ export default function RenterBookingsView({
                               setActionError(null);
                               setPendingCancel(booking);
                             }}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-700/70 dark:bg-rose-950/70 dark:text-rose-200 dark:hover:bg-rose-900/70"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             <span>Cancel Reservation</span>
