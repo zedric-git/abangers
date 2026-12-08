@@ -471,7 +471,7 @@ export default function LandlordRentersView({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by renter name or property title..."
+                placeholder="Search renter or property..."
                 aria-label="Search by renter name or property title"
                 className="h-10 w-full rounded-2xl border border-zinc-200 bg-white pr-9 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
               />
@@ -612,7 +612,7 @@ export default function LandlordRentersView({
                             onClick={() =>
                               openBookingDialog("cancel_reservation", booking)
                             }
-                            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-700/70 dark:bg-rose-950/70 dark:text-rose-200 dark:hover:bg-rose-900/70"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             <span>Cancel Reservation</span>
@@ -756,7 +756,7 @@ export default function LandlordRentersView({
                                   : "Pending Visit"}
                               </span>
                             </div>
-                            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                            <p className="line-clamp-2 text-xs text-zinc-500 lg:truncate dark:text-zinc-400">
                               {prospect.listing.title}
                             </p>
                           </div>
@@ -814,7 +814,7 @@ export default function LandlordRentersView({
                               <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                                 {prospect.renter.fullName}
                               </h2>
-                              <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                              <p className="line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">
                                 {prospect.listing.title}
                               </p>
                             </div>
@@ -1012,7 +1012,7 @@ function BookingRenterCard({
                 {BOOKING_STATUS_LABELS[booking.status]}
               </span>
             </div>
-            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="line-clamp-2 text-xs text-zinc-500 lg:truncate dark:text-zinc-400">
               {booking.listing.title}
             </p>
           </div>
@@ -1066,7 +1066,7 @@ function BookingRenterCard({
             <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               {booking.renter.fullName}
             </h2>
-            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">
               {booking.listing.title}
             </p>
           </div>
