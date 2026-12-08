@@ -135,7 +135,29 @@ create trigger bookings_increment_listing_rooms
   for each row execute function public.increment_listing_rooms_on_booking_end();
 
 
--- ── 5. Update RLS policies & column-scoped grant ─────────────────────
+-- ── 5. RLS policies & column-scoped update grant ──────────────────────
+-- Insert: keep 0020's renter/listing checks and require status = 'reserved'
+-- so renters cannot insert directly as active, cancelled, or completed.
+drop policy if exists "renters can create bookings"
+  on public.bookings;
+create policy "renters can create bookings"
+  on public.bookings for insert
+  to authenticated
+  with check (
+    renter_id = auth.uid()
+    and status = 'reserved'
+    and exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid()
+        and profiles.role = 'renter'
+    )
+    and exists (
+      select 1 from public.listings
+      where listings.id = bookings.listing_id
+        and listings.availability_status <> 'fully_occupied'
+    )
+  );
+
 drop policy if exists "renters can cancel their own reserved bookings"
   on public.bookings;
 create policy "renters can cancel their own reserved bookings"

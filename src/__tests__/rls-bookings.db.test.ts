@@ -101,26 +101,7 @@ describe("bookings: reading", () => {
 });
 
 describe("bookings: inserting and trigger", () => {
-  it("blocks non-renters, wrong renter_id, fully_occupied listings, and anon", async () => {
-    // Send an invalid status ("confirmed", removed in 0028) so even if a
-    // policy ever leaked, bookings_status_check refuses it (23514) and no row
-    // is saved on the shared database.
-    for (const user of [landlordA, admin]) {
-      const { error } = await user.client.from(TABLE).insert({
-        renter_id: user.userId,
-        listing_id: SANTOS_BOARDING_HOUSE,
-        status: "confirmed",
-      });
-      expect(error?.code).toBe("42501");
-    }
-
-    const { error: wrongRenter } = await renterA.client.from(TABLE).insert({
-      renter_id: renterB.userId,
-      listing_id: SANTOS_BOARDING_HOUSE,
-      status: "confirmed",
-    });
-    expect(wrongRenter?.code).toBe("42501");
-
+  it("blocks fully_occupied listings and anon", async () => {
     const { error: fullListing } = await renterB.client.from(TABLE).insert({
       renter_id: renterB.userId,
       listing_id: IT_PARK_STUDIO_ROOMS,
@@ -134,6 +115,69 @@ describe("bookings: inserting and trigger", () => {
       listing_id: SANTOS_BOARDING_HOUSE,
     });
     expect(anonErr?.code).toBe("42501");
+  });
+
+  it("blocks non-renters, wrong renter_id, and non-reserved statuses on insert", async () => {
+    const { data: tempListing, error: createErr } = await landlordA.client
+      .from("listings")
+      .insert({
+        landlord_id: landlordA.userId,
+        title: "Temp Insert Guard Test Listing",
+        monthly_rent: 3000,
+        available_rooms: 2,
+        total_rooms: 2,
+        city: "Cebu City",
+        property_type: "Boarding House",
+        occupancy_type: "Bedspace",
+        allowed_gender: "Any / Co-ed",
+        address: "Test St, Cebu City",
+        contact_info: "09175550101",
+        availability_status: "available",
+      })
+      .select("id")
+      .single();
+
+    expect(createErr).toBeNull();
+    const tempId = tempListing!.id;
+
+    try {
+      // Omit status so default 'reserved' passes status check and RLS tests
+      // role and renter_id directly (isolated on temp listing).
+      for (const user of [landlordA, admin]) {
+        const { error } = await user.client.from(TABLE).insert({
+          renter_id: user.userId,
+          listing_id: tempId,
+        });
+        expect(error?.code).toBe("42501");
+      }
+
+      const { error: wrongRenter } = await renterA.client.from(TABLE).insert({
+        renter_id: renterB.userId,
+        listing_id: tempId,
+      });
+      expect(wrongRenter?.code).toBe("42501");
+
+      for (const status of ["active", "cancelled", "completed"] as const) {
+        const { error } = await renterA.client.from(TABLE).insert({
+          renter_id: renterA.userId,
+          listing_id: tempId,
+          status,
+        });
+        expect(error?.code).toBe("42501");
+      }
+
+      const { data: afterBlockedInserts } = await landlordA.client
+        .from("listings")
+        .select("available_rooms, availability_status")
+        .eq("id", tempId)
+        .single();
+      expect(afterBlockedInserts).toEqual({
+        available_rooms: 2,
+        availability_status: "available",
+      });
+    } finally {
+      await landlordA.client.from("listings").delete().eq("id", tempId);
+    }
   });
 
   it("refuses duplicate booking per renter per listing (23505) without changing rooms", async () => {
@@ -408,7 +452,7 @@ describe("bookings: stage transitions and room return (0028)", () => {
         .single();
       expect(afterRenterCancel.data?.available_rooms).toBe(2);
 
-      // 4. Renter A re-books after completed, landlord moves to active; renter cannot cancel active.
+      // 4. Renter A re-books after completed, landlord moves to active; renter cannot cancel or complete active.
       const { data: bookingA2, error: insertA2Err } = await renterA.client
         .from(TABLE)
         .insert({ renter_id: renterA.userId, listing_id: tempId })
@@ -416,16 +460,23 @@ describe("bookings: stage transitions and room return (0028)", () => {
         .single();
       expect(insertA2Err).toBeNull();
 
-      await landlordA.client
+      const moveInA2 = await landlordA.client
         .from(TABLE)
         .update({ status: "active" })
         .eq("id", bookingA2!.id);
+      expect(moveInA2.error).toBeNull();
 
       const cancelActive = await renterA.client
         .from(TABLE)
         .update({ status: "cancelled" })
         .eq("id", bookingA2!.id);
       expect(cancelActive.error?.code).toBe("42501");
+
+      const completeActive = await renterA.client
+        .from(TABLE)
+        .update({ status: "completed" })
+        .eq("id", bookingA2!.id);
+      expect(completeActive.error?.code).toBe("42501");
 
       // Active cannot go back to reserved (42501).
       const backToReserved = await landlordA.client
