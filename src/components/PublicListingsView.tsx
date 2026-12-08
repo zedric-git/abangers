@@ -900,50 +900,10 @@ export default function PublicListingsView({
           role="search"
           aria-label="Search and filter boarding houses"
           onSubmit={handleSearchSubmit}
-          className="flex items-center gap-3"
+          className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3"
         >
-          {/* Filter buttons on the LEFT side (#316). Below lg: opens the
-              filters drawer. */}
-          <button
-            ref={filtersButtonRef}
-            type="button"
-            onClick={openFilterDrawer}
-            aria-haspopup="dialog"
-            aria-expanded={isFilterDrawerOpen}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span>Filters</span>
-            {filterCountBadge}
-          </button>
-          {/* From lg up: shows and hides the sidebar */}
-          <button
-            type="button"
-            onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-            aria-expanded={isFilterPanelOpen}
-            className={`hidden h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-semibold shadow-2xs transition-all lg:inline-flex ${
-              isFilterPanelOpen
-                ? "border-purple-600 bg-purple-600 text-white shadow-xs"
-                : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span>{isFilterPanelOpen ? "Hide Filters" : "Filters"}</span>
-            {activeFilterCount > 0 && (
-              <span
-                className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
-                  isFilterPanelOpen
-                    ? "bg-white text-purple-700"
-                    : "bg-purple-600 text-white"
-                }`}
-              >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-
-          {/* Search Input Bar */}
-          <div className="relative flex-1">
+          {/* Search Input Bar (own full-width row below sm, centered on sm+) */}
+          <div className="relative order-1 w-full sm:order-2 sm:flex-1">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
@@ -957,7 +917,7 @@ export default function PublicListingsView({
                 setSearchQuery(e.target.value);
               }}
               aria-label="Search by university, street, or boarding house name"
-              placeholder="Search by university, street, or boarding house name (e.g. UST, Katipunan, Taft)..."
+              placeholder="Search by university, street, or boarding house (e.g. USC, Lahug, IT Park)..."
               className="flex h-11 w-full rounded-2xl border border-zinc-200 bg-white py-2 pr-10 pl-10 text-xs shadow-2xs transition-colors placeholder:text-zinc-400 focus:border-purple-600 focus:ring-2 focus:ring-purple-500/20 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-purple-400"
             />
             {searchQuery && (
@@ -972,19 +932,79 @@ export default function PublicListingsView({
             )}
           </div>
 
-          {/* Separate Search Button on the right side */}
-          <button
-            type="submit"
-            disabled={lookupStatus === "searching"}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-purple-600 px-5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 dark:bg-purple-600 dark:hover:bg-purple-500"
-          >
-            {lookupStatus === "searching" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4" />
-            )}
-            <span>Search</span>
-          </button>
+          {/* Action buttons row below sm (Filters + Search + Map), unwrapped into form on sm+ */}
+          <div className="order-2 flex items-center gap-2 sm:contents">
+            {/* Filter buttons on the LEFT side (#316). Below lg: opens the
+                filters drawer. */}
+            <button
+              ref={filtersButtonRef}
+              type="button"
+              onClick={openFilterDrawer}
+              aria-haspopup="dialog"
+              aria-expanded={isFilterDrawerOpen}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 sm:order-1 sm:gap-2 sm:px-4 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              <span>Filters</span>
+              {filterCountBadge}
+            </button>
+            {/* From lg up: shows and hides the sidebar */}
+            <button
+              type="button"
+              onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+              aria-expanded={isFilterPanelOpen}
+              className={`hidden h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-semibold shadow-2xs transition-all sm:order-1 lg:inline-flex ${
+                isFilterPanelOpen
+                  ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              <span>{isFilterPanelOpen ? "Hide Filters" : "Filters"}</span>
+              {activeFilterCount > 0 && (
+                <span
+                  className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                    isFilterPanelOpen
+                      ? "bg-white text-purple-700"
+                      : "bg-purple-600 text-white"
+                  }`}
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            {/* Separate Search Button on the right side */}
+            <button
+              type="submit"
+              disabled={lookupStatus === "searching"}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-purple-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:order-3 sm:gap-2 sm:px-5 dark:bg-purple-600 dark:hover:bg-purple-500"
+            >
+              {lookupStatus === "searching" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
+              <span>Search</span>
+            </button>
+
+            {/* Below lg: toolbar Map toggle replaces floating thumbnail (#317, #126) */}
+            <button
+              type="button"
+              onClick={() =>
+                setViewMode((prev) => (prev === "map" ? "grid" : "map"))
+              }
+              aria-pressed={viewMode === "map"}
+              className={`ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold shadow-2xs transition-all sm:order-4 sm:ml-0 sm:gap-2 sm:px-4 lg:hidden ${
+                viewMode === "map"
+                  ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+              }`}
+            >
+              <MapIcon className="h-4 w-4" />
+              <span>{viewMode === "map" ? "List" : "Map"}</span>
+            </button>
+          </div>
         </form>
 
         {/* 2nd Pic: This part of the UI ONLY appears if and only if there are active filters */}
@@ -1447,7 +1467,7 @@ export default function PublicListingsView({
           Mode. z-30 keeps it under the sign-up prompt (z-50); it used to sit
           on top of it (#309). */}
       {viewMode === "grid" && (
-        <div className="fixed right-6 bottom-6 z-30 md:right-8">
+        <div className="fixed right-6 bottom-6 z-30 hidden md:right-8 lg:block">
           <button
             type="button"
             onClick={() => setViewMode("map")}

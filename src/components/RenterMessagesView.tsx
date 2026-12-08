@@ -931,8 +931,8 @@ export default function RenterMessagesView({
     <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
       {/* ── Left Column: Conversation List ──────────────────────────── */}
       <div
-        className={`flex min-h-0 w-full flex-col border-r border-zinc-200 bg-zinc-50/50 md:w-80 md:shrink-0 lg:w-96 dark:border-zinc-800 dark:bg-zinc-900/50 ${
-          activeConvId || isNewThread ? "hidden md:flex" : "flex"
+        className={`flex min-h-0 w-full flex-col border-r border-zinc-200 bg-zinc-50/50 lg:w-96 lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-900/50 ${
+          activeConvId || isNewThread ? "hidden lg:flex" : "flex"
         }`}
       >
         {/* Header & Search */}
@@ -1063,7 +1063,7 @@ export default function RenterMessagesView({
       {/* ── Right Column: Chat Thread ────────────────────────────────── */}
       <div
         className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-900 ${
-          !activeConvId && !isNewThread ? "hidden md:flex" : "flex"
+          !activeConvId && !isNewThread ? "hidden lg:flex" : "flex"
         }`}
       >
         {isNewThread && newThreadListing ? (
@@ -1075,7 +1075,7 @@ export default function RenterMessagesView({
                 <button
                   type="button"
                   onClick={() => setNewThreadListing(null)}
-                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 md:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1160,7 +1160,7 @@ export default function RenterMessagesView({
                 <button
                   type="button"
                   onClick={() => setActiveConvId(null)}
-                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 md:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
                   <X className="h-5 w-5" />
                 </button>
