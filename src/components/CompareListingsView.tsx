@@ -282,26 +282,6 @@ export default function CompareListingsView({
       {/* Header, like Favorites' */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs font-medium"
-          >
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <Link
-              href={FAVORITES_PATH}
-              className="text-zinc-400 hover:text-purple-600 dark:text-zinc-500 dark:hover:text-purple-400"
-            >
-              Favorites
-            </Link>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span
-              aria-current="page"
-              className="font-semibold text-purple-600 dark:text-purple-400"
-            >
-              Compare
-            </span>
-          </nav>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Compare places
           </h1>
@@ -643,7 +623,7 @@ function PriorityPicker({
                     className={cn(
                       "flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500",
                       checked
-                        ? "bg-purple-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : disabled
                           ? "text-zinc-400 dark:text-zinc-600"
                           : "text-zinc-600 hover:bg-white hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-purple-300",
@@ -761,7 +741,7 @@ function BestMatchCard({ result }: { result: BestMatchResult }) {
 
             <Link
               href={listingPagePath(best.listing.id)}
-              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700 dark:hover:bg-purple-500"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors"
             >
               View listing
               <ArrowRight aria-hidden className="h-3.5 w-3.5" />
@@ -857,7 +837,7 @@ type PickKind = "best" | "closest" | null;
 function PlaceBadge({ place, pick }: { place: RankedPlace; pick: PickKind }) {
   if (pick === "best") {
     return (
-      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-bold text-white">
+      <span className="bg-primary text-primary-foreground mb-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold">
         <Trophy aria-hidden className="h-3 w-3" />
         Best match
       </span>
@@ -957,7 +937,7 @@ function CompareTableRow({
           </span>
         )}
         {row.mustHave && (
-          <span className="mt-1 inline-flex rounded-full bg-purple-600 px-1.5 py-px text-[10px] font-bold text-white">
+          <span className="bg-primary text-primary-foreground mt-1 inline-flex rounded-full px-1.5 py-px text-[10px] font-bold">
             Must-have
           </span>
         )}
@@ -1147,7 +1127,7 @@ function ChipGroup({
               className={cn(
                 "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                 pressed
-                  ? "border-purple-600 bg-purple-600 text-white hover:bg-purple-700"
+                  ? "bg-primary text-primary-foreground hover:bg-primary-hover border-purple-600"
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-600",
               )}
             >
@@ -1239,7 +1219,7 @@ function PlaceLookup({
           type="button"
           onClick={() => void findPlaces()}
           disabled={!query.trim() || status === "searching"}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-purple-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-purple-500"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           {status === "searching" ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

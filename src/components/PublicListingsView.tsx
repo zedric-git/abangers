@@ -13,8 +13,7 @@ import {
   Building2,
   X,
   RotateCcw,
-  Eye,
-  Check,
+  ArrowRight,
   PanelLeft,
   ChevronDown,
   Loader2,
@@ -666,7 +665,7 @@ export default function PublicListingsView({
       {/* Rent Section */}
       <div>
         <p className="mb-2 text-xs font-bold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-          Rent
+          Monthly rent
         </p>
         <div className="flex items-center gap-2">
           <input
@@ -675,7 +674,7 @@ export default function PublicListingsView({
             value={minRent}
             onChange={(e) => setMinRent(e.target.value)}
             aria-label="Minimum monthly rent"
-            placeholder="Min (₱2,500)"
+            placeholder="Min (₱)"
             className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <span className="text-xs font-bold text-zinc-400">-</span>
@@ -685,7 +684,7 @@ export default function PublicListingsView({
             value={maxRent}
             onChange={(e) => setMaxRent(e.target.value)}
             aria-label="Maximum monthly rent"
-            placeholder="Max (₱5,000)"
+            placeholder="Max (₱)"
             className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
           />
         </div>
@@ -842,7 +841,7 @@ export default function PublicListingsView({
   // The rest of the filters' header, after its title: how many filters are
   // on, and Reset. The sidebar and the drawer both show them (#316).
   const filterCountBadge = activeFilterCount > 0 && (
-    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">
+    <span className="bg-primary text-primary-foreground inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
       {activeFilterCount}
     </span>
   );
@@ -862,8 +861,8 @@ export default function PublicListingsView({
       <div className="shrink-0 space-y-4 pb-4">
         {/* Header & Title (Matches Pic 2 & Pic 4 from .Abangers UI) */}
         {variant === "public" ? (
-          <div className="mx-auto max-w-4xl pb-1 text-center">
-            <h1 className="text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl dark:text-zinc-50">
+          <div className="mx-auto max-w-4xl py-2 text-center sm:py-3">
+            <h1 className="text-[clamp(1.75rem,4vw,2.35rem)] leading-tight font-bold tracking-tight text-balance">
               Find Your Next Home in Cebu
             </h1>
             <p className="mt-1.5 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
@@ -874,13 +873,6 @@ export default function PublicListingsView({
         ) : (
           <div className="flex items-center justify-between">
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium">
-                <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-                <span className="text-zinc-400 dark:text-zinc-500">/</span>
-                <span className="font-semibold text-purple-600 dark:text-purple-400">
-                  Find a Place
-                </span>
-              </div>
               <div className="mt-1 flex items-center gap-3">
                 <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
                   Find a Place
@@ -910,7 +902,7 @@ export default function PublicListingsView({
             onClick={openFilterDrawer}
             aria-haspopup="dialog"
             aria-expanded={isFilterDrawerOpen}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 sm:gap-2 sm:px-4 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+            className="border-divider bg-surface inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 sm:gap-2 sm:px-4 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
           >
             <SlidersHorizontal className="h-4 w-4" />
             <span>Filters</span>
@@ -923,7 +915,7 @@ export default function PublicListingsView({
             aria-expanded={isFilterPanelOpen}
             className={`hidden h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-semibold shadow-2xs transition-all lg:inline-flex ${
               isFilterPanelOpen
-                ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
                 : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
             }`}
           >
@@ -934,7 +926,7 @@ export default function PublicListingsView({
                 className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
                   isFilterPanelOpen
                     ? "bg-white text-purple-700"
-                    : "bg-purple-600 text-white"
+                    : "bg-primary text-primary-foreground"
                 }`}
               >
                 {activeFilterCount}
@@ -957,8 +949,8 @@ export default function PublicListingsView({
                 setSearchQuery(e.target.value);
               }}
               aria-label="Search by university, street, or boarding house name"
-              placeholder="Search by university, street, or boarding house (e.g. USC, Lahug, IT Park)..."
-              className="flex h-11 w-full rounded-2xl border border-zinc-200 bg-white py-2 pr-10 pl-10 text-xs shadow-2xs transition-colors placeholder:text-zinc-400 focus:border-purple-600 focus:ring-2 focus:ring-purple-500/20 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-purple-400"
+              placeholder="Neighborhood, street, or rental name"
+              className="border-divider bg-surface flex h-11 w-full rounded-lg border py-2 pr-10 pl-10 text-xs shadow-2xs transition-colors placeholder:text-zinc-400 focus:border-purple-600 focus:ring-2 focus:ring-purple-500/20 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-purple-400"
             />
             {searchQuery && (
               <button
@@ -976,7 +968,7 @@ export default function PublicListingsView({
           <button
             type="submit"
             disabled={lookupStatus === "searching"}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-purple-600 px-3 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-5 dark:bg-purple-600 dark:hover:bg-purple-500"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold shadow-xs transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-5"
           >
             {lookupStatus === "searching" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -995,7 +987,7 @@ export default function PublicListingsView({
             aria-pressed={viewMode === "map"}
             className={`ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold shadow-2xs transition-all sm:ml-0 sm:gap-2 sm:px-4 lg:hidden ${
               viewMode === "map"
-                ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
                 : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
             }`}
           >
@@ -1109,10 +1101,10 @@ export default function PublicListingsView({
           <aside
             id="renter-filter-sidebar"
             aria-label="Property filters"
-            className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-72 xl:w-80"
+            className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-[clamp(202px,18vw,240px)]"
           >
             {/* Outer Card: owns rounded-3xl border and clips inner scrollbar cleanly inside */}
-            <div className="flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
               {/* Panel Header with Title, Count, Reset, and Collapse Icon (Pinned at top of card) */}
               <div className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
                 <div className="flex items-center gap-2">
@@ -1185,7 +1177,7 @@ export default function PublicListingsView({
               <button
                 type="button"
                 onClick={() => setIsFilterDrawerOpen(false)}
-                className="w-full cursor-pointer rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 dark:hover:bg-purple-500"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover w-full cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
               >
                 Show {filteredListings.length}{" "}
                 {filteredListings.length === 1 ? "listing" : "listings"}
@@ -1196,7 +1188,7 @@ export default function PublicListingsView({
 
         {/* Area 3: Right Panel (Independent Scroll, Map View or Cards Grid + Message) */}
         <div
-          className={`flex h-full min-w-0 flex-1 flex-col gap-4 pr-1 ${
+          className={`flex h-full min-w-0 flex-1 flex-col gap-4 pr-0.5 ${
             viewMode === "map"
               ? "overflow-hidden"
               : "custom-scrollbar overflow-y-auto overscroll-contain"
@@ -1204,7 +1196,7 @@ export default function PublicListingsView({
         >
           {/* MAIN CONTENT: MAP VIEW OR CARDS GRID */}
           {viewMode === "map" ? (
-            <div className="relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800">
+            <div className="border-divider relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
               <ListingsMap
                 listings={mapPins}
                 searchCenter={searchCenter}
@@ -1235,7 +1227,7 @@ export default function PublicListingsView({
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
                 >
                   <RotateCcw className="h-4 w-4" />
                   Reset All Filters
@@ -1243,219 +1235,177 @@ export default function PublicListingsView({
               )}
             </div>
           ) : (
-            /* Listing Cards Grid (.Abangers UI style) */
-            <div
-              className={`grid grid-cols-1 gap-5 ${
-                isFilterPanelOpen
-                  ? "md:grid-cols-2"
-                  : "md:grid-cols-2 xl:grid-cols-3"
-              }`}
-            >
-              {filteredListings.map((listing) => {
-                // The availability badge, in listingStatusView's colours
-                // (#232). Almost-full listings show here too, and used to
-                // say "Fully Occupied" (#309).
-                const statusView = listingStatusView(
-                  listing.availability_status,
-                );
-                const roomsLeft = `${listing.available_rooms} ${
-                  listing.available_rooms === 1 ? "room" : "rooms"
-                } left`;
-                const isFull =
-                  statusView.group === "occupied" ||
-                  listing.available_rooms <= 0;
-                const isAlmostFull =
-                  !isFull && statusView.status === "almost_full";
-                const coverImage =
-                  listing.cover_image ||
-                  (listing.images && listing.images.length > 0
-                    ? listing.images[0]
-                    : null);
+            /* Listing cards */
+            <section aria-label="Rental results">
+              <h2 className="mb-2.5 text-lg font-bold tracking-tight">
+                <span role="status">
+                  {filteredListings.length}{" "}
+                  {filteredListings.length === 1 ? "rental" : "rentals"} found
+                </span>
+              </h2>
+              <div
+                className={`grid grid-cols-1 gap-3.5 ${
+                  isFilterPanelOpen
+                    ? "md:grid-cols-2"
+                    : "md:grid-cols-2 xl:grid-cols-3"
+                }`}
+              >
+                {filteredListings.map((listing) => {
+                  // The availability badge, in listingStatusView's colours
+                  // (#232). Almost-full listings show here too, and used to
+                  // say "Fully Occupied" (#309).
+                  const statusView = listingStatusView(
+                    listing.available_rooms <= 0
+                      ? "fully_occupied"
+                      : listing.availability_status,
+                  );
+                  const roomsLeft = `${listing.available_rooms} ${
+                    listing.available_rooms === 1 ? "room" : "rooms"
+                  } left`;
+                  const isFull = statusView.group === "occupied";
+                  const isAlmostFull = statusView.status === "almost_full";
+                  const coverImage =
+                    listing.cover_image ||
+                    (listing.images && listing.images.length > 0
+                      ? listing.images[0]
+                      : null);
 
-                // Feature tags for the card
-                const featureTags = [
-                  listing.allowed_gender,
-                  ...(listing.utilities ?? []).slice(0, 2),
-                  ...(listing.room_features ?? []).slice(0, 1),
-                  ...(listing.amenities ?? []).slice(0, 2),
-                ].filter((tag, idx, self) => tag && self.indexOf(tag) === idx);
+                  // Feature tags for the card
+                  const featureTags = [
+                    listing.allowed_gender,
+                    ...(listing.utilities ?? []).slice(0, 2),
+                    ...(listing.room_features ?? []).slice(0, 1),
+                    ...(listing.amenities ?? []).slice(0, 2),
+                  ].filter(
+                    (tag, idx, self) => tag && self.indexOf(tag) === idx,
+                  );
 
-                // How far it is from the search point, if there is one.
-                const distance = distanceById?.get(listing.id);
-                const listingPage = listingPagePath(listing.id, userRole);
+                  // How far it is from the search point, if there is one.
+                  const distance = distanceById?.get(listing.id);
+                  const listingPage = listingPagePath(listing.id, userRole);
 
-                return (
-                  <article
-                    key={listing.id}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-300/80 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-purple-900/60"
-                  >
-                    {/* Card Image Header */}
-                    <div className="relative h-52 w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-                      <Link
-                        href={listingPage}
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        className="block h-full w-full"
+                  return (
+                    <article
+                      key={listing.id}
+                      className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-colors"
+                    >
+                      <div
+                        className={
+                          variant === "public"
+                            ? "bg-subtle relative aspect-[2.15] w-full overflow-hidden"
+                            : "bg-subtle relative aspect-[1.75] w-full overflow-hidden"
+                        }
                       >
-                        {coverImage ? (
-                          <Image
-                            src={coverImage}
-                            alt={listing.title}
-                            fill
-                            unoptimized
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-400 dark:text-zinc-500">
-                            <Building2 className="h-10 w-10 stroke-[1.5]" />
-                            <span className="text-xs font-medium">
-                              No photo uploaded
-                            </span>
-                          </div>
-                        )}
-                      </Link>
-                      <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-black/15 to-transparent" />
-
-                      {/* Top-left Status Badge */}
-                      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur-md ${
-                            isFull
-                              ? "bg-zinc-900/85 text-zinc-200"
-                              : isAlmostFull
-                                ? statusView.badgeClassName
-                                : "bg-emerald-500/90 text-white"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              isFull
-                                ? "bg-rose-400"
-                                : isAlmostFull
-                                  ? "bg-amber-950"
-                                  : "animate-pulse bg-white"
-                            }`}
-                          />
-                          {isFull
-                            ? "Fully Occupied"
-                            : isAlmostFull
-                              ? `${statusView.label} · ${roomsLeft}`
-                              : roomsLeft}
-                        </span>
-                      </div>
-
-                      {/* Top-right Favorite Heart: the same FavoriteButton
-                          as Favorites (#96). It saves for renters, opens
-                          the sign-up prompt for guests, and isn't shown to
-                          landlords and admins. */}
-                      <div className="absolute top-3 right-3 z-10">
-                        <FavoriteButton
-                          listingId={listing.id}
-                          initialFavorited={savedListingIds.has(listing.id)}
-                          userRole={userRole}
-                          onRequireAuth={() => setSaveSignUpListing(listing)}
-                          onToggle={(favorited) =>
-                            rememberFavorite(listing.id, favorited)
-                          }
-                        />
-                      </div>
-
-                      {/* Bottom-right Price Tag */}
-                      <div className="pointer-events-none absolute right-3 bottom-3 rounded-xl bg-zinc-950/85 px-3 py-1.5 text-right backdrop-blur-md">
-                        <p className="text-base font-extrabold text-white">
-                          ₱{listing.monthly_rent.toLocaleString("en-PH")}
-                          <span className="text-xs font-normal text-zinc-300">
-                            {" "}
-                            / mo
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Card Body */}
-                    <div className="flex flex-1 flex-col justify-between p-5">
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            {/* No "Verified Landlord" badge: it was on every
-                                card. Guests and renters can't read the
-                                landlords' verifications, so a real badge
-                                needs a story of its own (#309). */}
-                            <span className="text-xs font-semibold tracking-wide text-purple-600 uppercase dark:text-purple-400">
-                              {listing.property_type} • {listing.occupancy_type}
-                            </span>
-
-                            <h2 className="mt-1 line-clamp-1 text-lg font-bold text-zinc-900 transition-colors group-hover:text-purple-600 dark:text-zinc-50 dark:group-hover:text-purple-400">
-                              <Link
-                                href={listingPage}
-                                className="focus:outline-none"
-                              >
-                                {listing.title}
-                              </Link>
-                            </h2>
-                          </div>
-                        </div>
-
-                        <p className="flex items-start gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
-                          <span className="line-clamp-1">
-                            {listing.address}, {listing.city}
-                          </span>
-                          {distance !== undefined && (
-                            <span className="shrink-0 font-semibold whitespace-nowrap text-purple-700 dark:text-purple-300">
-                              · {formatDistance(distance)} away
-                            </span>
-                          )}
-                        </p>
-
-                        {/* Quick Feature Tags */}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {featureTags.slice(0, 4).map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-lg border border-zinc-200/80 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-300"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Card Footer Actions */}
-                      <div className="mt-5 flex items-center justify-end gap-2 border-t border-zinc-200/70 pt-4 dark:border-zinc-800">
                         <Link
                           href={listingPage}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-purple-700 dark:bg-purple-600 dark:hover:bg-purple-500"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          className="relative block size-full"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
+                          {coverImage ? (
+                            <Image
+                              src={coverImage}
+                              alt=""
+                              fill
+                              unoptimized
+                              className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
+                            />
+                          ) : (
+                            <div className="text-accent-foreground grid size-full place-items-center">
+                              <Building2
+                                aria-hidden="true"
+                                className="size-10"
+                                strokeWidth={1.5}
+                              />
+                            </div>
+                          )}
                         </Link>
+                        <div className="absolute top-2.5 right-2.5">
+                          <FavoriteButton
+                            listingId={listing.id}
+                            initialFavorited={savedListingIds.has(listing.id)}
+                            userRole={userRole}
+                            onRequireAuth={() => setSaveSignUpListing(listing)}
+                            onToggle={(favorited) =>
+                              rememberFavorite(listing.id, favorited)
+                            }
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Clean end-of-results indicator when listings are found (Last part of the page) */}
-          {viewMode === "grid" && filteredListings.length > 0 && (
-            <div className="mt-2 flex flex-col items-center justify-center gap-1 border-t border-zinc-200/80 pt-3 pb-3 text-center dark:border-zinc-800">
-              <div className="inline-flex items-center gap-2 rounded-full border border-purple-200/70 bg-purple-50/60 px-3.5 py-1 text-xs font-semibold text-purple-700 dark:border-purple-900/50 dark:bg-purple-950/40 dark:text-purple-300">
-                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                <span>
-                  Showing all {filteredListings.length}{" "}
-                  {filteredListings.length === 1
-                    ? "boarding house"
-                    : "boarding houses"}{" "}
-                  in Cebu
-                </span>
+                      <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+                        <p className="text-muted-foreground text-xs font-semibold">
+                          {[listing.property_type, listing.occupancy_type]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <h3 className="text-lg leading-tight font-bold tracking-tight wrap-anywhere">
+                          <Link
+                            href={listingPage}
+                            className="hover:text-accent-foreground focus-visible:outline-ring flex items-start justify-between gap-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          >
+                            <span>{listing.title}</span>
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="text-accent-foreground mt-1 size-3.5 shrink-0"
+                            />
+                          </Link>
+                        </h3>
+                        <p className="text-muted-foreground flex items-start gap-1.5 text-sm">
+                          <MapPin
+                            aria-hidden="true"
+                            className="text-accent-foreground mt-0.5 size-3.5 shrink-0"
+                          />
+                          <span className="min-w-0 wrap-anywhere">
+                            {[listing.address, listing.city]
+                              .filter(Boolean)
+                              .join(", ")}
+                            {distance !== undefined && (
+                              <span className="text-accent-foreground ms-1.5 inline-block font-semibold">
+                                · {formatDistance(distance)} away
+                              </span>
+                            )}
+                          </span>
+                        </p>
+                        {variant !== "public" && featureTags.length > 0 && (
+                          <ul className="flex flex-wrap gap-1.5">
+                            {featureTags.slice(0, 4).map((tag) => (
+                              <li
+                                key={tag}
+                                className="border-divider bg-background text-muted-foreground rounded-sm border px-2 py-0.5 text-xs"
+                              >
+                                {tag}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="border-divider mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-2.5">
+                          <p className="font-bold tabular-nums">
+                            <span className="text-xl">
+                              ₱{listing.monthly_rent.toLocaleString("en-PH")}
+                            </span>
+                            <span className="text-muted-foreground ml-1 text-xs font-medium">
+                              / month
+                            </span>
+                          </p>
+                          <span
+                            className={
+                              "rounded-sm px-2 py-1 text-xs font-semibold " +
+                              statusView.badgeClassName
+                            }
+                          >
+                            {isFull
+                              ? "Fully occupied"
+                              : isAlmostFull
+                                ? statusView.label + " · " + roomsLeft
+                                : roomsLeft}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-              <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                You&apos;ve reached the end of the results. Try adjusting your
-                filters if you haven&apos;t found what you need.
-              </p>
-            </div>
+            </section>
           )}
         </div>
       </div>
@@ -1468,8 +1418,9 @@ export default function PublicListingsView({
           <button
             type="button"
             onClick={() => setViewMode("map")}
-            title="View in Maps"
-            className="group relative flex h-[80px] w-[88px] cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-white bg-zinc-900 shadow-2xl ring-1 shadow-black/35 ring-black/10 transition-all duration-300 ease-out hover:h-[160px] hover:w-[176px] hover:shadow-2xl hover:ring-2 hover:shadow-purple-500/25 hover:ring-purple-500/50 active:scale-95 dark:border-zinc-700"
+            aria-label="Show map view"
+            title="Show map view"
+            className="group border-surface bg-brand focus-visible:outline-ring relative flex h-20 w-[110px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {/* Background image preview - Philippines default or chosen location */}
             <Image
@@ -1481,21 +1432,9 @@ export default function PublicListingsView({
               unoptimized
             />
 
-            {/* Vignette overlay */}
-            <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/25 to-transparent transition-opacity group-hover:opacity-90" />
-
-            {/* Bottom Badge - Text stays fixed at normal size, matches Pic 1 */}
-            <div className="absolute right-2.5 bottom-2.5 left-2.5 z-10 flex items-center justify-center gap-1.5 px-1">
-              <MapIcon className="h-4 w-4 shrink-0 text-white drop-shadow-xs" />
-              <div className="flex flex-col text-left leading-tight">
-                <span className="text-[10px] font-extrabold tracking-tight text-white drop-shadow-xs">
-                  View in
-                </span>
-                <span className="text-[10px] font-extrabold tracking-tight text-white drop-shadow-xs">
-                  Maps
-                </span>
-              </div>
-            </div>
+            <span className="bg-brand text-on-brand relative z-10 flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-bold">
+              <MapIcon aria-hidden="true" className="text-primary size-4" /> Map
+            </span>
           </button>
         </div>
       )}

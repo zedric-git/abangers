@@ -233,7 +233,7 @@ export default function ListingStatusToggle({
                   type="button"
                   onClick={() => executeStatusChange(pendingTargetStatus)}
                   disabled={updating}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-purple-700 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold shadow-md transition-colors disabled:opacity-50"
                 >
                   {updating ? (
                     <>

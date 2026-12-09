@@ -287,13 +287,6 @@ export default function LandlordProfileForm({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            <span>Landlord</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Profile
-            </span>
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
             Landlord Profile
           </h1>
@@ -519,7 +512,7 @@ export default function LandlordProfileForm({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-semibold text-white transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold transition-colors disabled:opacity-50"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />

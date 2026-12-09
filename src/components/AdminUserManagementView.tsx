@@ -43,30 +43,17 @@ export default function AdminUserManagementView({
   const shown = users ? filterAdminUsers(users, searchQuery, roleFilter) : [];
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {/* Page Header */}
       <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            User Management
-          </span>
-        </div>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            User Management
-          </h1>
+          <h1 className="sr-only">User Management</h1>
           {users && (
             <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
               {users.length} {users.length === 1 ? "user" : "users"}
             </span>
           )}
         </div>
-        <p className="mt-1 max-w-xl text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-          Every renter and landlord who has signed up, newest first, and where
-          each landlord&apos;s verification stands.
-        </p>
       </div>
 
       {users === null ? (
@@ -89,7 +76,7 @@ export default function AdminUserManagementView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name or email..."
                 aria-label="Search users by name or email"
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+                className="border-divider bg-surface h-10 w-full rounded-lg border pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
               />
             </div>
 
@@ -97,7 +84,7 @@ export default function AdminUserManagementView({
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
               aria-label="Filter by role"
-              className="h-10 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+              className="border-divider bg-surface h-10 rounded-lg border px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
             >
               <option value="all">All Roles</option>
               <option value="landlord">Landlords</option>
@@ -115,23 +102,32 @@ export default function AdminUserManagementView({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-600 uppercase dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-                  <tr>
-                    <th className="px-4 py-3">User & Email</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Verification</th>
-                    <th className="px-4 py-3">Joined</th>
+            <div className="workspace-table border-divider bg-surface rounded-xl border">
+              <table role="table" aria-label="Users" className="w-full">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">
+                      User & Email
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Role
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Verification
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Joined
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <tbody role="rowgroup">
                   {shown.map((user) => (
                     <tr
+                      role="row"
                       key={user.id}
                       className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
                     >
-                      <td className="px-4 py-3.5">
+                      <td role="cell">
                         <div className="font-bold text-zinc-900 dark:text-zinc-100">
                           {user.name ?? (
                             <span className="font-medium text-zinc-400 italic">
@@ -139,11 +135,11 @@ export default function AdminUserManagementView({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <div className="text-xs wrap-anywhere text-zinc-500 dark:text-zinc-400">
                           {user.email ?? "No email"}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td role="cell" data-label="Role">
                         <span
                           className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
                             user.role === "landlord"
@@ -154,10 +150,14 @@ export default function AdminUserManagementView({
                           {user.role}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td role="cell" data-label="Verification">
                         <VerificationCell status={user.verification} />
                       </td>
-                      <td className="px-4 py-3.5 whitespace-nowrap text-zinc-500 dark:text-zinc-400">
+                      <td
+                        role="cell"
+                        data-label="Joined"
+                        className="whitespace-nowrap text-zinc-500 dark:text-zinc-400"
+                      >
                         {formatJoinedAt(user.joinedAt)}
                       </td>
                     </tr>

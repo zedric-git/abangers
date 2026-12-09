@@ -12,7 +12,8 @@ import {
   CalendarCheck,
   MessageSquare,
 } from "lucide-react";
-import DashboardSidebar, { NavItem } from "@/components/DashboardSidebar";
+import DashboardSidebar, { type NavItem } from "@/components/DashboardSidebar";
+import type { NotificationPreview } from "@/components/DashboardNotifications";
 import LogoutConfirmModal from "@/components/LogoutConfirmModal";
 import SignedInOnly from "@/components/SignedInOnly";
 import { logOut } from "@/lib/auth/log-out";
@@ -20,13 +21,13 @@ import { logOut } from "@/lib/auth/log-out";
 interface RenterDashboardShellProps {
   children: React.ReactNode;
   unreadMessagesCount: number;
-  unreadNotificationsCount?: number;
+  notificationPreview: NotificationPreview;
 }
 
 export default function RenterDashboardShell({
   children,
   unreadMessagesCount,
-  unreadNotificationsCount,
+  notificationPreview,
 }: RenterDashboardShellProps) {
   const pathname = usePathname();
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
@@ -78,10 +79,6 @@ export default function RenterDashboardShell({
       label: "Notifications",
       href: "/dashboard/renter/notifications",
       icon: Bell,
-      badge:
-        unreadNotificationsCount && unreadNotificationsCount > 0
-          ? unreadNotificationsCount
-          : undefined,
       position: "bottom",
       description: "Recent updates and alerts",
     },
@@ -106,36 +103,35 @@ export default function RenterDashboardShell({
   const isFindPlacePage = pathname === "/dashboard/renter";
 
   return (
-    <div className="bg-background fixed inset-0 flex h-dvh flex-col overflow-hidden font-sans md:flex-row">
-      {/* Signed out (e.g. Back after logging out) → home page (#252) */}
+    <>
       <SignedInOnly />
-
-      {/* Sidebar (Desktop docked + Mobile drawer & trigger) */}
       <DashboardSidebar
         items={renterNavItems}
         userRoleLabel="Renter Dashboard"
-      />
-
-      {/* Main Content Area: route-aware content scrolling */}
-      <main
-        className={`bg-background min-w-0 flex-1 ${
-          isMessagesPage
-            ? "overflow-hidden p-3 md:p-4"
-            : isFindPlacePage
-              ? "flex h-full flex-col overflow-hidden p-4 md:px-6 md:pt-6 md:pb-4"
-              : "custom-scrollbar overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
-        }`}
+        notifications={notificationPreview}
       >
-        <div
-          className={
-            isMessagesPage || isFindPlacePage
-              ? "flex h-full min-h-0 w-full flex-1 flex-col"
-              : "w-full"
-          }
+        <main
+          id="workspace-content"
+          tabIndex={-1}
+          className={`bg-background min-h-0 min-w-0 flex-1 ${
+            isMessagesPage
+              ? "overflow-hidden p-3 md:p-4"
+              : isFindPlacePage
+                ? "flex flex-col overflow-hidden p-4 md:px-6 md:pt-6 md:pb-4"
+                : "custom-scrollbar overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
+          }`}
         >
-          {children}
-        </div>
-      </main>
+          <div
+            className={
+              isMessagesPage || isFindPlacePage
+                ? "flex h-full min-h-0 w-full flex-1 flex-col"
+                : "w-full"
+            }
+          >
+            {children}
+          </div>
+        </main>
+      </DashboardSidebar>
 
       {/* Logout Confirmation Dialog (completes #124) */}
       <LogoutConfirmModal
@@ -143,6 +139,6 @@ export default function RenterDashboardShell({
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={logOut}
       />
-    </div>
+    </>
   );
 }

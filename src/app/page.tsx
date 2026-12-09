@@ -1,31 +1,86 @@
-import { Home } from "lucide-react";
+import Image from "next/image";
+import FeaturedRentals from "@/components/FeaturedRentals";
 import HomeActions from "@/components/HomeActions";
+import SiteBrand from "@/components/SiteBrand";
+import ThemeToggle from "@/components/ThemeToggle";
+import { loadBrowsableListings } from "@/lib/public-listings";
+import { createClient } from "@/lib/supabase/server";
 
-export default function HomePage() {
-  // Everyone gets the same buttons, signed in or not (#271), so this page
-  // doesn't read the session. #245 showed signed-in users "Go to my
-  // dashboard" instead, but closing the tab doesn't sign you out, so a
-  // landlord who came back later never saw sign-up and Login.
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const supabase = await createClient();
+  const { data, error } = await loadBrowsableListings(supabase).limit(6);
+  const listings = (data ?? []).map((listing) => ({
+    id: listing.id,
+    title: listing.title,
+    address: listing.address,
+    city: listing.city,
+    cover: listing.cover_image || listing.images?.[0] || null,
+    monthlyRent: listing.monthly_rent,
+    availableRooms: listing.available_rooms,
+  }));
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-zinc-50 px-4 font-sans dark:bg-black">
-      <main className="flex w-full max-w-md flex-col items-center justify-center space-y-8 py-12 text-center">
-        {/* Branding / Header */}
-        <div className="space-y-3">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-600 text-white shadow-md">
-            <Home className="h-8 w-8" />
+    <>
+      <a
+        href="#main"
+        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:px-4 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <header className="border-brand-divider/55 bg-brand text-on-brand border-b">
+        <div className="home-frame flex min-h-[65px] items-center justify-between gap-3">
+          <SiteBrand square />
+          <div className="flex items-center gap-2">
+            <HomeActions placement="header" />
+            <ThemeToggle className="border-brand-divider text-on-brand hover:bg-brand-hover focus-visible:outline-primary size-9 rounded-sm bg-transparent" />
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Abangers
-          </h1>
-          <p className="mx-auto max-w-xs text-zinc-500 dark:text-zinc-400">
-            Discover the perfect boarding house or manage your rental properties
-            seamlessly.
-          </p>
         </div>
-
-        {/* Call to Actions (and the login / sign-up popup) */}
-        <HomeActions />
+      </header>
+      <main id="main" tabIndex={-1} className="flex-1">
+        <section
+          aria-labelledby="hero-title"
+          className="bg-brand text-on-brand"
+        >
+          <div className="home-frame grid items-center gap-[clamp(1.75rem,4vw,3.75rem)] py-[clamp(2.5rem,4.4vw,4.25rem)] min-[760px]:grid-cols-[1fr_0.97fr]">
+            <div>
+              <h1
+                id="hero-title"
+                className="text-[clamp(2.65rem,5.2vw,4.75rem)] leading-[1.02] font-bold tracking-[-0.045em]"
+              >
+                Find a boarding
+                <br className="hidden lg:block" /> house{" "}
+                <span className="text-primary">in Cebu.</span>
+              </h1>
+              <p className="text-on-brand-muted mt-5 text-[clamp(1.05rem,1.55vw,1.25rem)]">
+                Browse rooms near school or work.
+              </p>
+              <HomeActions placement="hero" />
+            </div>
+            <figure className="border-brand-divider bg-brand-hover relative aspect-[1.56] overflow-hidden rounded-sm border">
+              <Image
+                src="/images/homepage-room.jpg"
+                alt="Wooden bunk beds beside a bright window"
+                fill
+                preload
+                sizes="(min-width: 760px) 46vw, 92vw"
+                className="object-cover"
+              />
+              <figcaption className="bg-brand text-on-brand absolute bottom-3 left-3 rounded-sm px-2 py-1 text-xs font-semibold">
+                Sample room photo
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+        <FeaturedRentals listings={listings} loadFailed={Boolean(error)} />
       </main>
-    </div>
+      <footer className="border-divider bg-surface border-t">
+        <div className="home-frame text-muted-foreground flex min-h-16 flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          <span>Abangers</span>
+          <span>Boarding house listings in Cebu</span>
+        </div>
+      </footer>
+    </>
   );
 }

@@ -67,26 +67,17 @@ export default function AdminDashboardView({
   const morePending = (pending?.length ?? 0) - shownPending.length;
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex justify-end gap-3">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Overview
-            </span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Admin Dashboard
-          </h1>
+          <h1 className="sr-only">Admin Dashboard</h1>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             href={ADMIN_VERIFICATIONS_PATH}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold shadow-xs transition-colors"
           >
             Review Verifications
             {pending && pending.length > 0 ? ` (${pending.length})` : ""}
@@ -96,16 +87,16 @@ export default function AdminDashboardView({
       </div>
 
       {/* KPI Overview Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         {stats.map((stat) => {
           const { icon: Icon, color } = STAT_LOOKS[stat.key];
           return (
             <div
               key={stat.key}
-              className={`rounded-2xl border p-5 shadow-xs transition-all ${
+              className={`rounded-xl border p-3.5 sm:p-4 ${
                 stat.highlight
                   ? "border-amber-400/50 bg-amber-50/30 dark:border-amber-500/30 dark:bg-amber-950/15"
-                  : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                  : "border-divider bg-surface"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -118,7 +109,7 @@ export default function AdminDashboardView({
                   <Icon className="h-5 w-5" />
                 </div>
               </div>
-              <div className="mt-3">
+              <div className="mt-2.5">
                 <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
                   {stat.value}
                 </span>
@@ -134,7 +125,7 @@ export default function AdminDashboardView({
       {/* The oldest verifications waiting for review */}
       <section
         aria-labelledby="pending-heading"
-        className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+        className="border-divider bg-surface rounded-xl border p-3.5 sm:p-4"
       >
         <div className="flex items-center justify-between gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800">
           <div>
@@ -142,12 +133,8 @@ export default function AdminDashboardView({
               id="pending-heading"
               className="text-lg font-bold text-zinc-900 dark:text-zinc-50"
             >
-              Action Required: Landlord Verifications
+              Verification queue
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Landlords send a government ID and a live selfie. The oldest come
-              first.
-            </p>
           </div>
           <Link
             href={ADMIN_VERIFICATIONS_PATH}

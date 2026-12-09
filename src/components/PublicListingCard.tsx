@@ -54,7 +54,7 @@ export default function PublicListingCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs transition-all hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700",
+        "group border-divider bg-surface hover:border-divider-strong focus-within:border-ring relative flex flex-col overflow-hidden rounded-xl border transition-colors",
         showOccupiedFlag &&
           "border-rose-200/70 opacity-90 dark:border-rose-950/50 dark:opacity-85",
       )}
@@ -73,21 +73,21 @@ export default function PublicListingCard({
         <Link
           href={href}
           aria-label={`View details for ${listing.title}`}
-          className="absolute inset-0 z-10"
+          className="focus-visible:outline-ring absolute inset-0 z-10 focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <span className="sr-only">View {listing.title}</span>
         </Link>
       )}
 
       {/* Image Container */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+      <div className="bg-subtle relative aspect-[1.75] w-full overflow-hidden">
         {coverPhoto ? (
           <Image
             src={coverPhoto}
             alt={listing.title}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
@@ -109,7 +109,7 @@ export default function PublicListingCard({
       </div>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
         {/* Occupancy Warning Banner (S2-09.2, #99) */}
         {showOccupiedFlag && (
           <div className="mb-3 flex items-center gap-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
@@ -138,7 +138,7 @@ export default function PublicListingCard({
         </div>
 
         {/* Title */}
-        <h3 className="mt-2 line-clamp-1 text-base font-bold text-zinc-900 group-hover:text-purple-600 dark:text-zinc-100 dark:group-hover:text-purple-400">
+        <h3 className="mt-2 line-clamp-1 text-lg font-bold text-zinc-900 group-hover:text-purple-600 dark:text-zinc-100 dark:group-hover:text-purple-400">
           {listing.title}
         </h3>
 

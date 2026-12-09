@@ -41,19 +41,12 @@ export default async function AdminVerificationsPage({
   const pendingItems = pending.ok ? pending.items : [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-4">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-            <span>Admin</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Verifications
-            </span>
-          </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
-            Verification requests
+            Verification queue
           </h1>
           <p className="mt-1 max-w-xl text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
             Landlords send a valid government ID and a live selfie to verify

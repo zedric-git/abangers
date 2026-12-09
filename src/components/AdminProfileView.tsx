@@ -40,16 +40,7 @@ export default function AdminProfileView({ profile }: AdminProfileViewProps) {
     <div className="w-full max-w-3xl space-y-8">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            Profile
-          </span>
-        </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Admin Profile
-        </h1>
+        <h1 className="sr-only">Admin Profile</h1>
       </div>
 
       {profile === null ? (
@@ -63,11 +54,11 @@ export default function AdminProfileView({ profile }: AdminProfileViewProps) {
           </p>
         </div>
       ) : (
-        <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-center gap-4 border-b border-zinc-100 pb-6 dark:border-zinc-800">
+        <div className="border-divider bg-surface max-w-3xl rounded-xl border p-4 sm:p-5">
+          <div className="border-divider flex items-center gap-4 border-b pb-4">
             <div
               aria-hidden="true"
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-xl font-bold text-white shadow-md"
+              className="bg-accent text-accent-foreground flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold"
             >
               {initialsOf(profile.name)}
             </div>
@@ -86,7 +77,7 @@ export default function AdminProfileView({ profile }: AdminProfileViewProps) {
             </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                 Full name

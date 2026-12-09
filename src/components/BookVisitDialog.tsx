@@ -228,7 +228,7 @@ export default function BookVisitDialog({
       <DialogTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold shadow-xs transition-colors"
         >
           <Calendar className="h-3.5 w-3.5" />
           <span>Book Visit</span>
@@ -310,7 +310,7 @@ export default function BookVisitDialog({
               </button>
               <Link
                 href="/dashboard/renter/visits"
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center justify-center rounded-xl px-4 text-xs font-semibold shadow-xs"
               >
                 View My Visits
               </Link>
@@ -337,7 +337,7 @@ export default function BookVisitDialog({
               </button>
               <Link
                 href="/dashboard/renter/visits"
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center justify-center rounded-xl px-4 text-xs font-semibold shadow-xs"
               >
                 View in My Visits
               </Link>
@@ -369,7 +369,7 @@ export default function BookVisitDialog({
                         onClick={() => handleDateChange(d.date)}
                         className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-all ${
                           isSelected
-                            ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                            ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
                             : hasOpenSlots
                               ? "border-zinc-200 bg-white text-zinc-800 hover:border-purple-300 hover:bg-purple-50/50 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:border-purple-700"
                               : "cursor-not-allowed border-zinc-100 bg-zinc-50 text-zinc-400 opacity-50 dark:border-zinc-800/50 dark:bg-zinc-900"
@@ -429,7 +429,7 @@ export default function BookVisitDialog({
                           isTaken
                             ? "cursor-not-allowed border-rose-200 bg-rose-50/60 text-rose-400 line-through dark:border-rose-900/40 dark:bg-rose-950/30"
                             : isSelected
-                              ? "border-purple-600 bg-purple-600 text-white shadow-xs"
+                              ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
                               : "border-zinc-200 bg-white text-zinc-800 hover:border-purple-300 hover:bg-purple-50/50 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:border-purple-700"
                         }`}
                       >
@@ -542,7 +542,7 @@ export default function BookVisitDialog({
               <button
                 type="submit"
                 disabled={submitting || !effectiveDate || !selectedSlot}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-bold text-white shadow-xs transition-all hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-all disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{submitting ? "Sending..." : "Send Visit Request"}</span>

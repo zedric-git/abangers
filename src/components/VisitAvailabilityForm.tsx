@@ -233,7 +233,7 @@ export function VisitAvailabilityForm({
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+      className="border-divider bg-surface rounded-xl border p-4 sm:p-5"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
@@ -360,7 +360,7 @@ export function VisitAvailabilityForm({
                       onClick={() => toggleDay(day)}
                       className={`group relative flex flex-col justify-between gap-2 rounded-2xl border-2 p-3 text-left transition-all ${
                         checked
-                          ? "border-purple-600 bg-purple-600 text-white shadow-sm dark:border-purple-500 dark:bg-purple-600"
+                          ? "bg-primary text-primary-foreground border-purple-600 shadow-sm dark:border-purple-500"
                           : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/40 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300 dark:hover:border-zinc-700"
                       }`}
                     >
@@ -596,7 +596,7 @@ export function VisitAvailabilityForm({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-6 text-xs font-semibold text-white shadow-xs transition-all hover:bg-purple-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 items-center gap-2 rounded-xl px-6 text-xs font-semibold shadow-xs transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

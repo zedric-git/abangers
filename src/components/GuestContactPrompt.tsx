@@ -29,18 +29,18 @@ export default function GuestContactPrompt({
   const [modalMode, setModalMode] = useState<"login" | "signup" | null>(null);
 
   return (
-    <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 shadow-xs sm:p-5 dark:border-purple-900/40 dark:bg-purple-950/30">
+    <div className="border-divider bg-accent rounded-xl border p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-base font-bold text-purple-950 dark:text-purple-100">
+          <h3 className="text-foreground text-lg font-bold">
             Landlord Contact Details
           </h3>
-          <p className="mt-0.5 text-xs text-purple-700 dark:text-purple-300">
+          <p className="text-muted-foreground mt-0.5 text-sm">
             Sign up or log in to message the landlord and see their contact
             info.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setModalMode("login")}
@@ -52,7 +52,7 @@ export default function GuestContactPrompt({
           <button
             type="button"
             onClick={() => setModalMode("signup")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 active:bg-purple-800"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
           >
             <UserPlus className="h-4 w-4" />
             Sign Up

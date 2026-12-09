@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { X, Home, Loader2, Eye, EyeOff, User, Building } from "lucide-react";
@@ -51,6 +51,7 @@ export default function LandlordAuthModal({
   promptDescription,
   redirectTo,
 }: LandlordAuthModalProps) {
+  const fieldId = useId();
   const router = useRouter();
   const supabase = createClient();
   // The button that opened the popup, to give focus back to on close.
@@ -215,11 +216,11 @@ export default function LandlordAuthModal({
             event.preventDefault();
             openerRef.current?.focus();
           }}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-3xl border border-zinc-100 bg-white p-6 text-left shadow-2xl outline-none sm:p-7 dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border p-5 text-left shadow-2xl outline-none sm:p-6"
         >
           {/* Logo / Branding */}
           <div className="mb-4 flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-700 text-white dark:bg-purple-600">
+            <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg">
               <Home className="h-5 w-5" />
             </div>
             <span className="text-xl font-bold tracking-tight text-purple-950 dark:text-zinc-50">
@@ -243,12 +244,18 @@ export default function LandlordAuthModal({
 
           {/* Error / Success Alerts */}
           {error && (
-            <div className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3.5 text-sm text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400">
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3.5 text-sm text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400"
+            >
               {error}
             </div>
           )}
           {success && (
-            <div className="mb-4 rounded-xl border border-green-100 bg-green-50 p-3.5 text-sm text-green-700 dark:border-green-900/30 dark:bg-green-950/30 dark:text-green-400">
+            <div
+              role="status"
+              className="mb-4 rounded-xl border border-green-100 bg-green-50 p-3.5 text-sm text-green-700 dark:border-green-900/30 dark:bg-green-950/30 dark:text-green-400"
+            >
               {success}
             </div>
           )}
@@ -270,7 +277,7 @@ export default function LandlordAuthModal({
                       className={cn(
                         "flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all sm:h-11.5",
                         role === "renter"
-                          ? "bg-purple-600 font-bold text-white shadow-sm ring-2 ring-purple-600/25 dark:bg-purple-600 dark:text-white dark:ring-purple-500/40"
+                          ? "bg-accent text-accent-foreground font-bold"
                           : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-zinc-100",
                       )}
                     >
@@ -284,7 +291,7 @@ export default function LandlordAuthModal({
                       className={cn(
                         "flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all sm:h-11.5",
                         role === "landlord"
-                          ? "bg-purple-600 font-bold text-white shadow-sm ring-2 ring-purple-600/25 dark:bg-purple-600 dark:text-white dark:ring-purple-500/40"
+                          ? "bg-accent text-accent-foreground font-bold"
                           : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-zinc-100",
                       )}
                     >
@@ -295,36 +302,76 @@ export default function LandlordAuthModal({
                 </fieldset>
 
                 <div className="!mt-5 space-y-1">
+                  <label
+                    htmlFor={fieldId + "-fullName"}
+                    className="block text-sm font-semibold"
+                  >
+                    Full Name
+                  </label>
                   <input
+                    id={fieldId + "-fullName"}
+                    aria-describedby={
+                      fieldErrors.fullName
+                        ? fieldId + "-fullName-error"
+                        : undefined
+                    }
                     type="text"
                     placeholder="Full Name"
                     autoComplete="name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     aria-invalid={!!fieldErrors.fullName}
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:border-zinc-800 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
+                    className="border-divider bg-background h-10 w-full rounded-lg border px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
                   />
-                  <FieldError message={fieldErrors.fullName} />
+                  <FieldError
+                    id={fieldId + "-fullName-error"}
+                    message={fieldErrors.fullName}
+                  />
                 </div>
               </>
             )}
 
             <div className="space-y-1">
+              <label
+                htmlFor={fieldId + "-email"}
+                className="block text-sm font-semibold"
+              >
+                Email address
+              </label>
               <input
+                id={fieldId + "-email"}
+                aria-describedby={
+                  fieldErrors.email ? fieldId + "-email-error" : undefined
+                }
                 type="email"
                 placeholder="Email address"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={!!fieldErrors.email}
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:border-zinc-800 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
+                className="border-divider bg-background h-10 w-full rounded-lg border px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
               />
-              <FieldError message={fieldErrors.email} />
+              <FieldError
+                id={fieldId + "-email-error"}
+                message={fieldErrors.email}
+              />
             </div>
 
             <div className="space-y-1">
+              <label
+                htmlFor={fieldId + "-password"}
+                className="block text-sm font-semibold"
+              >
+                Password
+              </label>
               <div className="relative">
                 <input
+                  id={fieldId + "-password"}
+                  aria-describedby={
+                    fieldErrors.password
+                      ? fieldId + "-password-error"
+                      : undefined
+                  }
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
                   autoComplete={
@@ -333,7 +380,7 @@ export default function LandlordAuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={!!fieldErrors.password}
-                  className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:border-zinc-800 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
+                  className="border-divider bg-background h-10 w-full rounded-lg border pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
                 />
                 <button
                   type="button"
@@ -348,21 +395,36 @@ export default function LandlordAuthModal({
                   )}
                 </button>
               </div>
-              <FieldError message={fieldErrors.password} />
+              <FieldError
+                id={fieldId + "-password-error"}
+                message={fieldErrors.password}
+              />
             </div>
 
             {!isLoginMode && (
               <div className="space-y-1">
                 {/* Has its own show/hide toggle, separate from the password field */}
+                <label
+                  htmlFor={fieldId + "-confirmPassword"}
+                  className="block text-sm font-semibold"
+                >
+                  Confirm Password
+                </label>
                 <div className="relative">
                   <input
+                    id={fieldId + "-confirmPassword"}
+                    aria-describedby={
+                      fieldErrors.confirmPassword
+                        ? fieldId + "-confirmPassword-error"
+                        : undefined
+                    }
                     type={showConfirmPassword ? "text" : "password"}
                     placeholder="Confirm Password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     aria-invalid={!!fieldErrors.confirmPassword}
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:border-zinc-800 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
+                    className="border-divider bg-background h-10 w-full rounded-lg border pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
                   />
                   <button
                     type="button"
@@ -381,14 +443,17 @@ export default function LandlordAuthModal({
                     )}
                   </button>
                 </div>
-                <FieldError message={fieldErrors.confirmPassword} />
+                <FieldError
+                  id={fieldId + "-confirmPassword-error"}
+                  message={fieldErrors.confirmPassword}
+                />
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="flex h-10 w-full items-center justify-center rounded-xl bg-purple-700 text-sm font-semibold text-white transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 sm:h-11 dark:bg-purple-600 dark:hover:bg-purple-700 dark:active:bg-purple-800"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 sm:h-11"
             >
               {loading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -454,9 +519,11 @@ export default function LandlordAuthModal({
 }
 
 /** Red message under a field, or nothing when the field is valid. */
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p className="px-1 text-xs text-red-600 dark:text-red-400">{message}</p>
+    <p id={id} className="px-1 text-xs text-red-600 dark:text-red-400">
+      {message}
+    </p>
   );
 }

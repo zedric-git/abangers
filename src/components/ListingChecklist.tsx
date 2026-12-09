@@ -51,7 +51,7 @@ const STEP_STATES: Record<
 
 // The same button styles as the listing form's.
 const PRIMARY_BUTTON =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700";
+  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover active:bg-primary-hover";
 
 /**
  * What the new-listing page shows instead of the form while the landlord

@@ -70,7 +70,7 @@ export default async function PublicListingsPage({
   const listings: ListingPreview[] = rows ?? [];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-zinc-50/70 font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
       {/* Logo, Home, and Log In / Sign Up or My Dashboard / Log Out (#86) */}
       <PublicTopBar
         isAuthenticated={Boolean(user)}
@@ -78,7 +78,11 @@ export default async function PublicListingsPage({
       />
 
       {/* Main Content: Natural document scrolling down the page */}
-      <main className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-1 flex-col overflow-hidden px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4 lg:px-8">
+      <main
+        id="public-content"
+        tabIndex={-1}
+        className="public-frame flex h-full min-h-0 flex-1 flex-col overflow-hidden pt-4 pb-3 sm:pt-6 sm:pb-4"
+      >
         {/* After a missing listing's redirect: say why they landed here (#93) */}
         {showMissingListingNote && (
           <MissingListingNote className="mb-4 shrink-0" />

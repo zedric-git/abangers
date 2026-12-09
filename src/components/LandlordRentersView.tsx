@@ -399,7 +399,7 @@ export default function LandlordRentersView({
                 onClick={() => setActiveTab("reserved")}
                 className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
                   activeTab === "reserved"
-                    ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
                     : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
                 }`}
               >
@@ -422,7 +422,7 @@ export default function LandlordRentersView({
                 onClick={() => setActiveTab("tenants")}
                 className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
                   activeTab === "tenants"
-                    ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
                     : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
                 }`}
               >
@@ -445,7 +445,7 @@ export default function LandlordRentersView({
                 onClick={() => setActiveTab("interested")}
                 className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
                   activeTab === "interested"
-                    ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
                     : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
                 }`}
               >

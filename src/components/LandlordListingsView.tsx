@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Building2, Lock, Search } from "lucide-react";
+import { AlertCircle, Building2, Search } from "lucide-react";
 import { Listing } from "@/types/listing";
 import AddListingButton from "@/components/AddListingButton";
-import LandlordListingCard from "@/components/LandlordListingCard";
+import LandlordListingRow from "@/components/LandlordListingRow";
 import ListingChecklist from "@/components/ListingChecklist";
 import type { NewListingPageView } from "@/lib/landlord-status-view";
 import {
@@ -72,9 +72,6 @@ export default function LandlordListingsView({
     setSearch("");
   };
 
-  const currentTabObj =
-    LISTINGS_TABS.find((t) => t.value === tab) ?? LISTINGS_TABS[0];
-
   const isFilterDisabled = !isVerified;
 
   return (
@@ -87,92 +84,45 @@ export default function LandlordListingsView({
         </div>
       )}
 
-      {/* FILTER BY STATUS / METRIC & Search (Persistent Across ALL States) */}
-      <div className="space-y-3">
-        {/* Header & Viewing indicator */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-            FILTER BY STATUS / METRIC
-          </span>
-          <span
-            className={`text-xs font-semibold ${
-              isFilterDisabled
-                ? "text-zinc-400 dark:text-zinc-500"
-                : "text-purple-600 dark:text-purple-400"
-            }`}
-          >
-            Viewing: {currentTabObj.label} ({formatTabCount(tab)})
-          </span>
+      <div className="border-divider bg-surface flex flex-wrap items-center justify-between gap-2.5 rounded-xl border p-2.5">
+        <div
+          className="flex min-w-0 flex-wrap gap-1"
+          aria-label="Listing filters"
+          role="group"
+        >
+          {LISTINGS_TABS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              disabled={isFilterDisabled}
+              aria-pressed={!isFilterDisabled && tab === value}
+              onClick={() => setTab(value)}
+              className="text-muted-foreground hover:bg-subtle aria-pressed:bg-accent aria-pressed:text-accent-foreground focus-visible:outline-ring inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-11"
+            >
+              {label}
+              <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
+                {formatTabCount(value)}
+              </span>
+            </button>
+          ))}
         </div>
-
-        {/* 6 Pill Buttons spanning grid width */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {LISTINGS_TABS.map(({ value, label }) => {
-            const isActive = !isFilterDisabled && tab === value;
-            const count = formatTabCount(value);
-
-            let buttonStyle = "";
-            let badgeStyle = "";
-
-            if (isFilterDisabled) {
-              buttonStyle =
-                "border-2 border-zinc-200 bg-white text-zinc-400 cursor-not-allowed dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500";
-              badgeStyle =
-                "bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500";
-            } else if (isActive) {
-              buttonStyle = "bg-purple-600 text-white shadow-xs";
-              badgeStyle = "bg-white text-purple-700";
-            } else {
-              buttonStyle =
-                "border-2 border-purple-500/30 bg-white text-purple-700 hover:bg-purple-50 dark:border-purple-400/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30";
-              badgeStyle =
-                "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300";
-            }
-
-            return (
-              <button
-                key={value}
-                type="button"
-                disabled={isFilterDisabled}
-                aria-pressed={isActive}
-                onClick={isFilterDisabled ? undefined : () => setTab(value)}
-                className={`inline-flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-bold transition-all sm:justify-center sm:gap-2 sm:px-3.5 ${buttonStyle}`}
-              >
-                <span className="truncate">{label}</span>
-                <span
-                  className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${badgeStyle}`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search Bar Input */}
-        <div className="relative w-full">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
+        <label className="relative block w-full min-w-0 sm:w-48">
+          <span className="sr-only">
+            Search listings by title, address or price
+          </span>
+          <Search
+            aria-hidden="true"
+            className="text-accent-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+          />
           <input
             type="search"
             value={search}
             disabled={isFilterDisabled}
-            onChange={
-              isFilterDisabled
-                ? undefined
-                : (event) => setSearch(event.target.value)
-            }
-            aria-label="Search listing titles, addresses, or prices..."
-            placeholder="Search listing titles, addresses, or prices..."
-            className={`flex h-11 w-full rounded-xl pl-10 text-sm shadow-xs transition-colors focus-visible:outline-none ${
-              isFilterDisabled
-                ? "cursor-not-allowed border-2 border-zinc-200 bg-white pr-10 text-zinc-400 shadow-none placeholder:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500 dark:placeholder:text-zinc-600"
-                : "border border-zinc-200 bg-white pr-4 text-zinc-900 placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-purple-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
-            }`}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search listings"
+            className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring h-10 w-full rounded-lg border pr-3 pl-8 text-sm focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:text-base"
           />
-          {isFilterDisabled && (
-            <Lock className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
-          )}
-        </div>
+        </label>
       </div>
 
       {/* Main Listing Area */}
@@ -208,7 +158,7 @@ export default function LandlordListingsView({
             <AddListingButton
               locked={addListingLocked}
               label="Create First Listing"
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors"
             />
           </div>
         </div>
@@ -223,24 +173,51 @@ export default function LandlordListingsView({
           </p>
         </div>
       ) : visibleListings.length > 0 ? (
-        /* Listing Cards */
-        <div className="flex flex-col gap-4">
-          {visibleListings.map((listing) => (
-            <LandlordListingCard
-              key={listing.id}
-              listing={listing}
-              viewsCount={
-                viewsByListing === null
-                  ? null
-                  : (viewsByListing[listing.id] ?? 0)
-              }
-              inquiriesCount={
-                inquiriesByListing === null
-                  ? null
-                  : (inquiriesByListing[listing.id] ?? 0)
-              }
-            />
-          ))}
+        <div className="landlord-listings-table border-divider bg-surface rounded-xl border">
+          <table role="table" aria-label="My listings" className="w-full">
+            <thead role="rowgroup">
+              <tr role="row">
+                {[
+                  "Property",
+                  "Monthly rent",
+                  "Rooms",
+                  "Inquiries",
+                  "Views",
+                  "Status",
+                  "Actions",
+                ].map((label) => (
+                  <th key={label} scope="col" role="columnheader">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {visibleListings.map((listing) => (
+                <LandlordListingRow
+                  key={listing.id}
+                  listing={listing}
+                  viewsCount={
+                    viewsByListing === null
+                      ? null
+                      : (viewsByListing[listing.id] ?? 0)
+                  }
+                  inquiriesCount={
+                    inquiriesByListing === null
+                      ? null
+                      : (inquiriesByListing[listing.id] ?? 0)
+                  }
+                />
+              ))}
+            </tbody>
+          </table>
+          <p
+            role="status"
+            className="border-divider text-muted-foreground border-t px-3.5 py-2.5 text-xs"
+          >
+            Showing {visibleListings.length} of {initialListings.length}{" "}
+            {initialListings.length === 1 ? "listing" : "listings"}
+          </p>
         </div>
       ) : (
         /* Empty Filter / Search Result */
@@ -254,7 +231,7 @@ export default function LandlordListingsView({
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-purple-600 px-5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex h-10 items-center justify-center rounded-xl px-5 text-xs font-bold shadow-xs transition-colors"
           >
             Reset Filters
           </button>

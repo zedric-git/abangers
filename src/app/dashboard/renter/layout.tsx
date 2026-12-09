@@ -1,16 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { countRenterUnreadMessages } from "@/lib/messages/loader";
-import { countUnreadNotifications } from "@/lib/notifications/loader";
+import {
+  countUnreadNotifications,
+  loadNotifications,
+} from "@/lib/notifications/loader";
 import RenterDashboardShell from "@/components/RenterDashboardShell";
 
 /**
  * The renter dashboard layout.
  *
- * A Server Component, so the sidebar's Messages and Notifications badges
- * reflect the real unread counts from the database (#22, #24, #116, #120, #309).
- * The sidebar, mobile drawer, and Log Out confirmation dialog are in
- * RenterDashboardShell, a Client Component. Reading messages or notifications
- * revalidates this layout, so the badges update dynamically.
+ * The server loads the recent notifications and unread count for the dashboard
+ * bell. Notification actions revalidate the layout to keep both current.
  */
 export default async function RenterLayout({
   children,
@@ -22,18 +22,22 @@ export default async function RenterLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const unreadMessagesCount = user
-    ? await countRenterUnreadMessages(supabase, user.id)
-    : 0;
-
-  const unreadNotificationsCount = user
-    ? await countUnreadNotifications(supabase, user.id)
-    : 0;
+  const [unreadMessagesCount, unreadNotificationsCount, preview] = user
+    ? await Promise.all([
+        countRenterUnreadMessages(supabase, user.id),
+        countUnreadNotifications(supabase, user.id),
+        loadNotifications(supabase, user.id, 30),
+      ])
+    : [0, 0, { ok: true, notifications: [] }];
 
   return (
     <RenterDashboardShell
       unreadMessagesCount={unreadMessagesCount}
-      unreadNotificationsCount={unreadNotificationsCount}
+      notificationPreview={{
+        items: preview.notifications,
+        unreadCount: unreadNotificationsCount,
+        loadFailed: !preview.ok,
+      }}
     >
       {children}
     </RenterDashboardShell>

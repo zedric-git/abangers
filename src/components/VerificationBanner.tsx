@@ -106,7 +106,7 @@ export default function VerificationBanner({
           <button
             type="button"
             onClick={onActionClick}
-            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold shadow-xs transition-colors"
           >
             {banner.action.label}
             <ArrowRight className="h-4 w-4" />
@@ -114,7 +114,7 @@ export default function VerificationBanner({
         ) : (
           <Link
             href={banner.action.href}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold shadow-xs transition-colors"
           >
             {banner.action.label}
             <ArrowRight className="h-4 w-4" />

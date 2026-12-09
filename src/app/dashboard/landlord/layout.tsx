@@ -1,15 +1,15 @@
 import { createClient } from "@/lib/supabase/server";
-import { countUnreadNotifications } from "@/lib/notifications/loader";
+import {
+  countUnreadNotifications,
+  loadNotifications,
+} from "@/lib/notifications/loader";
 import LandlordDashboardShell from "@/components/LandlordDashboardShell";
 
 /**
  * The landlord dashboard layout.
  *
- * A Server Component, so the sidebar's Notifications badge reflects the real
- * unread count from the database (#24, #120, #309). The sidebar, mobile drawer,
- * and Log Out confirmation dialog are in LandlordDashboardShell, a Client
- * Component. Reading or deleting notifications revalidates this layout,
- * so the badge updates dynamically.
+ * The server loads the recent notifications and unread count for the dashboard
+ * bell. Notification actions revalidate the layout to keep both current.
  */
 export default async function LandlordLayout({
   children,
@@ -21,12 +21,21 @@ export default async function LandlordLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const unreadNotificationsCount = user
-    ? await countUnreadNotifications(supabase, user.id)
-    : 0;
+  const [unreadNotificationsCount, preview] = user
+    ? await Promise.all([
+        countUnreadNotifications(supabase, user.id),
+        loadNotifications(supabase, user.id, 30),
+      ])
+    : [0, { ok: true, notifications: [] }];
 
   return (
-    <LandlordDashboardShell unreadNotificationsCount={unreadNotificationsCount}>
+    <LandlordDashboardShell
+      notificationPreview={{
+        items: preview.notifications,
+        unreadCount: unreadNotificationsCount,
+        loadFailed: !preview.ok,
+      }}
+    >
       {children}
     </LandlordDashboardShell>
   );

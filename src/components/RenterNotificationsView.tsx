@@ -181,13 +181,6 @@ export default function RenterNotificationsView({
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Notifications
-            </span>
-          </div>
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Notifications & Alerts
@@ -255,7 +248,7 @@ export default function RenterNotificationsView({
             onClick={() => setFilter(f.id as typeof filter)}
             className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
               filter === f.id
-                ? "bg-purple-600 text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
             }`}
           >
@@ -317,7 +310,7 @@ export default function RenterNotificationsView({
                         e.stopPropagation();
                         void markAsRead(item);
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
+                      className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
                     >
                       {item.actionLabel || "View"}
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
