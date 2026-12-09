@@ -189,7 +189,7 @@ export default function LandlordListingRow({
                 <Pencil aria-hidden="true" className="size-4" />{" "}
                 {isDraft ? "Edit draft" : "Edit listing"}
               </Link>
-              <ShareListingButton listing={listing} />
+              <ShareListingButton listing={listing} variant="menu" />
               <button
                 type="button"
                 onClick={changeVisibility}

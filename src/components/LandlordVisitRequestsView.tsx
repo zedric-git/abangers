@@ -366,13 +366,6 @@ export default function LandlordVisitRequestsView({
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Landlord</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Visit Requests
-            </span>
-          </div>
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Visit Requests
@@ -438,50 +431,34 @@ export default function LandlordVisitRequestsView({
             </div>
           )}
 
-          {/* FILTER BY STATUS / METRIC & Search */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                FILTER BY STATUS / METRIC
-              </span>
-              {!loadError && (
-                <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                  Viewing: {currentTabObj.label} ({tabCounts[activeTab]})
-                </span>
-              )}
-            </div>
+          <div className="border-divider bg-surface space-y-3 rounded-xl border p-2.5">
+            {!loadError && (
+              <p className="text-muted-foreground text-xs font-semibold">
+                Viewing: {currentTabObj.label} ({tabCounts[activeTab]})
+              </p>
+            )}
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-              {VISIT_TABS.map((tab) => {
-                const isSelected = activeTab === tab.value;
-                const count = tabCounts[tab.value];
-
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setActiveTab(tab.value)}
-                    className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition-all ${
-                      isSelected
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    {!loadError && (
-                      <span
-                        className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
-                          isSelected
-                            ? "bg-white text-purple-700 shadow-2xs"
-                            : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            <div
+              role="group"
+              aria-label="Filter visit requests by status"
+              className="flex flex-wrap gap-1"
+            >
+              {VISIT_TABS.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setActiveTab(tab.value)}
+                  aria-pressed={activeTab === tab.value}
+                  className="workspace-filter-button"
+                >
+                  <span>{tab.label}</span>
+                  {!loadError && (
+                    <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
+                      {tabCounts[tab.value]}
+                    </span>
+                  )}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -489,6 +466,7 @@ export default function LandlordVisitRequestsView({
                 <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
+                  aria-label="Search visit requests"
                   placeholder="Search by renter name, property, or date..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

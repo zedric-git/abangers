@@ -181,13 +181,6 @@ export default function RenterNotificationsView({
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Notifications
-            </span>
-          </div>
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Notifications & Alerts

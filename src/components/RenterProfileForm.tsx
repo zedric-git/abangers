@@ -36,8 +36,8 @@ import {
 interface RenterProfileFormProps {
   /**
    * "setup" renders the standalone card for onboarding (/renter/profile-setup).
-   * "edit" renders inside the dashboard (/dashboard/renter/profile) with breadcrumbs,
-   * standard card styling, error protection against null wipes, and inline success notices.
+   * "edit" renders inside the dashboard (/dashboard/renter/profile) with
+   * error protection against null wipes and inline success notices.
    */
   mode?: "setup" | "edit";
 }
@@ -219,13 +219,6 @@ export default function RenterProfileForm({
     return (
       <div className="space-y-4">
         <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            <span>Renter</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Profile
-            </span>
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
             Renter Profile
           </h1>
@@ -271,13 +264,6 @@ export default function RenterProfileForm({
       <div className="w-full space-y-4">
         {/* Header */}
         <div>
-          <div className="mb-0.5 flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            <span>Renter</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Profile
-            </span>
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Renter Profile
           </h1>

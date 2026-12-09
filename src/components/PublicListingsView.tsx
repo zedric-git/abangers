@@ -1255,16 +1255,15 @@ export default function PublicListingsView({
                   // (#232). Almost-full listings show here too, and used to
                   // say "Fully Occupied" (#309).
                   const statusView = listingStatusView(
-                    listing.availability_status,
+                    listing.available_rooms <= 0
+                      ? "fully_occupied"
+                      : listing.availability_status,
                   );
                   const roomsLeft = `${listing.available_rooms} ${
                     listing.available_rooms === 1 ? "room" : "rooms"
                   } left`;
-                  const isFull =
-                    statusView.group === "occupied" ||
-                    listing.available_rooms <= 0;
-                  const isAlmostFull =
-                    !isFull && statusView.status === "almost_full";
+                  const isFull = statusView.group === "occupied";
+                  const isAlmostFull = statusView.status === "almost_full";
                   const coverImage =
                     listing.cover_image ||
                     (listing.images && listing.images.length > 0
@@ -1351,21 +1350,21 @@ export default function PublicListingsView({
                             />
                           </Link>
                         </h3>
-                        <p className="text-muted-foreground flex flex-wrap items-start gap-1.5 text-sm">
+                        <p className="text-muted-foreground flex items-start gap-1.5 text-sm">
                           <MapPin
                             aria-hidden="true"
                             className="text-accent-foreground mt-0.5 size-3.5 shrink-0"
                           />
-                          <span>
+                          <span className="min-w-0 wrap-anywhere">
                             {[listing.address, listing.city]
                               .filter(Boolean)
                               .join(", ")}
+                            {distance !== undefined && (
+                              <span className="text-accent-foreground ms-1.5 inline-block font-semibold">
+                                · {formatDistance(distance)} away
+                              </span>
+                            )}
                           </span>
-                          {distance !== undefined && (
-                            <span className="text-accent-foreground font-semibold">
-                              · {formatDistance(distance)} away
-                            </span>
-                          )}
                         </p>
                         {variant !== "public" && featureTags.length > 0 && (
                           <ul className="flex flex-wrap gap-1.5">

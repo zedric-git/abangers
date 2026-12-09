@@ -9,7 +9,7 @@ import type { ActiveVisitRequestSummary } from "@/lib/create-visit-request";
 import type { LandlordVisitAvailability } from "@/lib/visit-availability";
 
 interface RenterListingDetailHeaderProps {
-  /** The listing's title, for the breadcrumb. */
+  /** The listing's title, for visit and reservation dialogs. */
   title: string;
   /** The listing's ID, for linking to in-platform chat, visits, and reservations. */
   listingId?: string;
@@ -26,8 +26,8 @@ interface RenterListingDetailHeaderProps {
 }
 
 /**
- * The top of the renter's listing page (#291): the breadcrumb, the way
- * back, and a bar with Chat Landlord, Book Visit (#108), and Confirm Reservation (#128).
+ * The top of the renter's listing page (#291): the way back and a bar with
+ * Chat Landlord, Book Visit (#108), and Confirm Reservation (#128).
  *
  * The listing's title, its tags and the Save button are in
  * ListingDetailView, under this, so they show once (#309).
@@ -48,7 +48,6 @@ export default function RenterListingDetailHeader({
     from === "favorites" ? "/dashboard/renter/favorites" : "/dashboard/renter";
   const backLabel =
     from === "favorites" ? "Back to Favorites" : "Back to All Boarding Houses";
-  const sectionLabel = from === "favorites" ? "Favorites" : "Find a Place";
 
   const chatHref = listingId
     ? `/dashboard/renter/messages?listing=${listingId}`
@@ -56,23 +55,7 @@ export default function RenterListingDetailHeader({
 
   return (
     <div className="space-y-4">
-      {/* 1. Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-        <span>Renter</span>
-        <span className="text-zinc-400 dark:text-zinc-600">/</span>
-        <Link
-          href={backHref}
-          className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-100"
-        >
-          {sectionLabel}
-        </Link>
-        <span className="text-zinc-400 dark:text-zinc-600">/</span>
-        <span className="truncate font-semibold text-purple-600 dark:text-purple-400">
-          {title}
-        </span>
-      </div>
-
-      {/* 2. Back Navigation Link */}
+      {/* Back Navigation Link */}
       <div>
         <Link
           href={backHref}
@@ -83,7 +66,7 @@ export default function RenterListingDetailHeader({
         </Link>
       </div>
 
-      {/* 3. Callout Banner */}
+      {/* Listing Actions */}
       <div className="flex flex-col gap-3 rounded-2xl border border-purple-100 bg-purple-50/25 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-purple-900/30 dark:bg-purple-950/15">
         <p className="text-xs font-medium text-zinc-700 sm:text-sm dark:text-zinc-300">
           Interested in this boarding house?{" "}

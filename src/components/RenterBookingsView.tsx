@@ -222,11 +222,7 @@ export default function RenterBookingsView({
             </Link>
           </div>
         ) : filteredBookings.length > 0 ? (
-          <div
-            role="tabpanel"
-            aria-label={activeTabLabel}
-            className="workflow-list"
-          >
+          <div className="workflow-list">
             {filteredBookings.map((booking) => {
               const listing = booking.listing;
               const fullLocation = listing
@@ -349,11 +345,7 @@ export default function RenterBookingsView({
             })}
           </div>
         ) : (
-          <div
-            role="tabpanel"
-            aria-label={activeTabLabel}
-            className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-200 bg-zinc-50/50 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900/30"
-          >
+          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-200 bg-zinc-50/50 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
               <BookmarkCheck className="h-6 w-6" />
             </div>

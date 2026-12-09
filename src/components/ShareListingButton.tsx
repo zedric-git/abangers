@@ -21,14 +21,21 @@ import {
   type ShareMethod,
 } from "@/lib/share-listing";
 
+const BUTTON_CLASS_NAMES = {
+  detail:
+    "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
+  card: "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-black/60 active:scale-95",
+  menu: "listing-menu-option",
+};
+
 interface ShareListingButtonProps {
   listing: ShareableListing;
   /**
-   * - "detail": a "Share" pill, like Save, for listing pages and the
-   *   landlord's listing cards.
+   * - "detail": a Share button for listing pages.
    * - "card": a round icon over a card's photo, next to the heart.
+   * - "menu": a Share row in the landlord's listing actions.
    */
-  variant?: "detail" | "card";
+  variant?: keyof typeof BUTTON_CLASS_NAMES;
 }
 
 // The browser's share and clipboard support don't change while the page is
@@ -105,19 +112,20 @@ export default function ShareListingButton({
   const showLinkBox = method === "manual" || copyFailed;
 
   const label = `Share ${listing.title}`;
-  const buttonClassName =
-    variant === "card"
-      ? "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-black/60 active:scale-95"
-      : "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-zinc-50";
-  const buttonContent =
-    variant === "card" ? (
-      <Share2 className="h-4 w-4" />
-    ) : (
-      <>
-        <Share2 className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-        <span>Share</span>
-      </>
-    );
+  const buttonClassName = BUTTON_CLASS_NAMES[variant];
+  const buttonContent = (
+    <>
+      <Share2
+        aria-hidden="true"
+        className={
+          variant === "detail"
+            ? "size-3.5 text-zinc-500 dark:text-zinc-400"
+            : "size-4"
+        }
+      />
+      {variant !== "card" && <span>Share</span>}
+    </>
+  );
 
   async function shareWithShareSheet() {
     try {

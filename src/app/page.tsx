@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { Building2 } from "lucide-react";
 import FeaturedRentals from "@/components/FeaturedRentals";
 import HomeActions from "@/components/HomeActions";
 import SiteBrand from "@/components/SiteBrand";
@@ -21,7 +20,6 @@ export default async function HomePage() {
     monthlyRent: listing.monthly_rent,
     availableRooms: listing.available_rooms,
   }));
-  const featured = listings.find((listing) => listing.cover);
 
   return (
     <>
@@ -60,24 +58,19 @@ export default async function HomePage() {
               </p>
               <HomeActions placement="hero" />
             </div>
-            <div className="border-brand-divider bg-brand-hover relative grid aspect-[1.56] place-items-center overflow-hidden rounded-sm border">
-              {featured?.cover ? (
-                <Image
-                  src={featured.cover}
-                  alt={featured.title}
-                  fill
-                  preload
-                  sizes="(min-width: 760px) 46vw, 92vw"
-                  className="object-cover"
-                />
-              ) : (
-                <Building2
-                  aria-hidden="true"
-                  className="text-on-brand-muted size-16"
-                  strokeWidth={1.25}
-                />
-              )}
-            </div>
+            <figure className="border-brand-divider bg-brand-hover relative aspect-[1.56] overflow-hidden rounded-sm border">
+              <Image
+                src="/images/homepage-room.jpg"
+                alt="Wooden bunk beds beside a bright window"
+                fill
+                preload
+                sizes="(min-width: 760px) 46vw, 92vw"
+                className="object-cover"
+              />
+              <figcaption className="bg-brand text-on-brand absolute bottom-3 left-3 rounded-sm px-2 py-1 text-xs font-semibold">
+                Sample room photo
+              </figcaption>
+            </figure>
           </div>
         </section>
         <FeaturedRentals listings={listings} loadFailed={Boolean(error)} />

@@ -282,26 +282,6 @@ export default function CompareListingsView({
       {/* Header, like Favorites' */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs font-medium"
-          >
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <Link
-              href={FAVORITES_PATH}
-              className="text-zinc-400 hover:text-purple-600 dark:text-zinc-500 dark:hover:text-purple-400"
-            >
-              Favorites
-            </Link>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span
-              aria-current="page"
-              className="font-semibold text-purple-600 dark:text-purple-400"
-            >
-              Compare
-            </span>
-          </nav>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
             Compare places
           </h1>

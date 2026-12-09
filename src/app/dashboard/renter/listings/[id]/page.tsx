@@ -129,7 +129,7 @@ export default async function RenterListingDetailPage({
     <div className="space-y-6 pb-12">
       <SignedInOnly />
 
-      {/* Breadcrumb, the way back, Chat Landlord, Book Visit (#108), and Confirm Reservation (#128) */}
+      {/* The way back, Chat Landlord, Book Visit (#108), and Confirm Reservation (#128) */}
       <RenterListingDetailHeader
         listingId={listing.id}
         title={listing.title}
