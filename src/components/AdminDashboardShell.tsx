@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Users,
   Building2,
-  Bell,
   User,
   LogOut,
 } from "lucide-react";
@@ -57,28 +56,22 @@ export default function AdminDashboardShell({
       href: "/dashboard/admin/users",
       icon: Users,
       description:
-        "Manage landlord/renter accounts, review verification requests, and suspend/reactivate users.",
+        "See every renter and landlord, and where each landlord's verification stands.",
     },
     {
       label: "Listing Management",
       href: "/dashboard/admin/listings",
       icon: Building2,
-      description:
-        "Monitor, review, and remove property listings when necessary.",
+      description: "See every published listing and its landlord.",
     },
-    {
-      label: "Notifications",
-      href: "/dashboard/admin/notifications",
-      icon: Bell,
-      badge: 3,
-      description: "View verification requests and important system alerts.",
-      position: "bottom",
-    },
+    // No Notifications page (#310): no notification is for admins yet, so
+    // it only showed sample alerts. The Verifications badge above is the
+    // one thing waiting for them. Its old URL redirects (next.config.ts).
     {
       label: "Profile",
       href: "/dashboard/admin/profile",
       icon: User,
-      description: "Manage admin profile and account settings.",
+      description: "Your admin account's name and email.",
       position: "bottom",
     },
     {
