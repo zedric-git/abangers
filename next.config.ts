@@ -32,6 +32,15 @@ const nextConfig: NextConfig = {
         destination: "/dashboard/landlord/visit-requests",
         permanent: false,
       },
+      // The admin's Notifications page only ever showed sample alerts, and
+      // no notification is for admins yet (#310). The one thing waiting
+      // for an admin is a verification to review. The proxy still guards
+      // the destination, so only admins get in.
+      {
+        source: "/dashboard/admin/notifications",
+        destination: "/dashboard/admin/verifications",
+        permanent: false,
+      },
     ];
   },
 };
