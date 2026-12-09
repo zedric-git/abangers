@@ -41,7 +41,7 @@ export default function AddListingButton({
   const [showTooltip, setShowTooltip] = useState(false);
 
   const baseClassName = cn(
-    "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700",
+    "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-xs transition-colors hover:bg-purple-700",
     className,
   );
 

@@ -106,7 +106,7 @@ export default function LandlordListingsView({
         </div>
 
         {/* 6 Pill Buttons spanning grid width */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {LISTINGS_TABS.map(({ value, label }) => {
             const isActive = !isFilterDisabled && tab === value;
             const count = formatTabCount(value);
@@ -136,7 +136,7 @@ export default function LandlordListingsView({
                 disabled={isFilterDisabled}
                 aria-pressed={isActive}
                 onClick={isFilterDisabled ? undefined : () => setTab(value)}
-                className={`inline-flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-all sm:justify-center ${buttonStyle}`}
+                className={`inline-flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-bold transition-all sm:justify-center sm:gap-2 sm:px-3.5 ${buttonStyle}`}
               >
                 <span className="truncate">{label}</span>
                 <span
