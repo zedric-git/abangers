@@ -23,11 +23,11 @@ export default function HeaderAuthButtons({
   if (isAuthenticated) {
     return (
       <>
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex items-center gap-1 sm:gap-2.5">
           {dashboardPath && (
             <Link
               href={dashboardPath}
-              className="rounded-xl bg-purple-50 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-purple-700 transition-colors hover:bg-purple-100 sm:px-3.5 sm:py-2 sm:text-sm dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/50"
+              className="rounded-xl bg-purple-50 px-2 py-1.5 text-xs font-semibold whitespace-nowrap text-purple-700 transition-colors hover:bg-purple-100 sm:px-3.5 sm:py-2 sm:text-sm dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/50"
             >
               My Dashboard
             </Link>
@@ -35,11 +35,12 @@ export default function HeaderAuthButtons({
           <button
             type="button"
             onClick={() => setIsLogoutOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:px-3 sm:py-2 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            aria-label="Log out"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2 py-1.5 text-xs font-semibold whitespace-nowrap text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:gap-1.5 sm:px-3 sm:py-2 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             title="Log out"
           >
             <LogOut className="h-3.5 w-3.5 shrink-0" />
-            <span>Log Out</span>
+            <span className="hidden sm:inline">Log Out</span>
           </button>
         </div>
 
@@ -54,14 +55,14 @@ export default function HeaderAuthButtons({
 
   return (
     <>
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={() => {
             setModalMode("login");
             setIsAuthModalOpen(true);
           }}
-          className="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:px-3.5 sm:py-2 sm:text-sm dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+          className="cursor-pointer rounded-xl px-2 py-1.5 text-xs font-medium whitespace-nowrap text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:px-3.5 sm:py-2 sm:text-sm dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
         >
           Log In
         </button>

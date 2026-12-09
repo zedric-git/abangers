@@ -631,7 +631,7 @@ export default function LandlordVisitRequestsView({
 
                         {/* Actions and Status */}
                         <div
-                          className="flex items-center gap-2.5 self-end lg:self-center"
+                          className="flex flex-wrap items-center gap-2.5 self-end lg:self-center"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {req.status === "pending" && (
@@ -682,7 +682,7 @@ export default function LandlordVisitRequestsView({
                                     type="button"
                                     disabled={isSaving}
                                     onClick={() => setCompletingRequest(req)}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                                     Mark Completed
@@ -691,7 +691,7 @@ export default function LandlordVisitRequestsView({
                                     type="button"
                                     disabled={isSaving}
                                     onClick={() => setNoShowRequest(req)}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
                                   >
                                     <UserX className="h-3.5 w-3.5 text-amber-600" />
                                     Mark No-Show
@@ -921,7 +921,7 @@ export default function LandlordVisitRequestsView({
               )}
             </div>
 
-            <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">
+            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">
               {selectedRequest.status === "pending" && (
                 <>
                   {isUnansweredPassedVisit(
@@ -983,7 +983,7 @@ export default function LandlordVisitRequestsView({
                         setCompletingRequest(selectedRequest);
                         setSelectedRequestId(null);
                       }}
-                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Mark Completed
@@ -995,7 +995,7 @@ export default function LandlordVisitRequestsView({
                         setNoShowRequest(selectedRequest);
                         setSelectedRequestId(null);
                       }}
-                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold text-amber-800 shadow-2xs transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold whitespace-nowrap text-amber-800 shadow-2xs transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
                     >
                       <UserX className="h-4 w-4" />
                       Mark No-Show
