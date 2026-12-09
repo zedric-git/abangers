@@ -97,6 +97,13 @@ without touching anything else. It also uploads the seed verifications'
 sample ID photos, so it needs `.env.local`. CI also re-runs it after
 every PR that changes the database.
 
+`npm run db:seed` runs the seed through Supabase's API as your own
+Supabase login, so it only works for an account that can run SQL on the
+shared project; any other gets `403 ... does not have the necessary
+privileges`. That's expected, not a bug. If yours gets it, undo what you
+can in the app (e.g. cancel a booking you made), say in your PR what's
+left, and the PM reseeds it.
+
 ## Everyday commands
 
 | Command                 | What it does                                                             |
@@ -106,7 +113,7 @@ every PR that changes the database.
 | `npm test`              | Unit tests (`*.test.ts`, Vitest)                                         |
 | `npm run test:db`       | RLS tests (`*.db.test.ts`). CI runs them; by hand they hit the shared DB |
 | `npm run format`        | Auto-format with Prettier                                                |
-| `npm run db:seed`       | Load/reset test accounts + sample data (safe to re-run)                  |
+| `npm run db:seed`       | Load/reset test accounts + sample data (needs SQL access: see above)     |
 | `npx shadcn add <name>` | Add a shadcn/ui component                                                |
 
 `npm run check` runs, in order: Next.js type generation, `tsc`, ESLint,
