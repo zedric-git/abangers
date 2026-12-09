@@ -590,11 +590,12 @@ next sprint instead of forcing the merge.
   verification (a passport, with sample photos) for the admin to review:
   log in as `admin@abangers.test`, the seed's admin. The DB tests rely on
   all three, so try the verification flow on landlord2 and the review on
-  landlord3, then re-run `npm run db:seed`: it deletes every other
-  verification the seed landlords have and puts landlord3's back to
-  pending. landlord1 and landlord2 each have three published seed listings
-  that fill in everything the listing form requires, so they open in Edit
-  and pass Preview as they are (#243); `seed.sql` resets all six back to
+  landlord3, then have the seed re-run (`npm run db:seed`, or ask the
+  PM: see Commands): it deletes every other verification the seed
+  landlords have and puts landlord3's back to pending. landlord1 and
+  landlord2 each have three published seed listings that fill in
+  everything the listing form requires, so they open in Edit and pass
+  Preview as they are (#243); `seed.sql` resets all six back to
   `visibility = 'published'` on every run. landlord1 also has an archived
   listing (`...0007`) and an incomplete draft (`...0008`, whose photos and
   description reset to `null` on every run) for testing S3-11 (#275,
@@ -722,8 +723,14 @@ entry in the PR that closes it.
   `supabase/seed.sql` into the linked project, then upload the seed
   verifications' and listings' sample files (`supabase/seed-storage.mjs`,
   needs `.env.local`); safe to re-run. CI already runs it after every
-  database merge; run it yourself only to reset seed data you changed
-  while testing.
+  database merge. It runs `seed.sql` through Supabase's API as your own
+  Supabase login (`npx supabase login`), so it only works for an
+  account that can run SQL on the shared project; any other gets
+  `403 ... does not have the necessary privileges`. That's expected,
+  not a bug. If your testing changed seed data, undo what you can in
+  the app (e.g. cancel a booking you made, so the room goes back), say
+  in your PR what's left, and the PM reseeds it (CI also does after the
+  next database merge).
 
 ## Agent guardrails (Claude Code)
 
