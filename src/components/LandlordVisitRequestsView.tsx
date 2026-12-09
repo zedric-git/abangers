@@ -463,7 +463,7 @@ export default function LandlordVisitRequestsView({
                     onClick={() => setActiveTab(tab.value)}
                     className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-semibold transition-all ${
                       isSelected
-                        ? "bg-purple-600 text-white shadow-xs"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
                     }`}
                   >
@@ -645,7 +645,7 @@ export default function LandlordVisitRequestsView({
                                   type="button"
                                   disabled={isSaving}
                                   onClick={() => setConfirmingRequest(req)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
+                                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                                 >
                                   {isSaving ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -940,7 +940,7 @@ export default function LandlordVisitRequestsView({
                         setConfirmingRequest(selectedRequest);
                         setSelectedRequestId(null);
                       }}
-                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-50"
+                      className="bg-primary text-primary-foreground hover:bg-primary-hover flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Confirm Slot
@@ -1089,7 +1089,7 @@ export default function LandlordVisitRequestsView({
               type="button"
               disabled={savingId !== null}
               onClick={handleConfirmSlot}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs disabled:opacity-50"
             >
               {savingId ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

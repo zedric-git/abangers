@@ -519,7 +519,7 @@ export default function LandlordProfileForm({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-semibold text-white transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold transition-colors disabled:opacity-50"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />

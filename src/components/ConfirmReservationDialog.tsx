@@ -179,7 +179,7 @@ export default function ConfirmReservationDialog({
             type="button"
             disabled={busy}
             onClick={handleConfirm}
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>{busy ? "Reserving..." : "Confirm Reservation"}</span>

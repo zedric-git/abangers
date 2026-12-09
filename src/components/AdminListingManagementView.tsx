@@ -37,30 +37,17 @@ export default function AdminListingManagementView({
     : [];
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            Listing Management
-          </span>
-        </div>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Listing Management
-          </h1>
+          <h1 className="sr-only">Listing Management</h1>
           {listings && (
             <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
               {listings.length} published
             </span>
           )}
         </div>
-        <p className="mt-1 max-w-xl text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-          Every published listing, newest first: what renters can see. Drafts
-          and archived listings stay private to their landlord.
-        </p>
       </div>
 
       {listings === null ? (
@@ -85,7 +72,7 @@ export default function AdminListingManagementView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by title, address, city or landlord..."
                 aria-label="Search listings by title, address, city or landlord"
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+                className="border-divider bg-surface h-10 w-full rounded-lg border pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
               />
             </div>
 
@@ -95,7 +82,7 @@ export default function AdminListingManagementView({
                 setStatusFilter(e.target.value as ListingStatusFilter)
               }
               aria-label="Filter by availability"
-              className="h-10 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+              className="border-divider bg-surface h-10 rounded-lg border px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
             >
               <option value="all">All Listings</option>
               {LISTING_STATUSES.map((status) => (
@@ -116,34 +103,43 @@ export default function AdminListingManagementView({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-600 uppercase dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-                  <tr>
-                    <th className="px-4 py-3">Property & Landlord</th>
-                    <th className="px-4 py-3">Type & Rooms</th>
-                    <th className="px-4 py-3">Monthly Rent</th>
-                    <th className="px-4 py-3">Availability</th>
+            <div className="workspace-table border-divider bg-surface rounded-xl border">
+              <table role="table" aria-label="Listings" className="w-full">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">
+                      Property & Landlord
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Type & Rooms
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Monthly Rent
+                    </th>
+                    <th role="columnheader" scope="col">
+                      Availability
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <tbody role="rowgroup">
                   {shown.map((listing) => {
                     const status = listingStatusView(
                       listing.availabilityStatus,
                     );
                     return (
                       <tr
+                        role="row"
                         key={listing.id}
                         className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
                       >
-                        <td className="px-4 py-3.5">
+                        <td role="cell">
                           <Link
                             href={`/listings/${encodeURIComponent(listing.id)}`}
                             className="font-bold text-zinc-900 hover:text-purple-700 hover:underline dark:text-zinc-100 dark:hover:text-purple-300"
                           >
                             {listing.title}
                           </Link>
-                          <div className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                          <div className="flex items-center gap-1 text-xs wrap-anywhere text-zinc-500 dark:text-zinc-400">
                             <MapPin className="h-3 w-3 shrink-0" />
                             {listing.city
                               ? `${listing.address}, ${listing.city}`
@@ -153,7 +149,7 @@ export default function AdminListingManagementView({
                             Owner: {listing.landlordName ?? "No name yet"}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td role="cell" data-label="Type & rooms">
                           <div className="font-medium text-zinc-700 dark:text-zinc-300">
                             {listing.propertyType ?? "Type not set"}
                           </div>
@@ -164,10 +160,14 @@ export default function AdminListingManagementView({
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-bold whitespace-nowrap text-zinc-900 dark:text-zinc-100">
+                        <td
+                          role="cell"
+                          data-label="Monthly rent"
+                          className="font-bold whitespace-nowrap text-zinc-900 dark:text-zinc-100"
+                        >
                           {formatRent(listing.monthlyRent)}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td role="cell" data-label="Availability">
                           <span
                             className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.badgeClassName}`}
                           >

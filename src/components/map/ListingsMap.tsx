@@ -488,7 +488,7 @@ export default function ListingsMap({
                       </span>
                       <Link
                         href={listing.href}
-                        className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
+                        className="bg-primary !text-primary-foreground text-primary-foreground hover:bg-primary-hover inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold shadow-xs"
                       >
                         <Eye className="h-3 w-3 !text-white text-white" />
                         <span className="!text-white text-white">View</span>
@@ -524,7 +524,7 @@ export default function ListingsMap({
                     onClick={() => onRadiusChange(radius)}
                     className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
                       radius === radiusKm
-                        ? "bg-purple-600 text-white shadow-xs"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-zinc-600 hover:text-purple-700 dark:text-zinc-300 dark:hover:text-purple-300"
                     }`}
                   >
@@ -588,7 +588,7 @@ export default function ListingsMap({
                   <button
                     type="button"
                     onClick={() => onRadiusChange(LARGEST_SEARCH_RADIUS_KM)}
-                    className="cursor-pointer rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                   >
                     Try {formatRadius(LARGEST_SEARCH_RADIUS_KM)}
                   </button>
@@ -615,7 +615,7 @@ export default function ListingsMap({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset filters
@@ -625,7 +625,7 @@ export default function ListingsMap({
                 <button
                   type="button"
                   onClick={onToggleView}
-                  className="cursor-pointer rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                 >
                   Show the list
                 </button>

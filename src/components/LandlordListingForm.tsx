@@ -556,38 +556,42 @@ export default function LandlordListingForm({
             className="space-y-6"
           >
             {/* Section 1: Basic Info & Location */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="listing-property-section border-divider bg-surface rounded-xl border p-4 sm:p-5">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                1. Basic Info & Location
+                Property & location
               </h2>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Title and address details for your property listing.
-              </p>
-
-              <div className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Property Listing Title *
-                  </label>
-                  <input
-                    type="text"
-                    {...register("title")}
-                    placeholder="e.g. Spacious Bedspace near University Gateway"
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                  {errors.title && (
-                    <p className="mt-1 text-xs text-rose-500">
-                      {errors.title.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="listing-property-grid mt-4 grid gap-4">
+                <div className="grid min-w-0 content-start gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      Street Address / Barangay *
+                    <label
+                      htmlFor="listing-title"
+                      className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                    >
+                      Listing title *
                     </label>
                     <input
+                      id="listing-title"
+                      type="text"
+                      {...register("title")}
+                      placeholder="e.g. Spacious Bedspace near University Gateway"
+                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
+                    />
+                    {errors.title && (
+                      <p className="mt-1 text-xs text-rose-500">
+                        {errors.title.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="listing-address"
+                      className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                    >
+                      Street address or barangay *
+                    </label>
+                    <input
+                      id="listing-address"
                       type="text"
                       {...register("address")}
                       placeholder="e.g. 123 Katipunan Ave, Brgy. Loyola"
@@ -601,10 +605,14 @@ export default function LandlordListingForm({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      City / Municipality *
+                    <label
+                      htmlFor="listing-city"
+                      className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                    >
+                      City or municipality *
                     </label>
                     <input
+                      id="listing-city"
                       type="text"
                       {...register("city")}
                       placeholder="e.g. Quezon City"
@@ -618,9 +626,9 @@ export default function LandlordListingForm({
                   </div>
                 </div>
 
-                <div className="pt-2">
+                <div className="min-w-0">
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Pin Property Location on Map *
+                    Map location *
                   </label>
                   <p className="mb-3 text-[11px] text-zinc-500 dark:text-zinc-400">
                     Search your property address or click/drag the pin on the

@@ -141,45 +141,27 @@ export default function RenterBookingsView({
   }
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            My Bookings
-          </span>
-        </div>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            My Bookings
-          </h1>
-          {!loadError && (
-            <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
-              {initialBookings.length}{" "}
-              {initialBookings.length === 1 ? "Booking" : "Bookings"}
-            </span>
-          )}
+          <h1 className="sr-only">My Bookings</h1>
         </div>
       </div>
 
       {/* Status Filter Tabs (matching My Visits) */}
       {!loadError && initialBookings.length > 0 && (
-        <div className="space-y-2">
+        <div className="border-divider bg-surface space-y-2 rounded-xl border p-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-              FILTER BY STATUS
-            </span>
-            <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
+            <span className="text-muted-foreground text-xs font-semibold">
               Viewing: {activeTabLabel} ({filteredBookings.length})
             </span>
           </div>
 
           <div
-            role="tablist"
+            role="group"
             aria-label="Booking statuses"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1"
           >
             {RENTER_BOOKING_TABS.map((tab) => {
               const isSelected = activeTab === tab.id;
@@ -189,23 +171,12 @@ export default function RenterBookingsView({
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
+                  aria-pressed={isSelected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex h-11 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-semibold transition-all ${
-                    isSelected
-                      ? "bg-purple-600 text-white shadow-xs"
-                      : "border-2 border-purple-500/30 bg-white text-purple-700 hover:border-purple-500/50 hover:bg-purple-50/50 dark:border-purple-500/30 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-zinc-800/60"
-                  }`}
+                  className="workspace-filter-button"
                 >
                   <span>{tab.label}</span>
-                  <span
-                    className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold transition-all ${
-                      isSelected
-                        ? "bg-white text-purple-700 shadow-2xs"
-                        : "bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300"
-                    }`}
-                  >
+                  <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
                     {count}
                   </span>
                 </button>
@@ -244,7 +215,7 @@ export default function RenterBookingsView({
             </p>
             <Link
               href="/dashboard/renter"
-              className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-colors"
             >
               <Search className="h-3.5 w-3.5" />
               <span>Find a Place</span>
@@ -254,7 +225,7 @@ export default function RenterBookingsView({
           <div
             role="tabpanel"
             aria-label={activeTabLabel}
-            className="space-y-4"
+            className="workflow-list"
           >
             {filteredBookings.map((booking) => {
               const listing = booking.listing;
@@ -264,10 +235,7 @@ export default function RenterBookingsView({
               const canCancel = booking.status === "reserved";
 
               return (
-                <article
-                  key={booking.id}
-                  className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs transition-all hover:border-purple-300 hover:shadow-md sm:p-6 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-purple-700/60"
-                >
+                <article key={booking.id} className="min-w-0 px-4 py-3.5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center">
                       {/* Listing Cover Photo */}
@@ -346,7 +314,7 @@ export default function RenterBookingsView({
                           <>
                             <Link
                               href={`/dashboard/renter/listings/${listing.id}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700"
+                              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                               <span>View Listing</span>
@@ -398,7 +366,7 @@ export default function RenterBookingsView({
             {activeTab === "active" && (
               <Link
                 href="/dashboard/renter"
-                className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-colors"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span>Find a Place</span>

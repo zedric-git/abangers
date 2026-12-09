@@ -254,7 +254,7 @@ export default function RenterProfileForm({
                   setLoadError(null);
                   setRetryKey((k) => k + 1);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-800 dark:bg-purple-600 dark:hover:bg-purple-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-xs transition-colors"
               >
                 Retry Loading
               </button>
@@ -514,7 +514,7 @@ export default function RenterProfileForm({
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-10 items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-semibold text-white shadow-xs transition-all hover:bg-purple-800 active:scale-[0.99] disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover flex h-10 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold shadow-xs transition-all active:scale-[0.99] disabled:opacity-50"
             >
               {submitting ? (
                 <>
@@ -539,7 +539,7 @@ export default function RenterProfileForm({
     <div className="relative my-auto w-full max-w-[580px] rounded-3xl border border-zinc-100 bg-white p-8 text-left shadow-2xl transition-all sm:p-10 dark:border-zinc-800 dark:bg-zinc-900">
       {/* Header */}
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white dark:bg-purple-600">
+        <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-xl">
           <Home className="h-5 w-5" />
         </div>
         <span className="text-xl font-bold tracking-tight text-purple-950 dark:text-zinc-50">
@@ -745,7 +745,7 @@ export default function RenterProfileForm({
         <button
           type="submit"
           disabled={submitting}
-          className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 font-semibold text-white shadow-md transition-all hover:bg-purple-800 active:scale-[0.99] disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-semibold shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
         >
           {submitting ? (
             <>

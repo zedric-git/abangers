@@ -928,10 +928,10 @@ export default function RenterMessagesView({
   const hasNoConversations = visibleConversations.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="border-divider bg-surface flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
       {/* ── Left Column: Conversation List ──────────────────────────── */}
       <div
-        className={`flex min-h-0 w-full flex-col border-r border-zinc-200 bg-zinc-50/50 lg:w-96 lg:shrink-0 dark:border-zinc-800 dark:bg-zinc-900/50 ${
+        className={`border-divider bg-surface flex min-h-0 w-full flex-col border-r lg:w-[clamp(15rem,27vw,20rem)] lg:shrink-0 ${
           activeConvId || isNewThread ? "hidden lg:flex" : "flex"
         }`}
       >
@@ -943,7 +943,7 @@ export default function RenterMessagesView({
                 Messages
               </h2>
               {totalUnread > 0 && (
-                <span className="flex h-5 items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">
+                <span className="bg-primary text-primary-foreground flex h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
                   {totalUnread}
                 </span>
               )}
@@ -1005,11 +1005,11 @@ export default function RenterMessagesView({
                 >
                   {/* Avatar */}
                   <div className="relative shrink-0">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white shadow-2xs">
+                    <div className="bg-primary text-primary-foreground flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold shadow-2xs">
                       {getAvatarInitials(conv.otherParty.name)}
                     </div>
                     {conv.unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-purple-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-zinc-900">
+                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ring-2 ring-white dark:ring-zinc-900">
                         {conv.unreadCount}
                       </span>
                     )}
@@ -1079,7 +1079,7 @@ export default function RenterMessagesView({
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+                <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold">
                   {getAvatarInitials(newThreadListing.landlord.name)}
                 </div>
                 <div>
@@ -1139,12 +1139,12 @@ export default function RenterMessagesView({
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Type your message..."
                   disabled={isSending}
-                  className="h-9 min-w-0 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
                   disabled={!inputText.trim() || isSending}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />
                 </button>
@@ -1164,7 +1164,7 @@ export default function RenterMessagesView({
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+                <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold">
                   {getAvatarInitials(activeConv.otherParty.name)}
                 </div>
                 <div>
@@ -1238,7 +1238,7 @@ export default function RenterMessagesView({
                         <div
                           className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed break-words shadow-2xs sm:max-w-[70%] ${
                             isMe
-                              ? "rounded-br-xs bg-purple-600 text-white"
+                              ? "bg-primary text-primary-foreground rounded-br-xs"
                               : "rounded-bl-xs bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
                           } ${
                             m.failed
@@ -1376,7 +1376,7 @@ export default function RenterMessagesView({
                   </div>
 
                   <div className="text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-600 text-base font-bold text-white shadow-xs">
+                    <div className="bg-primary text-primary-foreground mx-auto flex h-14 w-14 items-center justify-center rounded-full text-base font-bold shadow-xs">
                       {getAvatarInitials(activeConv.otherParty.name)}
                     </div>
                     <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
@@ -1500,12 +1500,12 @@ export default function RenterMessagesView({
                       : "Type your message..."
                   }
                   disabled={isSending}
-                  className="h-9 min-w-0 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                 />
                 <button
                   type="submit"
                   disabled={(!inputText.trim() && !selectedFile) || isSending}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />
                 </button>

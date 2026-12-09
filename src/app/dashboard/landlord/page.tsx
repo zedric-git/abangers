@@ -67,24 +67,8 @@ export default async function LandlordDashboardPage() {
 
   return (
     <div className="w-full space-y-4 sm:space-y-5">
-      {/* Breadcrumb & Header Section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          {/* Breadcrumb: Landlord / Listings */}
-          <nav className="flex items-center gap-1.5 text-xs text-zinc-400">
-            <span>Landlord</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Listings
-            </span>
-          </nav>
-          {/* Page Title */}
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
-            Rental Listings
-          </h1>
-        </div>
-
-        {/* Add Listing Button (Unlocked Link or Locked Link with Tooltip) */}
+      <div className="flex justify-end">
+        <h1 className="sr-only">My listings</h1>
         <AddListingButton locked={addListingLocked} />
       </div>
 

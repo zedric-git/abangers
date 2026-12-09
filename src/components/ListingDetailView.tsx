@@ -82,7 +82,7 @@ export default function ListingDetailView({
       {/* Photo Gallery Hero */}
       <div className="space-y-4">
         {/* Featured Large Photo Display */}
-        <div className="group relative aspect-16/10 w-full overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100 shadow-md sm:aspect-16/9 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="group border-divider bg-subtle relative aspect-[1.87] max-h-[454px] w-full overflow-hidden rounded-xl border">
           {currentPhoto ? (
             <Image
               src={currentPhoto}
@@ -153,7 +153,7 @@ export default function ListingDetailView({
                   type="button"
                   key={`${imgUrl}-${idx}`}
                   onClick={() => setSelectedPhoto(imgUrl)}
-                  className={`relative aspect-4/3 h-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
+                  className={`relative aspect-[64/46] h-[46px] shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
                     isSelected
                       ? "border-purple-600 ring-2 ring-purple-600/30 dark:border-purple-500"
                       : "border-zinc-200 opacity-70 hover:opacity-100 dark:border-zinc-800"
@@ -211,7 +211,7 @@ export default function ListingDetailView({
 
       {/* Pricing & Key Capacity Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-purple-100 bg-purple-50/50 p-5 dark:border-purple-900/30 dark:bg-purple-950/20">
+        <div className="border-divider bg-accent rounded-xl border p-3.5">
           <p className="text-xs font-semibold tracking-wider text-purple-700 uppercase dark:text-purple-400">
             Monthly Rent
           </p>
@@ -221,7 +221,7 @@ export default function ListingDetailView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="border-divider bg-background rounded-xl border p-3.5">
           <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
             <Building className="h-4 w-4 text-purple-600 dark:text-purple-400" />
             Total Rooms
@@ -232,7 +232,7 @@ export default function ListingDetailView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="border-divider bg-background rounded-xl border p-3.5">
           <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
             <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             Available Now
@@ -246,7 +246,7 @@ export default function ListingDetailView({
 
       {/* Property Location Map Section */}
       {listing.latitude != null && listing.longitude != null && (
-        <div className="relative isolate z-0 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="border-divider bg-surface relative isolate z-0 rounded-xl border p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-bold text-zinc-900 dark:text-zinc-100">
@@ -273,7 +273,7 @@ export default function ListingDetailView({
       )}
 
       {/* Features, Utilities & Amenities */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="border-divider bg-surface rounded-xl border p-4">
         <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
           Features, Utilities & Amenities
         </h2>
@@ -429,7 +429,7 @@ export default function ListingDetailView({
       {/* Description & House Rules */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Description */}
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="border-divider bg-surface rounded-xl border p-4">
           <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
             <FileText className="h-4 w-4 text-purple-600 dark:text-purple-400" />
             Property Description
@@ -440,7 +440,7 @@ export default function ListingDetailView({
         </div>
 
         {/* House Rules */}
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="border-divider bg-surface rounded-xl border p-4">
           <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
             <AlertCircle className="h-4 w-4 text-purple-600 dark:text-purple-400" />
             House Rules & Policies

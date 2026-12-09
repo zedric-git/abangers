@@ -54,13 +54,17 @@ function getActionLabel(type: NotificationType): string | undefined {
 export async function loadNotifications(
   supabase: SupabaseClient<Database>,
   userId: string,
+  limit?: number,
 ): Promise<{ ok: boolean; notifications: NotificationItem[] }> {
   try {
-    const { data, error } = await supabase
+    const query = supabase
       .from("notifications")
       .select("*")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
+    const { data, error } = await (limit === undefined
+      ? query
+      : query.limit(limit));
 
     if (error) {
       if (error.code !== "PGRST205") {

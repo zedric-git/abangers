@@ -193,17 +193,10 @@ export default function RenterFavoritesList({
       : `Pick up to ${MAX_COMPARED_PLACES}.`;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {/* Header matching .Abangers UI prototype */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Favorites
-            </span>
-          </div>
           <div className="mt-1 flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               Saved Favorites
@@ -241,7 +234,7 @@ export default function RenterFavoritesList({
 
             <Link
               href={FIND_A_PLACE_PATH}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold shadow-xs"
             >
               <Search className="h-4 w-4" />
               Find More Places
@@ -271,13 +264,14 @@ export default function RenterFavoritesList({
 
       {/* In-place search filter (from .Abangers UI) */}
       {visibleItems.length > 0 && (
-        <div className="relative">
+        <div className="relative max-w-xl">
           <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search saved places by name, city, or address..."
+            aria-label="Search saved places"
+            placeholder="Search by name, city, or address"
             className="h-10 w-full rounded-2xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
           />
           {searchQuery && (
@@ -309,7 +303,7 @@ export default function RenterFavoritesList({
           <div className="mt-5">
             <Link
               href={FIND_A_PLACE_PATH}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-semibold shadow-xs"
             >
               <Search className="h-4 w-4" />
               Start Browsing Places
@@ -330,7 +324,7 @@ export default function RenterFavoritesList({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 min-[560px]:grid-cols-2 min-[1320px]:grid-cols-3">
           {filteredItems.map((item) => {
             if (!item.available) {
               return (
@@ -450,7 +444,7 @@ export default function RenterFavoritesList({
                     {/* Row 2: Schedule Visit full-width button */}
                     <Link
                       href="/dashboard/renter/visits"
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-purple-600 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 active:bg-purple-800"
+                      className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold shadow-xs transition-colors"
                     >
                       <CalendarCheck className="h-3.5 w-3.5" />
                       <span>Schedule Visit</span>
@@ -492,7 +486,7 @@ export default function RenterFavoritesList({
               {picks.length >= MIN_COMPARED_PLACES ? (
                 <Link
                   href={comparePagePath({ ids: picks })}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
                 >
                   Compare
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -501,7 +495,7 @@ export default function RenterFavoritesList({
                 <button
                   type="button"
                   disabled
-                  className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white opacity-50"
+                  className="bg-primary text-primary-foreground inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-xl px-4 text-xs font-semibold opacity-50"
                 >
                   Compare
                   <ArrowRight className="h-3.5 w-3.5" />

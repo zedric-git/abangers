@@ -85,22 +85,23 @@ export default function AdminDashboardShell({
   ];
 
   return (
-    <div className="bg-background flex h-dvh flex-col overflow-hidden font-sans md:flex-row">
-      {/* These pages show landlords' ID photos: a signed-out browser
-          (e.g. Back after logging out) goes home (#252) */}
+    <>
       <SignedInOnly />
-
-      <DashboardSidebar items={adminNavItems} userRoleLabel="Admin Dashboard" />
-
-      <main className="custom-scrollbar bg-background flex-1 overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8">
-        <div className="w-full">{children}</div>
-      </main>
+      <DashboardSidebar items={adminNavItems} userRoleLabel="Admin Dashboard">
+        <main
+          id="workspace-content"
+          tabIndex={-1}
+          className="bg-background min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
+        >
+          <div className="w-full">{children}</div>
+        </main>
+      </DashboardSidebar>
 
       <LogoutConfirmModal
         isOpen={isLogoutOpen}
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={logOut}
       />
-    </div>
+    </>
   );
 }

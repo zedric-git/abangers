@@ -158,8 +158,12 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
         dashboardPath={role ? dashboardFor(role) : null}
       />
 
-      <main className="px-4 py-6 sm:px-6 md:px-8 md:py-8">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <main
+        id="public-content"
+        tabIndex={-1}
+        className="public-frame py-4 sm:py-6"
+      >
+        <div className="mx-auto max-w-[1050px] space-y-3">
           {backLink}
           {content}
         </div>
@@ -185,7 +189,7 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
 
   return frame(
     // Reusable Listing Detail View (#93)
-    <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="border-divider bg-surface rounded-xl border p-3 sm:p-4">
       <ListingDetailView
         listing={listingRowToFormValues(listing)}
         audience="renter"

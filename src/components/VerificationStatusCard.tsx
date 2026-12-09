@@ -75,7 +75,7 @@ const ACTIONS: Record<
 const SECONDARY_BUTTON =
   "inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700";
 const PRIMARY_BUTTON =
-  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-purple-700 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700";
+  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-bold text-primary-foreground shadow-md transition-colors hover:bg-primary-hover active:bg-primary-hover";
 
 /**
  * What the Verify account page (#203) shows instead of the form: the

@@ -255,7 +255,7 @@ export default function RenterNotificationsView({
             onClick={() => setFilter(f.id as typeof filter)}
             className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
               filter === f.id
-                ? "bg-purple-600 text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
             }`}
           >
@@ -317,7 +317,7 @@ export default function RenterNotificationsView({
                         e.stopPropagation();
                         void markAsRead(item);
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
+                      className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
                     >
                       {item.actionLabel || "View"}
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
