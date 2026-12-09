@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTIVE_BOOKING_STATUSES,
+  bookingActionSchema,
   BOOKING_STATUSES,
   bookingSchema,
   bookingStatusSchema,
@@ -39,5 +40,24 @@ describe("bookingSchema", () => {
   it("rejects missing listing_id", () => {
     const result = bookingSchema.safeParse({});
     expect(result.success).toBe(false);
+  });
+});
+
+describe("bookingActionSchema", () => {
+  it("accepts a valid bookingId UUID", () => {
+    const result = bookingActionSchema.safeParse({
+      bookingId: "d1b2c3d4-0000-4000-8000-000000000001",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an invalid or missing bookingId", () => {
+    const invalid = bookingActionSchema.safeParse({ bookingId: "bad-id" });
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) {
+      expect(invalid.error.issues[0]?.message).toBe("Invalid booking ID.");
+    }
+
+    expect(bookingActionSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -48,6 +48,7 @@ export interface InterestedRenterRecord {
 
 export interface LoadLandlordRentersResult {
   ok: boolean;
+  reservedRenters: LandlordTenantRecord[];
   tenants: LandlordTenantRecord[];
   interestedRenters: InterestedRenterRecord[];
   error?: { code?: string; message?: string } | null;
@@ -72,9 +73,9 @@ function normalizeProfile(
 }
 
 /**
- * Loads reserved/active bookings (current tenants until #363 splits them)
- * and pending/confirmed visit requests (interested renters) for listings
- * owned by `landlordId`.
+ * Loads reserved bookings (`reservedRenters`), active bookings (`tenants`),
+ * and pending/confirmed visit requests (`interestedRenters`) for listings
+ * owned by `landlordId` (#284, #363).
  *
  * Uses `listings!inner(...)` so PostgREST drops rows whose listing doesn't
  * match `landlord_id`, and is shared directly with `#285`'s RLS DB tests.
@@ -149,13 +150,14 @@ export async function loadLandlordRenters(
     console.error("Failed to load landlord renters:", firstError);
     return {
       ok: false,
+      reservedRenters: [],
       tenants: [],
       interestedRenters: [],
       error: firstError,
     };
   }
 
-  const tenants: LandlordTenantRecord[] = (bookingsRes.data ?? []).map(
+  const allBookings: LandlordTenantRecord[] = (bookingsRes.data ?? []).map(
     (row) => ({
       id: row.id,
       listingId: row.listing_id,
@@ -170,6 +172,9 @@ export async function loadLandlordRenters(
       },
     }),
   );
+
+  const reservedRenters = allBookings.filter((b) => b.status === "reserved");
+  const tenants = allBookings.filter((b) => b.status === "active");
 
   const interestedRenters: InterestedRenterRecord[] = (
     visitsRes.data ?? []
@@ -194,6 +199,7 @@ export async function loadLandlordRenters(
 
   return {
     ok: true,
+    reservedRenters,
     tenants,
     interestedRenters,
   };

@@ -51,9 +51,16 @@ describe("Renter Management RLS (#285)", () => {
 
     expect(result.ok).toBe(true);
 
+    const reservedIds = result.reservedRenters.map((r) => r.id);
+    expect(reservedIds).toContain(SEED_LANDLORD1_RESERVED_ID);
+    expect(reservedIds).not.toContain(SEED_RENTER1_BOOKING_ID);
+    expect(reservedIds).not.toContain(SEED_RENTER2_BOOKING_ID);
+    expect(reservedIds).not.toContain(SEED_COMPLETED_BOOKING_ID);
+    expect(reservedIds).not.toContain(SEED_CANCELLED_BOOKING_ID);
+
     const tenantIds = result.tenants.map((t) => t.id);
     expect(tenantIds).toContain(SEED_RENTER1_BOOKING_ID);
-    expect(tenantIds).toContain(SEED_LANDLORD1_RESERVED_ID);
+    expect(tenantIds).not.toContain(SEED_LANDLORD1_RESERVED_ID);
     expect(tenantIds).not.toContain(SEED_RENTER2_BOOKING_ID);
     expect(tenantIds).not.toContain(SEED_COMPLETED_BOOKING_ID);
     expect(tenantIds).not.toContain(SEED_CANCELLED_BOOKING_ID);
@@ -72,6 +79,7 @@ describe("Renter Management RLS (#285)", () => {
     );
 
     expect(result.ok).toBe(true);
+    expect(result.reservedRenters).toEqual([]);
     expect(result.tenants).toEqual([]);
     expect(result.interestedRenters).toEqual([]);
   });
@@ -84,6 +92,7 @@ describe("Renter Management RLS (#285)", () => {
 
     expect(result.ok).toBe(true);
 
+    expect(result.reservedRenters).toEqual([]);
     expect(result.tenants.map((t) => t.id)).toEqual([SEED_RENTER1_BOOKING_ID]);
     expect(result.interestedRenters.map((r) => r.id)).toEqual([
       VISIT_REQUEST_IDS.confirmedYesterday,
@@ -98,6 +107,7 @@ describe("Renter Management RLS (#285)", () => {
     const result = await loadLandlordRenters(anon, landlord1.userId);
 
     expect(result.ok).toBe(false);
+    expect(result.reservedRenters).toEqual([]);
     expect(result.tenants).toEqual([]);
     expect(result.interestedRenters).toEqual([]);
     expect(result.error?.code).toBe("42501");
