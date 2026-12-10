@@ -322,7 +322,7 @@ export default function ProfileSetupModal() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-purple-700 font-medium text-white transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover mt-4 flex h-12 w-full items-center justify-center rounded-xl font-medium transition-colors disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

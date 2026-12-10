@@ -175,10 +175,10 @@ export default function FavoriteButton({
         aria-pressed={isFavorited}
         title={isFavorited ? "Saved to favorites" : "Save to favorites"}
         className={cn(
-          "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/20 shadow-xs backdrop-blur-md transition-all duration-200 active:scale-95 disabled:opacity-60",
+          "border-divider text-accent-foreground focus-visible:outline-ring flex size-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:outline-2 disabled:opacity-60 pointer-coarse:size-11",
           isFavorited
-            ? "bg-rose-600 text-white shadow-md hover:bg-rose-700"
-            : "bg-black/40 text-white hover:bg-black/60",
+            ? "bg-accent hover:bg-surface"
+            : "bg-surface hover:bg-accent",
           className,
         )}
       >

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ExternalLink } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { ReviewPhoto } from "@/lib/auth/review-verification";
 import { reviewPhotoLabel } from "@/lib/admin-review-view";
 
@@ -32,41 +32,46 @@ export default function VerificationReviewPhotos({
 }: VerificationReviewPhotosProps) {
   return (
     <div className="space-y-3">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2.5 max-[720px]:grid-cols-2">
         {photos.map((photo) => {
           const label = reviewPhotoLabel(photo.name, idType);
           return (
-            <figure key={photo.name} className="space-y-2">
+            <figure
+              key={photo.name}
+              className="border-divider-strong bg-surface hover:border-ring hover:bg-subtle overflow-hidden rounded-sm border transition-colors max-[720px]:last:odd:col-span-full"
+            >
               <a
                 href={photo.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative block aspect-[4/3] overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 transition-colors hover:border-purple-400 dark:border-zinc-800 dark:bg-zinc-800"
+                className="focus-visible:outline-ring block focus-visible:outline-2 focus-visible:-outline-offset-2"
               >
-                <Image
-                  src={photo.url}
-                  alt={
-                    landlordName ? `${label} sent by ${landlordName}` : label
-                  }
-                  fill
-                  unoptimized
-                  sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw"
-                  className="object-contain"
-                />
+                <div className="border-divider bg-background relative aspect-[4/3] w-full overflow-hidden border-b">
+                  <Image
+                    src={photo.url}
+                    alt={
+                      landlordName ? `${label} sent by ${landlordName}` : label
+                    }
+                    fill
+                    unoptimized
+                    sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 90vw"
+                    className="object-contain"
+                  />
+                </div>
+                <figcaption className="flex min-h-11 items-center justify-between gap-1.5 px-[9px] py-[7px] text-[0.77rem] font-[690]">
+                  <span>{label}</span>
+                  <ArrowUpRight
+                    className="text-accent-foreground size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                </figcaption>
                 <span className="sr-only">(opens full size in a new tab)</span>
               </a>
-              <figcaption className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                {label}
-                <ExternalLink
-                  className="h-3.5 w-3.5 text-zinc-400"
-                  aria-hidden="true"
-                />
-              </figcaption>
             </figure>
           );
         })}
       </div>
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">{note}</p>
+      <p className="text-muted-foreground text-[0.74rem]">{note}</p>
     </div>
   );
 }

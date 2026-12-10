@@ -1,10 +1,30 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
-import { Home, PanelLeft, Sun, Moon, Menu, X } from "lucide-react";
+import {
+  ChevronRight,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserRound,
+  X,
+} from "lucide-react";
+import AbangersLogo from "@/components/AbangersLogo";
+import DashboardNotifications, {
+  type NotificationPreview,
+} from "@/components/DashboardNotifications";
+import SiteBrand from "@/components/SiteBrand";
+import ThemeToggle from "@/components/ThemeToggle";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 export interface NavItem {
   label: string;
@@ -13,651 +33,351 @@ export interface NavItem {
   onClick?: () => void;
   isDanger?: boolean;
   position?: "top" | "bottom";
-  isActive?: boolean;
   badge?: number | string;
   description?: string;
 }
 
 interface DashboardSidebarProps {
   items: NavItem[];
-  userRoleLabel?: string;
+  userRoleLabel: string;
+  userName?: string;
+  userInitials?: string;
+  notifications?: NotificationPreview;
+  workspaceVariant?: "default" | "admin";
+  children: React.ReactNode;
 }
 
-const emptySubscribe = () => () => {};
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "U"
+  );
+}
+
+function Navigation({
+  items,
+  active,
+  collapsed = false,
+  onSelect,
+}: {
+  items: NavItem[];
+  active?: NavItem;
+  collapsed?: boolean;
+  onSelect?: () => void;
+}) {
+  const links = items.filter((item) => item.position !== "bottom");
+  const profileItems = items.filter(
+    (item) => item.position === "bottom" && !item.isDanger,
+  );
+  const logout = items.find((item) => item.isDanger);
+
+  function renderItem(item: NavItem) {
+    const Icon = item.icon;
+    const classes = cn("workspace-nav-item", collapsed && "justify-center");
+    const badge = item.badge;
+    const title = [item.label, badge !== undefined ? "(" + badge + ")" : ""]
+      .filter(Boolean)
+      .join(" ");
+    const content = (
+      <>
+        <Icon className="size-[18px] shrink-0" />
+        <span className={collapsed ? "sr-only" : "min-w-0 flex-1"}>
+          {item.label}
+        </span>
+        {badge !== undefined && (
+          <span
+            className={cn(
+              "workspace-nav-badge shrink-0 rounded-[5px] bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+              collapsed
+                ? "absolute top-0.5 right-0.5 px-1 text-[0.625rem]"
+                : "ml-auto",
+              active === item && "bg-accent text-accent-foreground",
+            )}
+          >
+            {badge}
+          </span>
+        )}
+      </>
+    );
+
+    return item.href ? (
+      <Link
+        key={item.label}
+        href={item.href}
+        title={collapsed ? title : item.description}
+        aria-current={active === item ? "page" : undefined}
+        className={classes}
+        onClick={onSelect}
+      >
+        {content}
+      </Link>
+    ) : (
+      <button
+        key={item.label}
+        type="button"
+        title={collapsed ? title : undefined}
+        className={classes}
+        onClick={() => {
+          onSelect?.();
+          item.onClick?.();
+        }}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <nav aria-label="Dashboard" className="flex min-w-0 flex-1 flex-col gap-1">
+      {links.map(renderItem)}
+      <div className="mt-auto flex flex-col gap-1 pt-7">
+        {profileItems.map(renderItem)}
+        {logout && (
+          <>
+            <hr className="border-on-brand/20 my-1" />
+            {renderItem(logout)}
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+const TABLET_MEDIA_QUERY = "(min-width: 721px) and (max-width: 920px)";
+
+function subscribeTabletMedia(onStoreChange: () => void) {
+  const mql = window.matchMedia(TABLET_MEDIA_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getTabletSnapshot() {
+  return window.matchMedia(TABLET_MEDIA_QUERY).matches;
+}
 
 export default function DashboardSidebar({
   items,
-  userRoleLabel = "Landlord Dashboard",
+  userRoleLabel,
+  userName,
+  userInitials,
+  notifications,
+  workspaceVariant = "default",
+  children,
 }: DashboardSidebarProps) {
-  const pathname = usePathname();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const { resolvedTheme, setTheme } = useTheme();
-
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
+  const isAdmin = workspaceVariant === "admin";
+  const pathname = (usePathname() || "/").replace(/\/+$/, "") || "/";
+  const isTablet = useSyncExternalStore(
+    subscribeTabletMedia,
+    getTabletSnapshot,
     () => false,
   );
+  const [manualCollapsed, setManualCollapsed] = useState<boolean | null>(null);
+  const collapsed = manualCollapsed ?? isTablet;
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = drawerPath === pathname;
 
-  // Before mount the theme is unknown; assume the default (light).
-  const isDark = isMounted ? resolvedTheme === "dark" : false;
-  const ThemeIcon = isDark ? Sun : Moon;
-  const themeTooltip = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
-
-  // Auto-close mobile drawer on route changes
-  const [prevPathname, setPrevPathname] = useState(pathname);
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname);
-    setIsMobileOpen(false);
-  }
-
-  // Handle browser back/forward navigation
   useEffect(() => {
-    const handlePopState = () => setIsMobileOpen(false);
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerPath(null);
+    };
+    const closeDrawer = () => setDrawerPath(null);
+    desktop.addEventListener("change", closeOnDesktop);
+    window.addEventListener("popstate", closeDrawer);
+    return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("popstate", closeDrawer);
+    };
   }, []);
 
-  // Lock body scroll and handle Escape key while mobile drawer is open
-  useEffect(() => {
-    if (!isMobileOpen) return;
-
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsMobileOpen(false);
-      }
-    };
-
-    const handleResize = () => {
-      if (window.innerWidth >= 768) {
-        setIsMobileOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [isMobileOpen]);
-
-  const topItems = items.filter((item) => item.position !== "bottom");
-  const bottomItems = items.filter((item) => item.position === "bottom");
-  const bottomNavItems = bottomItems.filter((item) => !item.isDanger);
-  const dangerBottomItems = bottomItems.filter((item) => item.isDanger);
-
-  // Dynamically identify the single active page
-  const activeHref = (() => {
-    const itemsWithHref = items.filter(
-      (item): item is NavItem & { href: string } => Boolean(item.href),
-    );
-
-    const normalizedCurrent = pathname.replace(/\/+$/, "") || "/";
-
-    // 1. Exact match takes precedence
-    const exactMatch = itemsWithHref.find((item) => {
-      const normalizedHref = item.href.replace(/\/+$/, "") || "/";
-      return normalizedHref === normalizedCurrent;
-    });
-    if (exactMatch) return exactMatch.href;
-
-    // 2. Longest prefix match for nested routes
-    const prefixMatches = itemsWithHref
-      .filter((item) => {
-        const normalizedHref = item.href.replace(/\/+$/, "");
-        return (
-          normalizedHref !== "" &&
-          normalizedCurrent.startsWith(normalizedHref + "/")
-        );
-      })
-      .sort((a, b) => b.href.length - a.href.length);
-
-    if (prefixMatches.length > 0) {
-      return prefixMatches[0].href;
-    }
-
-    return null;
-  })();
-
-  // Render items inside the mobile slide-over drawer (clean inset capsule style)
-  const renderMobileItem = (
-    item: NavItem,
-    index: number,
-    onSelect?: () => void,
-  ) => {
-    const Icon = item.icon;
-    const isActive =
-      typeof item.isActive === "boolean"
-        ? item.isActive
-        : item.href
-          ? item.href === activeHref
-          : false;
-
-    const baseClasses =
-      "flex items-center gap-3 w-full px-3.5 py-3 text-sm font-medium transition-colors duration-150 rounded-xl";
-
-    const activeClasses = isActive
-      ? "bg-white text-[#6C5CE7] font-bold shadow-xs dark:bg-purple-600 dark:text-white dark:shadow-sm"
-      : item.isDanger
-        ? "text-rose-200 hover:bg-rose-500/20 hover:text-rose-100"
-        : "text-white/80 hover:bg-white/10 hover:text-white";
-
-    const content = (
-      <>
-        <Icon className="h-5 w-5 shrink-0" />
-        <span className="truncate">{item.label}</span>
-        {item.badge !== undefined && (
-          <span
-            className={`ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-              isActive
-                ? "bg-[#6C5CE7] text-white dark:bg-purple-900 dark:text-purple-100"
-                : "bg-white/20 text-white"
-            }`}
-          >
-            {item.badge}
-          </span>
-        )}
-      </>
-    );
-
-    const handleClick = () => {
-      if (item.onClick) item.onClick();
-      if (onSelect) onSelect();
-    };
-
-    if (item.href) {
-      return (
-        <Link
-          key={item.href || index}
-          href={item.href}
-          onClick={() => {
-            if (onSelect) onSelect();
-          }}
-          className={`${baseClasses} ${activeClasses}`}
-        >
-          {content}
-        </Link>
-      );
-    }
-
-    return (
-      <button
-        key={item.label || index}
-        type="button"
-        onClick={handleClick}
-        className={`${baseClasses} ${activeClasses}`}
-      >
-        {content}
-      </button>
-    );
-  };
-
-  const renderMobileThemeToggle = () => (
-    <button
-      type="button"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white"
-      aria-label={themeTooltip}
-    >
-      <ThemeIcon className="h-5 w-5 shrink-0 text-amber-300 transition-transform duration-300" />
-      <div className="flex flex-1 items-center justify-between">
-        <span>Theme</span>
-        <span className="rounded-md border border-white/20 bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase">
-          {isDark ? "Dark" : "Light"}
-        </span>
-      </div>
-    </button>
+  const active = items
+    .filter(
+      ({ href }) =>
+        href && (pathname === href || pathname.startsWith(href + "/")),
+    )
+    .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
+  const profileHref = items.find((item) => item.label === "Profile")?.href;
+  const notificationsHref = items.find(
+    (item) => item.label === "Notifications",
+  )?.href;
+  const sidebarItems = items.filter(
+    (item) => item.href !== notificationsHref || !notificationsHref,
   );
-
-  /*
-    Left inset for inactive desktop rows (nav items, theme toggle, divider).
-
-    Rows are anchored on the LEFT in both states, so their icon stays at
-    x = 30px from the sidebar's edge the whole time, the same spot as the
-    active tab's icon (nav pl-3.5 + tab pl-4 = 14 + 16):
-      expanded:  14 + px-4 (16)                 = 30
-      collapsed: 14 + ml-1.5 (6) + px-2.5 (10)  = 30
-
-    Only the row's right edge (fixed mr-5 from the sidebar's edge) follows
-    the sidebar while it animates, so icons don't jump when toggling. Fully
-    collapsed (80px), the row spans x 20 to 60: a 40px hover box centered on
-    the icon. Rows use py-3 in both states (44px tall, like the active tab)
-    so the stack doesn't shift vertically either.
-  */
-  const desktopRowInset = (collapsed: boolean) =>
-    collapsed ? "ml-1.5 px-2.5" : "px-4";
-
-  // Render items on desktop sidebar (seamless active tab merging into main content)
-  const renderDesktopItem = (
-    item: NavItem,
-    index: number,
-    collapsed: boolean,
-  ) => {
-    const Icon = item.icon;
-    const isActive =
-      typeof item.isActive === "boolean"
-        ? item.isActive
-        : item.href
-          ? item.href === activeHref
-          : false;
-
-    const tooltipText = item.description
-      ? `${item.label} — ${item.description}`
-      : item.badge !== undefined
-        ? `${item.label} (${item.badge})`
-        : item.label;
-
-    // Seamless active tab merging cleanly into the main content
-    if (isActive) {
-      const activeClasses = collapsed
-        ? "relative z-20 flex h-11 w-[calc(100%+2px)] -mr-[2px] items-center pl-4 text-[#6C5CE7] font-bold dark:text-[#A78BFA]"
-        : "relative z-20 flex h-11 w-[calc(100%+2px)] -mr-[2px] items-center gap-3 pl-4 pr-3 text-sm font-bold text-[#6C5CE7] dark:text-[#A78BFA]";
-
-      const content = (
-        <>
-          {/*
-            Active tab background, drawn as one SVG so every piece shares a
-            single fill color. `fill-background` reads the same animated
-            --background variable as <main> (see globals.css), so the tab
-            and the content can't drift apart during theme changes. Don't
-            give this SVG its own color transition.
-
-            The SVG is `w-full`, so it follows the link's width while the
-            sidebar animates between collapsed and expanded. There is no
-            viewBox: 1 SVG unit = 1 CSS pixel, and shapes are positioned with
-            percentages instead of a hard-coded width.
-
-            Vertical layout (84px tall, link sits in the middle 44px):
-              y 0–20   top concave curve
-              y 20–64  tab body (same height as the h-11 link)
-              y 64–84  bottom concave curve
-          */}
-          <svg
-            className="fill-background pointer-events-none absolute -top-5 right-0 h-[84px] w-full"
-            aria-hidden="true"
-          >
-            {/* Tab body, rounded on the left */}
-            <rect y="20" width="100%" height="44" rx="16" />
-            {/* Squares off the right-hand corners so the body meets main flush */}
-            <rect x="50%" y="20" width="50%" height="44" />
-            {/*
-              Concave curves, anchored to the right edge: this nested SVG's
-              origin sits at x = 100%, so the paths draw leftwards using
-              negative x. To hide subpixel seams, each curve reaches 2px into
-              the tab body (V 22 / V 62) instead of stopping exactly at its
-              edge, and includes a 2px strip at the right edge that overlaps
-              main (the link is 2px wider than the nav, see -mr-[2px]).
-            */}
-            <svg x="100%" overflow="visible">
-              <path d="M 0 0 H -2 A 20 20 0 0 1 -22 20 V 22 H 0 Z" />
-              <path d="M 0 84 H -2 A 20 20 0 0 0 -22 64 V 62 H 0 Z" />
-            </svg>
-          </svg>
-
-          <Icon className="relative z-10 h-5 w-5 shrink-0" />
-          {!collapsed ? (
-            <>
-              <span className="relative z-10 truncate">{item.label}</span>
-              {item.badge !== undefined && (
-                <span className="relative z-10 ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#6C5CE7] px-1.5 text-[10px] font-bold text-white shadow-xs dark:bg-[#A78BFA] dark:text-zinc-900">
-                  {item.badge}
-                </span>
-              )}
-            </>
-          ) : (
-            item.badge !== undefined && (
-              <span
-                className="absolute top-2.5 right-2 z-10 flex h-2 w-2 rounded-full bg-[#6C5CE7] dark:bg-[#A78BFA]"
-                aria-label={`${item.label}: ${item.badge}`}
-              />
-            )
-          )}
-        </>
-      );
-
-      if (item.href) {
-        return (
-          <Link
-            key={item.href || index}
-            href={item.href}
-            className={activeClasses}
-            title={collapsed ? tooltipText : undefined}
-          >
-            {content}
-          </Link>
-        );
-      }
-
-      return (
-        <button
-          key={item.label || index}
-          type="button"
-          onClick={item.onClick}
-          className={activeClasses}
-          title={collapsed ? tooltipText : undefined}
-        >
-          {content}
-        </button>
-      );
-    }
-
-    // Inactive desktop items: inset with mr-5 so hover rectangles do not collide with curves
-    const inactiveClasses = `relative flex items-center gap-3 mr-5 py-3 text-sm font-medium rounded-xl transition-colors duration-150 ${desktopRowInset(
-      collapsed,
-    )} ${
-      item.isDanger
-        ? "text-rose-200 hover:bg-rose-500/20 hover:text-rose-100"
-        : "text-white/80 hover:bg-white/10 hover:text-white"
-    }`;
-
-    const content = (
-      <>
-        <Icon className="h-5 w-5 shrink-0" />
-        {!collapsed ? (
-          <>
-            <span className="truncate">{item.label}</span>
-            {item.badge !== undefined && (
-              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-[10px] font-bold text-white">
-                {item.badge}
-              </span>
-            )}
-          </>
-        ) : (
-          item.badge !== undefined && (
-            <span
-              className="absolute top-2.5 right-3 flex h-2 w-2 rounded-full bg-amber-300"
-              aria-label={`${item.label}: ${item.badge}`}
-            />
-          )
-        )}
-      </>
-    );
-
-    if (item.href) {
-      return (
-        <Link
-          key={item.href || index}
-          href={item.href}
-          className={inactiveClasses}
-          title={collapsed ? tooltipText : undefined}
-        >
-          {content}
-        </Link>
-      );
-    }
-
-    return (
-      <button
-        key={item.label || index}
-        type="button"
-        onClick={item.onClick}
-        className={inactiveClasses}
-        title={collapsed ? tooltipText : undefined}
-      >
-        {content}
-      </button>
-    );
-  };
-
-  const renderDesktopThemeToggle = (collapsed: boolean) => (
-    <button
-      type="button"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      className={`mr-5 flex items-center gap-3 rounded-xl py-3 text-sm font-medium text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white ${desktopRowInset(
-        collapsed,
-      )}`}
-      title={themeTooltip}
-      aria-label={themeTooltip}
-    >
-      <ThemeIcon className="h-5 w-5 shrink-0 text-amber-300 transition-transform duration-300" />
-      {!collapsed && (
-        // flex-1 + justify-between pushes the badge to the right, where the
-        // row's px-4 keeps it 16px from the hover shade's edge, mirroring the
-        // icon's 16px inset on the left. gap-2 keeps it off the label.
-        // min-w-0 + overflow-hidden: clip (like the other rows' `truncate`
-        // labels) instead of spilling past the sidebar while it animates open.
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden whitespace-nowrap">
-          <span>Theme</span>
-          <span className="rounded-md border border-white/20 bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase">
-            {isDark ? "Dark" : "Light"}
-          </span>
-        </div>
-      )}
-    </button>
-  );
+  const role = userRoleLabel
+    .replace(" Dashboard", "")
+    .replace(" workspace", "");
+  const trimmedName = userName?.trim();
+  const resolvedInitials =
+    userInitials ?? (trimmedName ? getInitials(trimmedName) : undefined);
 
   return (
-    <>
-      {/* Mobile Top Navigation Bar */}
-      <header className="flex h-16 w-full shrink-0 items-center justify-between border-b border-purple-800/20 bg-[#6C5CE7] px-4 text-white md:hidden dark:border-white/10 dark:bg-[#1E1736]">
-        <div className="flex items-center gap-3">
+    <div
+      data-workspace={isAdmin ? "admin" : undefined}
+      className="bg-background text-foreground fixed inset-0 flex h-dvh overflow-hidden"
+    >
+      <a
+        href="#workspace-content"
+        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:px-4 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <aside
+        id="dashboard-sidebar"
+        aria-label={userRoleLabel}
+        data-collapsed={collapsed}
+        className="workspace-sidebar bg-brand text-on-brand hidden h-full shrink-0 flex-col overflow-y-auto md:flex"
+      >
+        <div
+          className={cn(
+            "mb-6 flex shrink-0 items-center justify-between gap-2",
+            collapsed && "flex-col",
+          )}
+        >
+          {collapsed ? (
+            <Link
+              href={isAdmin ? "/dashboard/admin" : "/"}
+              aria-label={
+                isAdmin ? "Abangers admin dashboard" : "Abangers home"
+              }
+              className={cn(
+                "grid size-9 place-items-center border border-white/15 bg-[#28203a] p-1.5",
+                isAdmin ? "rounded-sm" : "rounded-[10px]",
+              )}
+            >
+              <AbangersLogo className="size-full" />
+            </Link>
+          ) : (
+            <SiteBrand square={isAdmin} className="text-[1.45rem]" />
+          )}
           <button
             type="button"
-            onClick={() => setIsMobileOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-            aria-label="Open navigation menu"
-            aria-expanded={isMobileOpen}
-            aria-controls="mobile-navigation-drawer"
+            aria-controls="dashboard-sidebar"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "border-on-brand/20 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center border focus-visible:outline-2",
+              isAdmin ? "rounded-sm" : "rounded-lg",
+            )}
+            onClick={() => setManualCollapsed(!collapsed)}
           >
-            <Menu className="h-5 w-5" />
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" className="size-[17px]" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="size-[17px]" />
+            )}
           </button>
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#6C5CE7] shadow-sm">
-              <Home className="h-4 w-4" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="text-sm font-extrabold tracking-tight text-white">
-                Abangers
-              </span>
-              <span className="text-[9px] font-bold tracking-wider text-white/70 uppercase">
-                {userRoleLabel}
-              </span>
-            </div>
-          </Link>
         </div>
-
-        {/* Quick mobile theme toggle on header right */}
-        <button
-          type="button"
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-          aria-label={themeTooltip}
-          title={themeTooltip}
-        >
-          <ThemeIcon className="h-4.5 w-4.5 text-amber-300" />
-        </button>
-      </header>
-
-      {/* Mobile Backdrop & Slide-Over Drawer */}
-      <div
-        id="mobile-navigation-drawer"
-        className={`fixed inset-0 z-50 flex transition-opacity duration-300 md:hidden ${
-          isMobileOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
-        }`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Mobile Navigation Menu"
-      >
-        {/* Backdrop Overlay */}
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-          onClick={() => setIsMobileOpen(false)}
-          aria-hidden="true"
+        {!collapsed && (
+          <p className="text-on-brand-muted mb-2 px-2.5 text-xs font-semibold">
+            {userRoleLabel}
+          </p>
+        )}
+        <Navigation
+          items={sidebarItems}
+          active={active}
+          collapsed={collapsed}
         />
-
-        {/* Drawer Sidebar */}
-        <aside
-          className={`relative flex h-full w-72 flex-col bg-[#6C5CE7] text-white shadow-2xl transition-transform duration-300 ease-in-out dark:bg-[#1E1736] ${
-            isMobileOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
-          {/* Drawer Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/15 px-4">
-            <Link
-              href="/"
-              onClick={() => setIsMobileOpen(false)}
-              className="flex items-center gap-2.5 overflow-hidden"
-            >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#6C5CE7] shadow-sm">
-                <Home className="h-4 w-4" />
-              </div>
-              <div className="flex flex-col leading-tight">
-                <span className="text-sm font-extrabold tracking-tight text-white">
-                  Abangers
-                </span>
-                <span className="text-[9px] font-bold tracking-wider text-white/70 uppercase">
-                  {userRoleLabel}
-                </span>
-              </div>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setIsMobileOpen(false)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-              aria-label="Close navigation menu"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Drawer Navigation Items */}
-          <nav className="custom-scrollbar flex flex-1 flex-col overflow-y-auto px-3.5 py-4">
-            <div className="space-y-1.5">
-              {topItems.map((item, index) =>
-                renderMobileItem(item, index, () => setIsMobileOpen(false)),
-              )}
-            </div>
-
-            <div className="mt-auto shrink-0 space-y-1.5 border-t border-white/15 pt-3">
-              {bottomNavItems.map((item, index) =>
-                renderMobileItem(item, index + topItems.length, () =>
-                  setIsMobileOpen(false),
-                ),
-              )}
-
-              {renderMobileThemeToggle()}
-
-              {dangerBottomItems.map((item, index) =>
-                renderMobileItem(
-                  item,
-                  index + topItems.length + bottomNavItems.length + 1,
-                  () => setIsMobileOpen(false),
-                ),
-              )}
-            </div>
-          </nav>
-        </aside>
-      </div>
-
-      {/* Desktop Persistent Sidebar with Seamless Active Tab */}
-      <aside
-        className={`relative hidden h-full shrink-0 flex-col bg-[#6C5CE7] text-white transition-all duration-300 md:flex dark:bg-[#1E1736] ${
-          isCollapsed ? "w-20" : "w-60"
-        }`}
-      >
-        {/*
-          Header / Brand. pl-3.5 / pr-5 match the nav rows' insets (nav
-          pl-3.5, rows mr-5), so the logo's left edge and the chevron's
-          right edge line up with the rows below, in both states.
-        */}
-        {/* Desktop Header / Brand & Collapse Toggle */}
-        <div
-          className={`flex h-20 shrink-0 items-center pt-2 ${
-            isCollapsed ? "justify-center px-0" : "justify-between pr-5 pl-3.5"
-          }`}
-        >
-          {isCollapsed ? (
-            <button
-              type="button"
-              onClick={() => setIsCollapsed(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-              title="Expand Sidebar"
-              aria-label="Expand Sidebar"
-            >
-              <PanelLeft className="h-5 w-5" />
-            </button>
-          ) : (
-            <>
-              <Link
-                href="/"
-                className="flex items-center gap-3 overflow-hidden"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#6C5CE7] shadow-sm">
-                  <Home className="h-5 w-5" />
-                </div>
-                <div className="flex flex-col leading-tight whitespace-nowrap">
-                  <span className="text-base font-extrabold tracking-tight text-white">
-                    Abangers
-                  </span>
-                  <span className="text-[9px] font-bold tracking-wider text-white/70 uppercase">
-                    {userRoleLabel}
-                  </span>
-                </div>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setIsCollapsed(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-                title="Collapse Sidebar"
-                aria-label="Collapse Sidebar"
-              >
-                <PanelLeft className="h-5 w-5" />
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Navigation Items: right boundary flush to edge so active tab seamlessly merges into main */}
-        {/*
-          Item groups are flex columns (not space-y blocks) so <button> rows
-          (Theme, Log Out) stretch to full width like <Link> rows do. In
-          normal block flow a button only grows to fit its content, which
-          made their hover shades shorter than Profile's / My Listings'.
-        */}
-        <nav className="flex flex-1 flex-col justify-between pt-5 pr-0 pb-5 pl-3.5">
-          <div className="flex flex-col gap-1.5">
-            {topItems.map((item, index) =>
-              renderDesktopItem(item, index, isCollapsed),
-            )}
-          </div>
-
-          <div className="mt-auto flex shrink-0 flex-col gap-1.5 pt-3">
-            {/* Left-anchored like the rows below, so it doesn't jump on toggle */}
-            <div
-              className={`mr-5 border-t border-white/15 pb-1.5 ${
-                isCollapsed ? "ml-1.5" : ""
-              }`}
-            />
-
-            {bottomNavItems.map((item, index) =>
-              renderDesktopItem(item, index + topItems.length, isCollapsed),
-            )}
-
-            {renderDesktopThemeToggle(isCollapsed)}
-
-            {dangerBottomItems.map((item, index) =>
-              renderDesktopItem(
-                item,
-                index + topItems.length + bottomNavItems.length + 1,
-                isCollapsed,
-              ),
-            )}
-          </div>
-        </nav>
       </aside>
-    </>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="workspace-topbar">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Sheet
+              open={drawerOpen}
+              onOpenChange={(open) => setDrawerPath(open ? pathname : null)}
+            >
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Open navigation menu"
+                  className={cn(
+                    "bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-11 shrink-0 cursor-pointer place-items-center border focus-visible:outline-2 md:hidden",
+                    isAdmin
+                      ? "border-divider-strong rounded-sm"
+                      : "border-divider rounded-lg",
+                  )}
+                >
+                  <Menu aria-hidden="true" className="size-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                showCloseButton={false}
+                aria-describedby={undefined}
+                className="workspace-drawer bg-brand text-on-brand w-[min(17rem,86vw)] gap-0 overflow-y-auto border-0 p-4 md:hidden"
+              >
+                <SheetTitle className="sr-only">{userRoleLabel}</SheetTitle>
+                <div className="mb-5 flex shrink-0 items-center justify-between gap-2">
+                  <SiteBrand square={isAdmin} />
+                  <SheetClose
+                    aria-label="Close navigation menu"
+                    className={cn(
+                      "border-on-brand/25 hover:bg-on-brand/10 grid size-11 cursor-pointer place-items-center border",
+                      isAdmin ? "rounded-sm" : "rounded-lg",
+                    )}
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </SheetClose>
+                </div>
+                <Navigation
+                  items={sidebarItems}
+                  active={active}
+                  onSelect={() => setDrawerPath(null)}
+                />
+              </SheetContent>
+            </Sheet>
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="text-muted-foreground hidden sm:inline">
+                {role}
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="text-muted-foreground hidden size-3 shrink-0 sm:inline"
+              />
+              <span className="truncate font-semibold">
+                {active?.label ?? "Dashboard"}
+              </span>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle
+              className={
+                isAdmin ? "border-divider-strong rounded-sm" : undefined
+              }
+            />
+            {notifications && notificationsHref && (
+              <DashboardNotifications key={pathname} preview={notifications} />
+            )}
+            {profileHref && (
+              <Link
+                href={profileHref}
+                aria-label={
+                  trimmedName ? `Profile for ${trimmedName}` : "Profile"
+                }
+                title={trimmedName ? `Profile for ${trimmedName}` : "Profile"}
+                className={cn(
+                  "bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center text-xs font-bold hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11",
+                  isAdmin ? "rounded-sm" : "rounded-full",
+                )}
+              >
+                {resolvedInitials ? (
+                  <span aria-hidden="true">{resolvedInitials}</span>
+                ) : (
+                  <UserRound aria-hidden="true" className="size-[18px]" />
+                )}
+              </Link>
+            )}
+          </div>
+        </header>
+        {children}
+      </div>
+    </div>
   );
 }

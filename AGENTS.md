@@ -118,6 +118,39 @@ https://github.com/users/zedric-git/projects/3
   generated `listings` row). Rows use `null` for empty columns; convert
   with `listingRowToFormValues` before passing to the listing form or
   `ListingDetailView`.
+- **Guests can read only some of a listing's columns, never
+  `contact_info` (#338).** `anon` (a request with the anon key and no
+  account) can select only the columns in `PUBLIC_LISTING_COLUMNS`
+  (`src/lib/public-listings.ts`), which `0024` grants one by one;
+  signed-in users can read every column. So a guest's query names its
+  columns: `select("*")` (or `.select()` with nothing in it),
+  `contact_info`, `landlord_id` or `updated_at` as a guest is `42501`,
+  though the generated types allow it. A column grant doesn't cover
+  columns added later, so a new `listings` column starts out hidden from
+  guests. If guests should see it, the migration that adds it also runs
+  `grant select (<column>) on public.listings to anon;`, and the column
+  goes into `PUBLIC_LISTING_COLUMNS` and `ListingPreview`
+  (`rls-listings.db.test.ts` fails if that list names a column guests
+  can't read). Never grant `select` on the whole table to `anon` again:
+  that gives `contact_info` back.
+  A listing's page, `/listings/<id>`, is open to guests (#333), so a
+  shared link works without an account. Its guest version reads the
+  listing with `loadPublicListing` (`src/lib/public-listings.ts`), which
+  names `PUBLIC_LISTING_COLUMNS`, and shows `GuestContactPrompt` (sign up
+  or log in) where the contact info would be. Only landlords and admins
+  get `*` there; renters go to their dashboard's page. The link preview
+  (`generateMetadata`, `src/lib/listing-link-preview.ts`) uses public
+  columns only, because Facebook's crawler has no account either.
+- **Only the owner reads an unpublished listing (`0025`, #275, #251).**
+  `listings.visibility` is `'published'`, `'draft'` or `'archived'`
+  (default `'published'`). Guests read only published listings; signed-in
+  users read published listings plus their own drafts and archived
+  listings. Because a landlord can read their own unpublished listings,
+  any page that shows listings to the public (such as `loadBrowsableListings`
+  in `src/lib/public-listings.ts` for `/listings`) must filter
+  `.eq("visibility", "published")`, and `visibility` is in
+  `PUBLIC_LISTING_COLUMNS` and `ListingPreview` with an `anon` column
+  grant so that query works for guests too.
 - **Landlord verification lives in `landlord_verifications`, not
   `profiles`.** Any signed-in user can read `profiles` and landlords can
   edit it, so a status column there would be public and self-approvable.
@@ -176,29 +209,38 @@ https://github.com/users/zedric-git/projects/3
   after it (`src/components/PhMobileNumberInput.tsx`), but save it as
   `09` + 9 digits (`09171234567`), which is what the schema and the
   policy check; `src/lib/ph-mobile-number.ts` converts between the two.
-- **Viewing requests (`viewing_requests`, #107) change only in ways a
-  trigger allows.** A renter sends a request as `pending`. After that
-  only its `status` and `decline_reason` can change, and the trigger in
-  `0017_create_viewing_requests.sql` lets the landlord confirm or
-  decline a pending request and mark a confirmed one completed once it
-  has started, and lets the renter cancel a pending or confirmed one
-  before it starts. Anything else is `42501`, and nobody can delete a
-  request. So filter an update by the status you expect
+- **Visit requests (`visit_requests`, #107) change only in ways a
+  trigger allows.** The app calls an in-person visit to a place a
+  "visit", never a "viewing" (#321): `0017_create_viewing_requests.sql`
+  created the table as `viewing_requests`, `0018` renamed it and
+  everything in it, and `0027` added `no_show` and passed-visit unblocking
+  (#327), so read 0017's "viewing" names as "visit". Write
+  "visit" in new code, pages and issues. A renter sends a request as
+  `pending`. After that only its `status` and `decline_reason` can
+  change, and the trigger (`0027`) lets the landlord confirm a pending
+  request before it starts or decline it anytime, mark a confirmed one
+  `completed` or `no_show` once it has started, and lets the renter cancel
+  a pending or confirmed one before it starts (`declined`, `cancelled`,
+  `completed`, and `no_show` are final). Anything else is `42501`, and
+  nobody can delete a request. So filter an update by the status you expect
   (`.eq("status", "pending")`), and treat "no row back" as "it changed
   in the meantime". The generated types make `landlord_id` required on
   insert, so send the listing's landlord: another trigger replaces
   whatever comes in with the listing's own `landlord_id`, so a wrong one
   can't stick. A pending or confirmed request holds the
-  landlord's date and start time, and a renter can't have two for one
-  listing (`23505`, and the message names the index). "Started" means
-  `viewing_date + start_time` on the Philippine clock
+  landlord's date and start time, and a `before insert` trigger (`0027`)
+  stops a renter from having two unstarted pending/confirmed requests for
+  one listing (`23505`, naming `visit_requests_one_active_request_per_listing`;
+  passed requests no longer block new ones). "Started" means
+  `visit_date + start_time` on the Philippine clock
   (`now() at time zone 'Asia/Manila'`), never the server's UTC `now()`,
   so compare the same way in app code. Two foreign keys point at
   `profiles`, so a join names the one it wants
-  (`profiles!viewing_requests_renter_id_fkey`). The seed has seven
-  requests with fixed ids, one in each status, on landlord1's and
-  landlord2's listings, dated from the day it runs. Running it again
-  resets them and deletes the seed renters' other requests.
+  (`profiles!visit_requests_renter_id_fkey`). The seed has nine
+  requests with fixed ids, covering every status plus a passed pending
+  request, on landlord1's and landlord2's listings, dated from the day it
+  runs. Running it again resets them and deletes the seed renters' other
+  requests.
 - **Storage errors arrive as HTTP 400 — read `error.statusCode`, not
   `error.status`.** Supabase Storage answers every refused request with
   status 400 and puts the real code in the response body, which
@@ -235,7 +277,9 @@ https://github.com/users/zedric-git/projects/3
   (`src/components/SignedInOnly.tsx`) sends a signed-out browser home
   from such a copy: the landlord and admin layouts, `/profile-setup` and `/renter/profile-setup`
   render it, and any new page that shows a signed-in user's data outside
-  them (e.g. the renter dashboard's layout) should too.
+  them (e.g. the renter dashboard's layout) should too. `/listings/<id>`
+  renders it only when someone is signed in, so a guest's copy of a
+  shared listing stays (#333).
 - **There are no `/login` or `/signup` pages.** Login and sign-up both
   happen in `src/components/LandlordAuthModal.tsx`, opened from the home
   page. The old `/login` and `/signup` URLs redirect to `/` (see
@@ -271,6 +315,36 @@ https://github.com/users/zedric-git/projects/3
   dashes, arrows, `₱`, full-width digits, emoji.
 - **Branch flow: `feature/*` → `dev` → `main`.** See "Branching strategy"
   below for the full rules and sprint schedule.
+- **Bookings change `listings.available_rooms` in the database (`0020`, `0028`).**
+  A new booking starts as `reserved` (0028) and runs a `security definer` trigger
+  (`0020`) that decrements `available_rooms` and sets `availability_status` to
+  `fully_occupied` at `0` (refusing with `42501` if `0` rooms remain). After
+  that, only `status` can change (`0028`): the listing's landlord can move
+  `reserved` → `active` (Confirm Move-In, room count unchanged) or `cancelled`,
+  and `active` → `completed` (End Stay); the booking's renter can move
+  `reserved` → `cancelled` (`cancelled` and `completed` are final, anything else
+  is `42501`, and nobody can delete a booking). Moving to `cancelled` or
+  `completed` runs a `security definer` trigger that increments `available_rooms`
+  (capped at `total_rooms` when set) and flips `fully_occupied` to `almost_full`.
+  Seed bookings and SQL editor runs skip both triggers (`auth.uid()` is null /
+  `current_user` not `authenticated`/`anon`), so they don't change the room
+  count. Never update `listings` from renter app code.
+- **Booking bills (`booking_bills`, `0029`, #383) are landlord-written, renter-read, and never deleted.**
+  On insert, a `before insert` trigger (`set_booking_bill_parties`) sets
+  `landlord_id` and `renter_id` from `booking_id` (whatever the app sends), and a
+  booking the caller can't read yields null parties and fails the RLS insert
+  check with `42501`. New bills must start as
+  `unpaid` with null payment fields, and can only be added while the booking is
+  `reserved` or `active` (existing unpaid bills stay editable/payable/voidable
+  after `completed` or `cancelled`). On update, column grants lock down
+  `paid_at`, `updated_at`, `booking_id`, `landlord_id`, and `renter_id`, while a
+  `before update` trigger allows only: editing an `unpaid` bill's details,
+  `unpaid` → `paid` (`payment_method` required, `paid_at` set by the trigger),
+  `paid` → `unpaid` (undo clears `paid_at`, `payment_method`, and
+  `payment_reference`), and `unpaid` → `void` (`void` is final, paid bills can't
+  be edited, and anything else is `42501`). Nobody can delete a bill. "Overdue" is
+  not stored — an `unpaid` bill is overdue when `due_date` is before today on
+  the Philippine clock (`now() at time zone 'Asia/Manila'`).
 
 ## Plan before you build
 
@@ -532,21 +606,28 @@ next sprint instead of forcing the merge.
   verification (a passport, with sample photos) for the admin to review:
   log in as `admin@abangers.test`, the seed's admin. The DB tests rely on
   all three, so try the verification flow on landlord2 and the review on
-  landlord3, then re-run `npm run db:seed`: it deletes every other
-  verification the seed landlords have and puts landlord3's back to
-  pending. landlord1 and landlord2 each have three seed listings that
+  landlord3, then have the seed re-run (`npm run db:seed`, or ask the
+  PM: see Commands): it deletes every other verification the seed
+  landlords have and puts landlord3's back to pending. landlord1 has
+  three published seed listings and landlord2 has two (#391), and they
   fill in everything the listing form requires, so they open in Edit and
-  pass Preview as they are (#243). SQL can't upload files, so
+  pass Preview as they are (#243); `seed.sql` resets all five back to
+  `visibility = 'published'` on every run. landlord1 also has an archived
+  listing (`...0007`) and an incomplete draft (`...0008`, whose photos and
+  description reset to `null` on every run) for testing S3-11 (#275,
+  #251). SQL can't upload files, so
   `npm run db:seed` runs `supabase/seed-storage.mjs` after `seed.sql`. It
   signs in as the seed landlords with the anon key (needs `.env.local`),
-  uploads landlord1's and landlord3's sample ID photos and landlord1's
-  and landlord2's sample listing photo (to
-  `<landlord id>/seed/listing-sample.jpg`), and sets that photo as the
-  photo and cover of their seed listings. It skips files that are
-  already there. Running the seed resets the seed listings for everyone,
-  photos included, and CI runs it after every database merge. Put only
-  placeholder images in `supabase/seed-storage/`, never a real ID or
-  photo.
+  uploads landlord1's and landlord3's sample ID photos and one photo per
+  published or archived seed listing (`listing-<n>.jpg`, to
+  `<landlord id>/seed/listing-<n>.jpg`), and sets each as that listing's
+  photo and cover (leaving landlord1's draft without photos). It skips
+  files that are already there. Running the seed resets the seed listings
+  for everyone, photos included, and CI runs it after every database
+  merge. The ID photos and selfie in `supabase/seed-storage/` must stay
+  placeholders, never a real ID or a photo of a real person. Listing
+  photos must be free to use (the current ones are Unsplash License room
+  photos, credited in `seed-storage.mjs`).
 - Supabase Auth only stores email/password. App fields (role, name)
   live in `public.profiles`, one row per `auth.users` row, same `id`.
   The roles are renter, landlord and admin. Nobody can become an admin
@@ -659,8 +740,14 @@ entry in the PR that closes it.
   `supabase/seed.sql` into the linked project, then upload the seed
   verifications' and listings' sample files (`supabase/seed-storage.mjs`,
   needs `.env.local`); safe to re-run. CI already runs it after every
-  database merge; run it yourself only to reset seed data you changed
-  while testing.
+  database merge. It runs `seed.sql` through Supabase's API as your own
+  Supabase login (`npx supabase login`), so it only works for an
+  account that can run SQL on the shared project; any other gets
+  `403 ... does not have the necessary privileges`. That's expected,
+  not a bug. If your testing changed seed data, undo what you can in
+  the app (e.g. cancel a booking you made, so the room goes back), say
+  in your PR what's left, and the PM reseeds it (CI also does after the
+  next database merge).
 
 ## Agent guardrails (Claude Code)
 

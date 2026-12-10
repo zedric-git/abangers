@@ -1,708 +1,1618 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 import {
   Search,
   Send,
-  CalendarCheck,
   ShieldCheck,
   Info,
   Pin,
-  ChevronDown,
-  MoreHorizontal,
-  Paperclip,
-  Image as ImageIcon,
-  Smile,
   CheckCheck,
   X,
-  CheckSquare,
+  AlertCircle,
+  RotateCcw,
+  Building,
+  AlertTriangle,
   Trash2,
-  Archive,
-  Check,
+  Paperclip,
+  FileText,
+  Download,
 } from "lucide-react";
+import type {
+  ConversationItem,
+  NewThreadListing,
+  MessageItem,
+} from "@/types/messages";
+import {
+  sendMessageAction,
+  markMessagesAsReadAction,
+  getAttachmentSignedUrlAction,
+} from "@/lib/messages/actions";
+import { uploadChatAttachment } from "@/lib/messages/upload-attachment";
+import {
+  loadStoredPinnedIds,
+  saveStoredPinnedIds,
+  loadStoredDeletedIds,
+  saveStoredDeletedIds,
+} from "@/lib/messages/persistence";
+import { createClient } from "@/lib/supabase/client";
 
-interface MessageItem {
-  id: number;
-  sender: "landlord" | "renter";
-  text: string;
-  time: string;
+import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
+  MAX_ATTACHMENT_SIZE,
+} from "@/lib/validations/message";
+
+interface RenterMessagesViewProps {
+  initialConversations: ConversationItem[];
+  initialActiveConversationId?: string;
+  initialNewThreadListing?: NewThreadListing | null;
+  notice?: string | null;
+  currentUserId: string;
+  loadError?: boolean;
 }
 
-interface Conversation {
-  id: string;
-  landlordName: string;
-  avatar: string;
-  avatarColor: string;
-  propertyTitle: string;
-  room: string;
-  monthlyRent: string;
-  viewingSlot?: string;
-  unreadCount: number;
-  lastTime: string;
-  messages: MessageItem[];
+function isImageAttachment(fileName?: string | null): boolean {
+  if (!fileName) return false;
+  return /\.(jpe?g|jpe|jfif|png|webp)$/i.test(fileName);
 }
 
-const initialConversations: Conversation[] = [
-  {
-    id: "CONV-1",
-    landlordName: "Rodrigo D. Alonzo",
-    avatar: "RA",
-    avatarColor: "bg-purple-600",
-    propertyTitle: "Sampaloc Scholar Suites",
-    room: "Room 204 • Female Bedspace",
-    monthlyRent: "₱4,200 / mo",
-    viewingSlot: "Tomorrow (Oct 23) • 2:00 PM",
-    unreadCount: 1,
-    lastTime: "15m ago",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Good afternoon po Sir Rodrigo! I saw your listing for Sampaloc Scholar Suites.",
-        time: "1:45 PM",
-      },
-      {
-        id: 2,
-        sender: "renter",
-        text: "I booked a viewing visit for tomorrow at 2:00 PM. Are parents allowed to come inspect with me?",
-        time: "1:46 PM",
-      },
-      {
-        id: 3,
-        sender: "landlord",
-        text: "Hello! Yes po, parents or guardians are welcome. Just look for Kuya Ben at the lobby guard desk.",
-        time: "2:00 PM",
-      },
-      {
-        id: 4,
-        sender: "landlord",
-        text: "See you tomorrow! Bring 1 valid ID for visitor logbook.",
-        time: "2:05 PM",
-      },
-    ],
-  },
-  {
-    id: "CONV-2",
-    landlordName: "Teresa Ramos Castro",
-    avatar: "TC",
-    avatarColor: "bg-blue-600",
-    propertyTitle: "Katipunan Prime Studio",
-    room: "Unit 3B • Solo Studio",
-    monthlyRent: "₱8,500 / mo",
-    viewingSlot: "Oct 25 (Saturday) • 10:30 AM",
-    unreadCount: 0,
-    lastTime: "2h ago",
-    messages: [
-      {
-        id: 1,
-        sender: "renter",
-        text: "Hi Ms. Teresa! Is fiber internet already included in the ₱8,500 monthly rent?",
-        time: "10:30 AM",
-      },
-      {
-        id: 2,
-        sender: "landlord",
-        text: "Hello! Yes, high-speed 300Mbps fiber Wi-Fi is included in all studio units.",
-        time: "11:15 AM",
-      },
-    ],
-  },
-  {
-    id: "CONV-3",
-    landlordName: "Mateo S. Bernardo",
-    avatar: "MB",
-    avatarColor: "bg-emerald-600",
-    propertyTitle: "Morayta Courtyard Dorm",
-    room: "Room 102 • 4-Bed Dorm",
-    monthlyRent: "₱3,500 / mo",
-    unreadCount: 0,
-    lastTime: "Yesterday",
-    messages: [
-      {
-        id: 1,
-        sender: "landlord",
-        text: "Thank you for visiting Morayta Courtyard Dorm! Let me know if you wish to reserve Bed A.",
-        time: "Yesterday",
-      },
-    ],
-  },
-];
+function getAttachmentLabel(fileName?: string | null): string {
+  if (!fileName) return "Attachment";
+  const ext = fileName.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return "PDF Document";
+  return "Attachment";
+}
 
-export default function RenterMessagesView() {
+function createTempMessageId(): string {
+  return `temp-${Date.now()}`;
+}
+
+function getNowIso(): string {
+  return new Date().toISOString();
+}
+
+function formatMessageTime(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function formatRelativeTime(isoString: string): string {
+  try {
+    const date = new Date(isoString);
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+    if (diffSec < 60) return "Just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+    return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
+function getAvatarInitials(name: string): string {
+  return (
+    name
+      .split(" ")
+      .map((w) => w[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "L"
+  );
+}
+
+export default function RenterMessagesView({
+  initialConversations,
+  initialActiveConversationId,
+  initialNewThreadListing = null,
+  notice: initialNotice = null,
+  currentUserId,
+  loadError = false,
+}: RenterMessagesViewProps) {
+  const router = useRouter();
   const [conversations, setConversations] =
-    useState<Conversation[]>(initialConversations);
-  const [activeConvId, setActiveConvId] = useState<string>("CONV-1");
+    useState<ConversationItem[]>(initialConversations);
+  const [activeConvId, setActiveConvId] = useState<string | null>(
+    initialActiveConversationId || null,
+  );
+  const [newThreadListing, setNewThreadListing] =
+    useState<NewThreadListing | null>(initialNewThreadListing);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [inputText, setInputText] = useState("");
-
-  // 3-dots Menu & Actions: Select, Delete, Archive
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectedConvIds, setSelectedConvIds] = useState<string[]>([]);
-  const [archivedConvIds, setArchivedConvIds] = useState<string[]>([]);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Info panel and Pinned bar states
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const filePreviewUrlRef = useRef<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const failedFilesRef = useRef<Map<string, File>>(new Map());
+  const refreshedImageIdsRef = useRef<Set<string>>(new Set());
+  const [isSending, setIsSending] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isPinnedExpanded, setIsPinnedExpanded] = useState(false);
 
-  // Close 3-dots menu on outside click
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
+    filePreviewUrlRef.current = filePreviewUrl;
+  }, [filePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (filePreviewUrlRef.current) {
+        URL.revokeObjectURL(filePreviewUrlRef.current);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const activeConv = conversations.find((c) => c.id === activeConvId) ||
-    conversations[0] || {
-      id: "none",
-      landlordName: "No Landlord",
-      avatar: "—",
-      avatarColor: "bg-zinc-400",
-      propertyTitle: "No Listing",
-      room: "—",
-      monthlyRent: "₱0",
-      unreadCount: 0,
-      lastTime: "",
-      messages: [],
-    };
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const totalUnread = conversations
-    .filter((c) => !archivedConvIds.includes(c.id))
-    .reduce((acc, c) => acc + c.unreadCount, 0);
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim()) return;
-
-    const newMsg: MessageItem = {
-      id: Date.now(),
-      sender: "renter",
-      text: inputText.trim(),
-      time: "Just now",
-    };
-
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === activeConvId
-          ? {
-              ...c,
-              messages: [...c.messages, newMsg],
-              lastTime: "Just now",
-            }
-          : c,
-      ),
-    );
-
-    setInputText("");
-  };
-
-  const handleSelectConv = (id: string) => {
-    if (isSelectionMode) {
-      setSelectedConvIds((prev) =>
-        prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+    if (
+      !(ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(file.type)
+    ) {
+      setFileError(
+        "Only JPEG, PNG, WebP images and PDF documents are allowed.",
       );
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
-    setActiveConvId(id);
-    setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c)),
-    );
-  };
-
-  // Action: Select Messages
-  const handleToggleSelectMessages = () => {
-    setIsSelectionMode(!isSelectionMode);
-    setSelectedConvIds([]);
-    setIsMenuOpen(false);
-  };
-
-  // Action: Delete Messages
-  const handleDeleteMessages = () => {
-    if (isSelectionMode && selectedConvIds.length > 0) {
-      setConversations((prev) =>
-        prev.filter((c) => !selectedConvIds.includes(c.id)),
-      );
-      setSelectedConvIds([]);
-      setIsSelectionMode(false);
-    } else {
-      setConversations((prev) => prev.filter((c) => c.id !== activeConvId));
+    if (file.size > MAX_ATTACHMENT_SIZE) {
+      setFileError("File size must be 10 MB or less.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
     }
-    setIsMenuOpen(false);
-  };
 
-  // Action: Archive Messages
-  const handleArchiveMessages = () => {
-    if (isSelectionMode && selectedConvIds.length > 0) {
-      setArchivedConvIds((prev) => [...prev, ...selectedConvIds]);
-      setSelectedConvIds([]);
-      setIsSelectionMode(false);
+    setFileError(null);
+    setSelectedFile(file);
+    if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    if (file.type.startsWith("image/")) {
+      setFilePreviewUrl(URL.createObjectURL(file));
     } else {
-      setArchivedConvIds((prev) => [...prev, activeConvId]);
+      setFilePreviewUrl(null);
     }
-    setIsMenuOpen(false);
   };
 
-  const filtered = conversations.filter((c) => {
-    if (archivedConvIds.includes(c.id)) return false;
+  const handleRemoveFile = () => {
+    if (filePreviewUrl) {
+      URL.revokeObjectURL(filePreviewUrl);
+      setFilePreviewUrl(null);
+    }
+    setSelectedFile(null);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
-    const q = searchQuery.toLowerCase();
-    return (
-      !q ||
-      c.landlordName.toLowerCase().includes(q) ||
-      c.propertyTitle.toLowerCase().includes(q)
-    );
+  const [pinnedConvIds, setPinnedConvIds] = useState<string[]>([]);
+  const [deletedConvIds, setDeletedConvIds] = useState<string[]>([]);
+
+  // Load client UI preferences in an effect after first render to prevent SSR hydration mismatch
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPinnedConvIds(loadStoredPinnedIds(currentUserId));
+      setDeletedConvIds(loadStoredDeletedIds(currentUserId));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [currentUserId]);
+
+  // Right-click context menu
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    convId: string;
+  } | null>(null);
+
+  // Delete confirmation modal
+  const [deleteModalConv, setDeleteModalConv] =
+    useState<ConversationItem | null>(null);
+
+  const messagesListRef = useRef<HTMLDivElement>(null);
+  const activeConvIdRef = useRef<string | null>(activeConvId);
+  const conversationsRef = useRef(conversations);
+
+  useEffect(() => {
+    activeConvIdRef.current = activeConvId;
+  }, [activeConvId]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
+
+  // Adjust state when server revalidates props (https://react.dev/learn/you-might-not-need-an-effect)
+  const [prevProps, setPrevProps] = useState({
+    conversations: initialConversations,
+    activeId: initialActiveConversationId,
+    newThreadListing: initialNewThreadListing,
   });
 
+  if (
+    prevProps.conversations !== initialConversations ||
+    prevProps.activeId !== initialActiveConversationId ||
+    prevProps.newThreadListing !== initialNewThreadListing
+  ) {
+    setPrevProps({
+      conversations: initialConversations,
+      activeId: initialActiveConversationId,
+      newThreadListing: initialNewThreadListing,
+    });
+    setConversations(initialConversations);
+    if (initialNewThreadListing) {
+      const existing = initialConversations.find(
+        (c) => c.listingId === initialNewThreadListing.id,
+      );
+      if (existing) {
+        setActiveConvId(existing.id);
+        setNewThreadListing(null);
+      } else {
+        setActiveConvId(null);
+        setNewThreadListing(initialNewThreadListing);
+      }
+    } else if (initialActiveConversationId) {
+      setActiveConvId(initialActiveConversationId);
+    } else if (initialConversations.length > 0 && !activeConvId) {
+      setActiveConvId(initialConversations[0].id);
+    }
+  }
+
+  // Supabase Realtime subscription for incoming messages
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`renter-realtime-${currentUserId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+        },
+        async (payload) => {
+          const newRow = payload.new as {
+            id: string;
+            conversation_id: string;
+            sender_id: string;
+            content: string;
+            read_at: string | null;
+            created_at: string;
+            storage_path?: string | null;
+            file_name?: string | null;
+          };
+
+          const isMe = newRow.sender_id === currentUserId;
+          let fileUrl: string | undefined;
+
+          if (newRow.storage_path) {
+            const signed = await getAttachmentSignedUrlAction(
+              newRow.storage_path,
+            );
+            if (signed) fileUrl = signed;
+          }
+
+          const newMsg: MessageItem = {
+            id: newRow.id,
+            senderId: newRow.sender_id,
+            isMe,
+            content: newRow.content,
+            readAt: newRow.read_at,
+            createdAt: newRow.created_at,
+            storagePath: newRow.storage_path,
+            fileName: newRow.file_name,
+            fileUrl,
+          };
+
+          const exists = conversationsRef.current.some(
+            (c) => c.id === newRow.conversation_id,
+          );
+          if (!exists) {
+            router.refresh();
+            return;
+          }
+
+          setConversations((prev) => {
+            return prev.map((c) => {
+              if (c.id === newRow.conversation_id) {
+                if (c.messages.some((m) => m.id === newMsg.id)) {
+                  return c;
+                }
+                const updated = [...c.messages, newMsg];
+                const isActive = activeConvIdRef.current === c.id;
+                const lastPreview =
+                  newMsg.content ||
+                  (newMsg.fileName ? `📎 ${newMsg.fileName}` : "📎 Attachment");
+                return {
+                  ...c,
+                  lastMessage: lastPreview,
+                  lastMessageTime: newMsg.createdAt,
+                  updatedAt: newMsg.createdAt,
+                  unreadCount:
+                    isMe || isActive ? c.unreadCount : c.unreadCount + 1,
+                  messages: updated,
+                };
+              }
+              return c;
+            });
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId, router]);
+
+  // Active conversation state
+  const isNewThread = Boolean(!activeConvId && newThreadListing);
+  const activeConv = conversations.find((c) => c.id === activeConvId);
+
+  // Notice is only shown if not dismissed AND if we don't have a matching active conversation
+  const displayNotice =
+    activeConv && notice?.includes("not be found") ? null : notice;
+
+  // Close context menu on any outside click
+  useEffect(() => {
+    const handleClose = () => setContextMenu(null);
+    window.addEventListener("click", handleClose);
+    return () => window.removeEventListener("click", handleClose);
+  }, []);
+
+  // Scroll only the message list to the bottom on new messages (#367)
+  // Using list.scrollTo instead of scrollIntoView prevents scrolling ancestor
+  // containers (like the dashboard shell on shorter viewports) and pushing the
+  // chat header off-screen.
+  useEffect(() => {
+    const list = messagesListRef.current;
+    if (list) {
+      list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+    }
+  }, [conversations, activeConvId, newThreadListing]);
+
+  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+
+  // Context menu handlers
+  const handleContextMenu = (e: React.MouseEvent, convId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({
+      x: Math.min(e.clientX, window.innerWidth - 180),
+      y: Math.min(e.clientY, window.innerHeight - 120),
+      convId,
+    });
+  };
+
+  const handleTogglePin = (convId: string) => {
+    setPinnedConvIds((prev) => {
+      const next = prev.includes(convId)
+        ? prev.filter((id) => id !== convId)
+        : [...prev, convId];
+      saveStoredPinnedIds(currentUserId, next);
+      return next;
+    });
+    setContextMenu(null);
+  };
+
+  const handleDeleteClick = (conv: ConversationItem) => {
+    setDeleteModalConv(conv);
+    setContextMenu(null);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteModalConv) return;
+    const convId = deleteModalConv.id;
+    setDeletedConvIds((prev) => {
+      const next = prev.includes(convId) ? prev : [...prev, convId];
+      saveStoredDeletedIds(currentUserId, next);
+      return next;
+    });
+    if (activeConvId === convId) {
+      const remaining = conversations.filter(
+        (c) => c.id !== convId && !deletedConvIds.includes(c.id),
+      );
+      setActiveConvId(remaining.length > 0 ? remaining[0].id : null);
+    }
+    setDeleteModalConv(null);
+  };
+
+  // Handle conversation selection
+  const handleSelectConv = (id: string) => {
+    setNewThreadListing(null);
+    setActiveConvId(id);
+    window.history.replaceState(
+      null,
+      "",
+      `/dashboard/renter/messages?conversation=${id}`,
+    );
+
+    const targetConv = conversations.find((c) => c.id === id);
+    if (targetConv && targetConv.unreadCount > 0) {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                unreadCount: 0,
+                messages: c.messages.map((m) =>
+                  !m.isMe ? { ...m, readAt: new Date().toISOString() } : m,
+                ),
+              }
+            : c,
+        ),
+      );
+      markMessagesAsReadAction(id).catch(console.error);
+    }
+  };
+
+  // Message submission handler (Text and/or Attachment)
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = inputText.trim();
+    const file = selectedFile;
+    if ((!text && !file) || isSending) return;
+
+    // Initial message in a new thread: text-only
+    if (!activeConvId && newThreadListing) {
+      if (!text) return;
+      setIsSending(true);
+      setInputText("");
+      try {
+        const result = await sendMessageAction({
+          listingId: newThreadListing.id,
+          content: text,
+        });
+
+        if (!result.ok) {
+          setNotice(result.message);
+          return;
+        }
+
+        const { message: realMsg, conversationId: returnedConvId } =
+          result.data;
+
+        const newConv: ConversationItem = {
+          id: returnedConvId,
+          listingId: newThreadListing.id,
+          listing: {
+            id: newThreadListing.id,
+            title: newThreadListing.title,
+            address: newThreadListing.address,
+            city: newThreadListing.city,
+            monthlyRent: newThreadListing.monthlyRent,
+            coverPhoto: newThreadListing.coverPhoto,
+          },
+          otherParty: {
+            id: newThreadListing.landlord.id,
+            name: newThreadListing.landlord.name,
+            role: "landlord",
+            phoneNumber: newThreadListing.landlord.phoneNumber,
+            avatarUrl: null,
+          },
+          unreadCount: 0,
+          lastMessage: realMsg.content,
+          lastMessageTime: realMsg.created_at,
+          updatedAt: realMsg.created_at,
+          messages: [
+            {
+              id: realMsg.id,
+              senderId: realMsg.sender_id,
+              isMe: true,
+              content: realMsg.content || "",
+              storagePath: null,
+              fileName: null,
+              fileUrl: null,
+              readAt: null,
+              createdAt: realMsg.created_at,
+            },
+          ],
+        };
+
+        setConversations((prev) => [
+          newConv,
+          ...prev.filter((c) => c.id !== returnedConvId),
+        ]);
+        setActiveConvId(returnedConvId);
+        setNewThreadListing(null);
+        window.history.replaceState(
+          null,
+          "",
+          `/dashboard/renter/messages?conversation=${returnedConvId}`,
+        );
+      } catch (err) {
+        console.error("Send message error:", err);
+        setNotice("We couldn't send your message. Please try again.");
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
+
+    // Existing conversation
+    if (!activeConvId) return;
+
+    const previewUrl = filePreviewUrl;
+    setIsSending(true);
+    setInputText("");
+    setSelectedFile(null);
+    setFileError(null);
+    setFilePreviewUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    const tempId = createTempMessageId();
+    const nowIso = getNowIso();
+
+    const optimisticMsg: MessageItem = {
+      id: tempId,
+      senderId: currentUserId,
+      isMe: true,
+      content: text,
+      readAt: null,
+      createdAt: nowIso,
+      fileName: file?.name,
+      fileUrl: previewUrl || undefined,
+    };
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id === activeConvId) {
+          return {
+            ...c,
+            lastMessage: text || (file ? `📎 ${file.name}` : ""),
+            lastMessageTime: nowIso,
+            updatedAt: nowIso,
+            messages: [...c.messages, optimisticMsg],
+          };
+        }
+        return c;
+      }),
+    );
+
+    let storagePath: string | undefined;
+    let fileName: string | undefined;
+
+    if (file) {
+      const supabase = createClient();
+      const uploadRes = await uploadChatAttachment(
+        supabase,
+        activeConvId,
+        file,
+      );
+      if (!uploadRes.ok) {
+        failedFilesRef.current.set(tempId, file);
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId ? { ...m, failed: true } : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+        setNotice(uploadRes.error);
+        setIsSending(false);
+        return;
+      }
+      storagePath = uploadRes.storagePath;
+      fileName = uploadRes.fileName;
+    }
+
+    try {
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: text,
+        storagePath,
+        fileName,
+      });
+
+      if (!result.ok) {
+        if (file) failedFilesRef.current.set(tempId, file);
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === tempId
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+        setNotice(result.message);
+        return;
+      }
+
+      if (previewUrl && previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      failedFilesRef.current.delete(tempId);
+
+      const { message: realMsg } = result.data;
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
+      if (realMsg.storage_path && !signedFileUrl) {
+        const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
+        if (url) signedFileUrl = url;
+      }
+
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
+              messages: c.messages.map((m) =>
+                m.id === tempId
+                  ? {
+                      ...m,
+                      id: realMsg.id,
+                      senderId: realMsg.sender_id,
+                      isMe: true,
+                      content: realMsg.content,
+                      readAt: realMsg.read_at,
+                      createdAt: realMsg.created_at,
+                      storagePath: realMsg.storage_path,
+                      fileName: realMsg.file_name,
+                      fileUrl: signedFileUrl,
+                    }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      router.refresh();
+    } catch (err) {
+      console.error("Send message error:", err);
+      if (file) failedFilesRef.current.set(tempId, file);
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === tempId
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      setNotice("We couldn't send your message. Please try again.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Retry sending a failed message
+  const handleRetryMessage = async (msg: MessageItem) => {
+    if (!activeConvId || isSending) return;
+    setIsSending(true);
+
+    const pendingFile = failedFilesRef.current.get(msg.id);
+    let storagePath = msg.storagePath;
+    let fileName = msg.fileName;
+
+    if (pendingFile && !storagePath) {
+      const supabase = createClient();
+      const uploadRes = await uploadChatAttachment(
+        supabase,
+        activeConvId,
+        pendingFile,
+      );
+      if (!uploadRes.ok) {
+        setIsSending(false);
+        setNotice(uploadRes.error);
+        return;
+      }
+      storagePath = uploadRes.storagePath;
+      fileName = uploadRes.fileName;
+    }
+
+    setConversations((prev) =>
+      prev.map((c) => {
+        if (c.id === activeConvId) {
+          return {
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === msg.id
+                ? { ...m, failed: false, storagePath, fileName }
+                : m,
+            ),
+          };
+        }
+        return c;
+      }),
+    );
+
+    try {
+      const result = await sendMessageAction({
+        conversationId: activeConvId,
+        content: msg.content,
+        storagePath: storagePath || undefined,
+        fileName: fileName || undefined,
+      });
+
+      if (!result.ok) {
+        setConversations((prev) =>
+          prev.map((c) => {
+            if (c.id === activeConvId) {
+              return {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.id === msg.id
+                    ? { ...m, failed: true, storagePath, fileName }
+                    : m,
+                ),
+              };
+            }
+            return c;
+          }),
+        );
+        setNotice(result.message);
+        return;
+      }
+
+      if (msg.fileUrl && msg.fileUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(msg.fileUrl);
+      }
+      failedFilesRef.current.delete(msg.id);
+
+      const { message: realMsg } = result.data;
+      let signedFileUrl: string | undefined = realMsg.file_url ?? undefined;
+      if (realMsg.storage_path && !signedFileUrl) {
+        const url = await getAttachmentSignedUrlAction(realMsg.storage_path);
+        if (url) signedFileUrl = url;
+      }
+
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              lastMessage:
+                realMsg.content ||
+                (realMsg.file_name
+                  ? `📎 ${realMsg.file_name}`
+                  : "📎 Attachment"),
+              lastMessageTime: realMsg.created_at,
+              updatedAt: realMsg.created_at,
+              messages: c.messages.map((m) =>
+                m.id === msg.id
+                  ? {
+                      id: realMsg.id,
+                      senderId: realMsg.sender_id,
+                      isMe: true,
+                      content: realMsg.content,
+                      readAt: realMsg.read_at,
+                      createdAt: realMsg.created_at,
+                      storagePath: realMsg.storage_path,
+                      fileName: realMsg.file_name,
+                      fileUrl: signedFileUrl,
+                    }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      router.refresh();
+    } catch (err) {
+      console.error("Retry failed:", err);
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id === activeConvId) {
+            return {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === msg.id
+                  ? { ...m, failed: true, storagePath, fileName }
+                  : m,
+              ),
+            };
+          }
+          return c;
+        }),
+      );
+      setNotice("We couldn't send your message. Please try again.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Refresh photo signed URL when expired (e.g. after 10 minutes)
+  const handleImageError = async (
+    messageId: string,
+    storagePath?: string | null,
+  ) => {
+    if (!storagePath || refreshedImageIdsRef.current.has(messageId)) return;
+    refreshedImageIdsRef.current.add(messageId);
+    try {
+      const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+      if (freshUrl) {
+        setConversations((prev) =>
+          prev.map((c) => ({
+            ...c,
+            messages: c.messages.map((m) =>
+              m.id === messageId ? { ...m, fileUrl: freshUrl } : m,
+            ),
+          })),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to refresh image signed URL:", err);
+    }
+  };
+
+  // Open photo or document in new tab with a fresh signed URL
+  const handleOpenAttachment = async (
+    e: React.MouseEvent,
+    storagePath?: string | null,
+    currentUrl?: string | null,
+  ) => {
+    e.preventDefault();
+    if (currentUrl && currentUrl.startsWith("blob:")) {
+      window.open(currentUrl, "_blank");
+      return;
+    }
+    if (storagePath) {
+      const tab = window.open("", "_blank");
+      try {
+        const freshUrl = await getAttachmentSignedUrlAction(storagePath);
+        if (freshUrl && tab) {
+          tab.opener = null;
+          tab.location.href = freshUrl;
+          return;
+        } else if (tab) {
+          tab.close();
+          setNotice("Couldn't open the file. Please try again.");
+        }
+      } catch (err) {
+        console.error("Failed to generate fresh attachment URL:", err);
+        if (tab) {
+          tab.close();
+          setNotice("Couldn't open the file. Please try again.");
+        }
+      }
+      return;
+    }
+    if (currentUrl) {
+      window.open(currentUrl, "_blank");
+    }
+  };
+
+  // Filter conversations
+  const visibleConversations = conversations
+    .filter((c) => !deletedConvIds.includes(c.id))
+    .filter((c) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      const matchName = c.otherParty.name.toLowerCase().includes(q);
+      const matchListing =
+        c.listing?.title.toLowerCase().includes(q) ||
+        c.listing?.city?.toLowerCase().includes(q);
+      return matchName || matchListing;
+    })
+    .sort((a, b) => {
+      const aPinned = pinnedConvIds.includes(a.id) ? 1 : 0;
+      const bPinned = pinnedConvIds.includes(b.id) ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+
+  const hasNoConversations = visibleConversations.length === 0;
+
   return (
-    // Fills the whole main screen directly (no top breadcrumbs)
-    <div className="flex h-full min-h-[500px] w-full flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Side: Chats Directory */}
-        <div className="flex w-full flex-col border-r border-zinc-200 md:w-80 lg:w-96 dark:border-zinc-800">
-          {/* Chats Header: Title + 3-dots Menu Button */}
-          <div className="space-y-3 border-b border-zinc-100 p-3.5 dark:border-zinc-800/80">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-                  Chats
-                </h2>
-                {totalUnread > 0 && (
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-bold text-white">
-                    {totalUnread}
-                  </span>
-                )}
-              </div>
-
-              {/* 3-Dots Action Button & Dropdown Menu */}
-              <div className="relative" ref={menuRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  title="Chat Options"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                    isMenuOpen
-                      ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                  }`}
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-
-                {/* Dropdown Menu: Select messages, Delete messages, Archive messages */}
-                {isMenuOpen && (
-                  <div className="dark:border-zinc-750 dark:bg-zinc-850 absolute top-9.5 right-0 z-50 w-48 overflow-hidden rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-xl backdrop-blur-md">
-                    <button
-                      type="button"
-                      onClick={handleToggleSelectMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-purple-950/30 dark:hover:text-purple-300"
-                    >
-                      <CheckSquare className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      <span>
-                        {isSelectionMode ? "Exit Selection" : "Select messages"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleDeleteMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      <span>Delete messages</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleArchiveMessages}
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-purple-950/30 dark:hover:text-purple-300"
-                    >
-                      <Archive className="h-4 w-4 text-amber-500" />
-                      <span>Archive messages</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Selection Mode Action Bar if active */}
-            {isSelectionMode && (
-              <div className="flex items-center justify-between rounded-xl bg-purple-50 px-3 py-2 text-xs font-bold text-purple-900 dark:bg-purple-950/40 dark:text-purple-200">
-                <span>{selectedConvIds.length} selected</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDeleteMessages}
-                    disabled={selectedConvIds.length === 0}
-                    className="text-rose-600 hover:underline disabled:opacity-40"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleArchiveMessages}
-                    disabled={selectedConvIds.length === 0}
-                    className="text-purple-700 hover:underline disabled:opacity-40 dark:text-purple-300"
-                  >
-                    Archive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSelectionMode(false);
-                      setSelectedConvIds([]);
-                    }}
-                    className="text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Pill Search Input: "Search Messenger" */}
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Messenger"
-                className="dark:focus:bg-zinc-850 h-9 w-full rounded-full border-0 bg-zinc-100 pr-3.5 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-              />
+    <div className="border-divider bg-surface flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-lg border">
+      {/* ── Left Column: Conversation List ──────────────────────────── */}
+      <div
+        className={`border-divider bg-surface flex min-h-0 w-full flex-col border-r lg:w-[clamp(15rem,25vw,19rem)] lg:shrink-0 ${
+          activeConvId || isNewThread ? "hidden lg:flex" : "flex"
+        }`}
+      >
+        {/* Header & Search */}
+        <div className="shrink-0 space-y-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                Messages
+              </h2>
+              {totalUnread > 0 && (
+                <span className="bg-primary text-primary-foreground flex h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
+                  {totalUnread}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Conversations Scrollable List */}
-          <div className="custom-scrollbar flex-1 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800/60">
-            {filtered.length === 0 ? (
-              <div className="p-6 text-center text-xs text-zinc-400">
-                No conversations found.
-              </div>
-            ) : (
-              filtered.map((c) => {
-                const isSelected = c.id === activeConvId;
-                const isChecked = selectedConvIds.includes(c.id);
-                const lastMsg = c.messages[c.messages.length - 1];
-                return (
-                  <div
-                    key={c.id}
-                    onClick={() => handleSelectConv(c.id)}
-                    className={`flex cursor-pointer items-start gap-3 p-3 transition-colors ${
-                      isSelected
-                        ? "bg-purple-50/70 dark:bg-purple-950/30"
-                        : "dark:hover:bg-zinc-850/60 hover:bg-zinc-50"
-                    }`}
-                  >
-                    {/* Checkbox in selection mode */}
-                    {isSelectionMode && (
-                      <div className="pt-2">
-                        <div
-                          className={`flex h-4 w-4 items-center justify-center rounded border ${
-                            isChecked
-                              ? "border-purple-600 bg-purple-600 text-white"
-                              : "border-zinc-300 dark:border-zinc-700"
-                          }`}
-                        >
-                          {isChecked && (
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="relative shrink-0">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold text-white shadow-2xs ${c.avatarColor}`}
-                      >
-                        {c.avatar}
-                      </div>
-                      <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-zinc-900" />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4
-                          className={`truncate text-xs ${
-                            isSelected
-                              ? "font-bold text-purple-950 dark:text-purple-200"
-                              : "font-semibold text-zinc-900 dark:text-zinc-100"
-                          }`}
-                        >
-                          {c.landlordName}
-                        </h4>
-                        <span className="text-[10px] text-zinc-400">
-                          {c.lastTime}
-                        </span>
-                      </div>
-
-                      <div className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {c.propertyTitle} ({c.room})
-                      </div>
-
-                      <p className="mt-0.5 line-clamp-1 text-xs text-zinc-600 dark:text-zinc-300">
-                        {lastMsg ? lastMsg.text : "No messages yet"}
-                      </p>
-                    </div>
-
-                    {c.unreadCount > 0 && (
-                      <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white">
-                        {c.unreadCount}
-                      </span>
-                    )}
-                  </div>
-                );
-              })
-            )}
+          <div className="relative">
+            <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search conversations..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 w-full rounded-xl border border-zinc-200 bg-white pr-3 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+            />
           </div>
         </div>
 
-        {/* Right Side: Active Chat Area */}
-        <div className="hidden flex-1 flex-col md:flex">
-          {/* Active Chat Header (Voice & Video removed, only Info icon kept) */}
-          <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-            {/* Left Header: Avatar, Landlord Name, Active status */}
-            <div className="flex items-center gap-3">
-              <div className="relative shrink-0">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white ${activeConv.avatarColor}`}
-                >
-                  {activeConv.avatar}
-                </div>
-                <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-zinc-900" />
-              </div>
-
+        {/* Conversation Items */}
+        <div className="flex-1 space-y-1 overflow-y-auto p-2">
+          {loadError ? (
+            <div
+              role="alert"
+              className="m-2 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {activeConv.landlordName}
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                    <ShieldCheck className="h-3 w-3" />
-                    Verified Landlord
-                  </span>
+                <p className="font-semibold">
+                  Couldn&apos;t load conversations
+                </p>
+                <p className="mt-0.5 text-rose-600 dark:text-rose-400">
+                  Please refresh the page to try again.
+                </p>
+              </div>
+            </div>
+          ) : hasNoConversations ? (
+            <div className="p-8 text-center">
+              <p className="text-xs font-medium text-zinc-400">
+                {searchQuery
+                  ? "No matching conversations."
+                  : "No conversations yet. Start a chat with a landlord from any listing!"}
+              </p>
+            </div>
+          ) : (
+            visibleConversations.map((conv) => {
+              const isSelected = conv.id === activeConvId && !isNewThread;
+              const isPinned = pinnedConvIds.includes(conv.id);
+
+              return (
+                <div
+                  key={conv.id}
+                  onClick={() => handleSelectConv(conv.id)}
+                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                  className={`group relative flex cursor-pointer items-start gap-[9px] rounded-[9px] px-2 py-[11px] transition-colors ${
+                    isSelected ? "bg-accent" : "hover:bg-subtle"
+                  }`}
+                >
+                  {/* Avatar */}
+                  <div className="relative shrink-0">
+                    <div
+                      className={`text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750] ${
+                        isSelected ? "bg-surface" : "bg-accent"
+                      }`}
+                    >
+                      {getAvatarInitials(conv.otherParty.name)}
+                    </div>
+                    {conv.unreadCount > 0 && (
+                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[0.72rem] font-[750]">
+                        {conv.unreadCount}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Info */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                          {conv.otherParty.name}
+                        </span>
+                        {isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
+                        )}
+                      </div>
+                      {conv.lastMessageTime && (
+                        <span
+                          suppressHydrationWarning
+                          className="shrink-0 text-[10px] text-zinc-400"
+                        >
+                          {formatRelativeTime(conv.lastMessageTime)}
+                        </span>
+                      )}
+                    </div>
+
+                    {conv.listing && (
+                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                        <Building className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{conv.listing.title}</span>
+                      </p>
+                    )}
+
+                    <p
+                      className={`truncate text-xs ${
+                        conv.unreadCount > 0
+                          ? "font-bold text-zinc-900 dark:text-zinc-100"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {conv.lastMessage || "No messages yet"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>Active now</span>
-                  <span className="text-zinc-300 dark:text-zinc-600">•</span>
-                  <span>{activeConv.propertyTitle}</span>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* ── Right Column: Chat Thread ────────────────────────────────── */}
+      <div
+        className={`bg-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
+          !activeConvId && !isNewThread ? "hidden lg:flex" : "flex"
+        }`}
+      >
+        {isNewThread && newThreadListing ? (
+          /* New Thread Composer */
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setNewThreadListing(null)}
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
+                  {getAvatarInitials(newThreadListing.landlord.name)}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {newThreadListing.landlord.name}
+                  </h3>
+                  <p className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                    Inquiring about {newThreadListing.title}
+                  </p>
                 </div>
               </div>
             </div>
 
-            {/* Right Header: Info Icon Only */}
-            <div className="flex items-center gap-1">
+            {/* Listing Context Pill */}
+            <div className="shrink-0 border-b border-zinc-100 bg-purple-50/50 p-4 dark:border-zinc-800 dark:bg-purple-950/10">
+              <div className="flex items-center gap-3 rounded-2xl border border-purple-200/60 bg-white p-3 shadow-2xs dark:border-purple-900/40 dark:bg-zinc-900">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
+                  <Building className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h4 className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    {newThreadListing.title}
+                  </h4>
+                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {newThreadListing.address}
+                  </p>
+                  <p className="text-xs font-bold text-purple-600 dark:text-purple-400">
+                    ₱{newThreadListing.monthlyRent.toLocaleString()}/month
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Empty Chat Space */}
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto p-8 text-center">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
+                <ShieldCheck className="h-7 w-7" />
+              </div>
+              <h4 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                Start Conversation
+              </h4>
+              <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
+                Ask the landlord about room availability, amenities, house
+                rules, or schedule a visit.
+              </p>
+            </div>
+
+            {/* Message Input Form */}
+            <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
+              <form
+                onSubmit={handleSendMessage}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Type your message..."
+                  disabled={isSending}
+                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputText.trim() || isSending}
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : activeConv ? (
+          /* Active Thread */
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveConvId(null)}
+                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
+                  {getAvatarInitials(activeConv.otherParty.name)}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {activeConv.otherParty.name}
+                  </h3>
+                  {activeConv.listing ? (
+                    <p className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                      {activeConv.listing.title}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-medium text-zinc-400">
+                      Listing no longer available
+                    </p>
+                  )}
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setIsInfoOpen(!isInfoOpen)}
-                title="Conversation Information"
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                className={`rounded-lg p-2 transition-colors ${
                   isInfoOpen
-                    ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                    : "text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40"
+                    ? "bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
+                    : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 }`}
+                title="Conversation details"
               >
                 <Info className="h-5 w-5" />
               </button>
             </div>
-          </div>
 
-          {/* Sub-Header: Pinned Banner */}
-          <div className="dark:bg-zinc-850/70 border-b border-zinc-200 bg-zinc-50 px-5 py-2 transition-colors dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsPinnedExpanded(!isPinnedExpanded)}
-              className="flex w-full items-center justify-between text-left text-xs"
-            >
-              <div className="flex items-center gap-2 overflow-hidden text-zinc-700 dark:text-zinc-300">
-                <Pin className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {activeConv.propertyTitle}
-                </span>
-                <span className="text-zinc-400">•</span>
-                <span className="truncate text-zinc-500 dark:text-zinc-400">
-                  {activeConv.room} — {activeConv.monthlyRent}
-                </span>
-              </div>
-              <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 ${
-                  isPinnedExpanded ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {/* Expandable Pinned Details */}
-            {isPinnedExpanded && (
-              <div className="dark:border-zinc-750 mt-2.5 rounded-xl border border-zinc-200 bg-white p-3 text-xs shadow-2xs dark:bg-zinc-800">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                      {activeConv.propertyTitle}
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Unit: {activeConv.room} • Monthly Rate:{" "}
-                      {activeConv.monthlyRent}
-                    </div>
-                  </div>
-                  {activeConv.viewingSlot && (
-                    <div className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
-                      <CalendarCheck className="h-3.5 w-3.5" />
-                      <span>{activeConv.viewingSlot}</span>
-                    </div>
-                  )}
+            {/* Notice Banner */}
+            {displayNotice && (
+              <div className="flex shrink-0 items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{displayNotice}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  className="hover:opacity-75"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             )}
-          </div>
 
-          {/* Chat Stream & Optional Info Drawer */}
-          <div className="relative flex flex-1 overflow-hidden">
-            {/* Messages Stream */}
-            <div className="custom-scrollbar flex-1 space-y-3.5 overflow-y-auto p-5">
-              {activeConv.messages.map((m) => {
-                const isMe = m.sender === "renter";
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
-                  >
-                    <div
-                      className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed shadow-2xs ${
-                        isMe
-                          ? "rounded-br-xs bg-[#6C5CE7] text-white"
-                          : "rounded-bl-xs bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
-                      }`}
-                    >
-                      {m.text}
-                    </div>
-                    <div className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-400">
-                      <span>{m.time}</span>
-                      {isMe && (
-                        <CheckCheck className="h-3 w-3 text-purple-500" />
-                      )}
-                    </div>
+            {/* Chat Body & Messages */}
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              <div
+                ref={messagesListRef}
+                className="bg-background flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-[18px] max-[530px]:px-2.5 max-[530px]:py-[13px]"
+              >
+                {activeConv.messages.length === 0 ? (
+                  <div className="text-muted-foreground m-auto text-center text-xs">
+                    No messages in this conversation yet.
                   </div>
-                );
-              })}
+                ) : (
+                  activeConv.messages.map((m) => {
+                    const isMe = m.isMe;
+
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex flex-col ${
+                          isMe ? "items-end" : "items-start"
+                        }`}
+                      >
+                        <div
+                          className={`max-w-[min(85%,52ch)] border px-3 py-[9px] text-[0.9rem] leading-snug wrap-anywhere ${
+                            isMe
+                              ? "bg-accent text-foreground rounded-[10px_10px_3px_10px] border-transparent"
+                              : "border-divider bg-surface text-foreground rounded-[10px_10px_10px_3px]"
+                          } ${m.failed ? "border-error-text opacity-70" : ""}`}
+                        >
+                          {/* Attachment rendering */}
+                          {m.fileUrl ? (
+                            isImageAttachment(m.fileName) ? (
+                              <div className={m.content ? "mb-2" : ""}>
+                                <a
+                                  href={m.fileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) =>
+                                    handleOpenAttachment(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                    )
+                                  }
+                                  className="relative block overflow-hidden rounded-xl border border-black/10 bg-black/5 hover:opacity-90 dark:border-white/10 dark:bg-white/5"
+                                >
+                                  <Image
+                                    src={m.fileUrl}
+                                    alt={m.fileName || "Chat photo"}
+                                    width={320}
+                                    height={240}
+                                    unoptimized
+                                    onError={() =>
+                                      handleImageError(m.id, m.storagePath)
+                                    }
+                                    className="max-h-60 w-auto rounded-xl object-contain"
+                                  />
+                                </a>
+                              </div>
+                            ) : (
+                              <div className={m.content ? "mb-2" : ""}>
+                                <a
+                                  href={m.fileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={m.fileName || "document"}
+                                  onClick={(e) =>
+                                    handleOpenAttachment(
+                                      e,
+                                      m.storagePath,
+                                      m.fileUrl,
+                                    )
+                                  }
+                                  className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${
+                                    isMe
+                                      ? "bg-purple-700/70 text-white hover:bg-purple-700"
+                                      : "bg-zinc-200/80 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-700/60 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                                  }`}
+                                >
+                                  <FileText className="h-6 w-6 shrink-0 text-red-400" />
+                                  <div className="min-w-0 flex-1 truncate text-left">
+                                    <p className="truncate text-xs font-semibold">
+                                      {m.fileName || "Document"}
+                                    </p>
+                                    <p className="text-[10px] opacity-75">
+                                      {getAttachmentLabel(m.fileName)}
+                                    </p>
+                                  </div>
+                                  <Download className="h-4 w-4 shrink-0 opacity-75" />
+                                </a>
+                              </div>
+                            )
+                          ) : m.storagePath ? (
+                            <div
+                              className={`flex items-center gap-2 text-xs italic ${
+                                m.content ? "mb-2" : ""
+                              }`}
+                            >
+                              <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {m.fileName || "Attachment"}
+                              </span>
+                            </div>
+                          ) : null}
+
+                          {m.content && <div>{m.content}</div>}
+                        </div>
+
+                        {/* Timestamp & Delivery State */}
+                        <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-zinc-400">
+                          <span suppressHydrationWarning>
+                            {formatMessageTime(m.createdAt)}
+                          </span>
+                          {isMe && !m.failed && (
+                            <CheckCheck
+                              className={`h-3 w-3 ${
+                                m.readAt
+                                  ? "text-purple-600 dark:text-purple-400"
+                                  : "text-zinc-400"
+                              }`}
+                            />
+                          )}
+                          {m.failed && (
+                            <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                              <span>Not sent</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRetryMessage(m)}
+                                className="inline-flex items-center gap-0.5 hover:underline"
+                              >
+                                <RotateCcw className="h-2.5 w-2.5" />
+                                Retry
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Right Info Drawer */}
+              {isInfoOpen && (
+                <div className="absolute inset-0 z-10 w-full space-y-4 overflow-y-auto bg-white p-4 xl:static xl:z-auto xl:w-72 xl:shrink-0 xl:border-l xl:border-zinc-200 dark:bg-zinc-900 xl:dark:border-zinc-800">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
+                    <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
+                      Details
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setIsInfoOpen(false)}
+                      className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="text-center">
+                    <div className="bg-primary text-primary-foreground mx-auto flex h-14 w-14 items-center justify-center rounded-full text-base font-bold shadow-xs">
+                      {getAvatarInitials(activeConv.otherParty.name)}
+                    </div>
+                    <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                      {activeConv.otherParty.name}
+                    </h5>
+                    <p className="text-xs text-zinc-400">Landlord</p>
+                  </div>
+
+                  {activeConv.listing && (
+                    <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-800/40">
+                      <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                        Listing Info
+                      </p>
+                      <h6 className="mt-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        {activeConv.listing.title}
+                      </h6>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {activeConv.listing.address}
+                      </p>
+                      <p className="mt-1 text-xs font-bold text-purple-600 dark:text-purple-400">
+                        ₱{activeConv.listing.monthlyRent.toLocaleString()}/month
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="space-y-1 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePin(activeConv.id)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      <Pin className="h-4 w-4" />
+                      {pinnedConvIds.includes(activeConv.id)
+                        ? "Unpin Conversation"
+                        : "Pin to Top"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteClick(activeConv)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete Chat
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Right Side Info Drawer (Toggled by Info icon) */}
-            {isInfoOpen && (
-              <div className="w-72 shrink-0 space-y-4 overflow-y-auto border-l border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
-                  <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
-                    Property & Landlord Info
-                  </h4>
+            {/* Input Form */}
+            <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
+              {/* Attachment Preview */}
+              {selectedFile && (
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    {filePreviewUrl ? (
+                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-purple-200 dark:border-purple-800">
+                        <Image
+                          src={filePreviewUrl}
+                          alt="Preview"
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <FileText className="h-5 w-5 shrink-0 text-red-500" />
+                    )}
+                    <div className="min-w-0 flex-1 truncate">
+                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      </p>
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setIsInfoOpen(false)}
-                    className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    onClick={handleRemoveFile}
+                    className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
+                    title="Remove attachment"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-
-                <div className="text-center">
-                  <div
-                    className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full text-base font-bold text-white shadow-xs ${activeConv.avatarColor}`}
-                  >
-                    {activeConv.avatar}
-                  </div>
-                  <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {activeConv.landlordName}
-                  </h5>
-                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    Verified Landlord
-                  </p>
+              )}
+              {fileError && (
+                <div className="mb-2 text-xs text-rose-600 dark:text-rose-400">
+                  {fileError}
                 </div>
-
-                <div className="dark:bg-zinc-850 space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800">
-                  <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    Listing Details
-                  </div>
-                  <div className="text-zinc-600 dark:text-zinc-300">
-                    {activeConv.propertyTitle}
-                  </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {activeConv.room}
-                  </div>
-                  <div className="font-bold text-purple-700 dark:text-purple-400">
-                    {activeConv.monthlyRent}
-                  </div>
-                </div>
-
-                {activeConv.viewingSlot && (
-                  <div className="space-y-1 rounded-xl border border-purple-100 bg-purple-50/70 p-3 text-xs dark:border-purple-900/40 dark:bg-purple-950/30">
-                    <div className="flex items-center gap-1.5 font-bold text-purple-900 dark:text-purple-200">
-                      <CalendarCheck className="h-3.5 w-3.5 text-purple-600" />
-                      <span>Viewing Appointment</span>
-                    </div>
-                    <div className="text-[11px] text-purple-700 dark:text-purple-300">
-                      {activeConv.viewingSlot}
-                    </div>
-                  </div>
-                )}
+              )}
+              <form
+                onSubmit={handleSendMessage}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelect}
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isSending}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  title="Attach photo or PDF document"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder={
+                    selectedFile
+                      ? "Add a caption (optional)..."
+                      : "Type your message..."
+                  }
+                  disabled={isSending}
+                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                />
+                <button
+                  type="submit"
+                  disabled={(!inputText.trim() && !selectedFile) || isSending}
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          /* Empty State */
+          <div className="m-auto p-8 text-center">
+            {loadError ? (
+              <div
+                role="alert"
+                className="mx-auto max-w-sm rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+              >
+                <AlertCircle className="mx-auto mb-2 h-6 w-6 text-rose-600 dark:text-rose-400" />
+                <p className="font-semibold">
+                  Couldn&apos;t load conversations
+                </p>
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  Please refresh the page to try again.
+                </p>
               </div>
+            ) : (
+              <>
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
+                  <Building className="h-7 w-7" />
+                </div>
+                <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Select a Conversation
+                </h3>
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  Choose a chat from the left or inquire from a listing to
+                  start.
+                </p>
+              </>
             )}
           </div>
+        )}
+      </div>
 
-          {/* Message Input Footer (Messenger Style) */}
-          <form
-            onSubmit={handleSendMessage}
-            className="flex items-center gap-2 border-t border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
+      {/* ── Context Menu ────────────────────────────────────────────── */}
+      {contextMenu && (
+        <div
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          className="fixed z-50 w-44 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <button
+            type="button"
+            onClick={() => handleTogglePin(contextMenu.convId)}
+            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
           >
-            {/* Attachment Icons */}
-            <div className="flex items-center gap-1 text-zinc-400">
+            <Pin className="h-3.5 w-3.5" />
+            {pinnedConvIds.includes(contextMenu.convId)
+              ? "Unpin"
+              : "Pin to top"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const conv = conversations.find(
+                (c) => c.id === contextMenu.convId,
+              );
+              if (conv) handleDeleteClick(conv);
+            }}
+            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete chat
+          </button>
+        </div>
+      )}
+
+      {/* ── Delete Confirmation Modal ─────────────────────────────────── */}
+      {deleteModalConv && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
+              Delete Chat
+            </h3>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              Are you sure you want to delete this chat with{" "}
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {deleteModalConv.otherParty.name}
+              </span>
+              ? This will remove the conversation from your inbox on this
+              browser.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
-                title="Attach file"
-                className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                onClick={() => setDeleteModalConv(null)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
-                <Paperclip className="h-4 w-4" />
+                Cancel
               </button>
               <button
                 type="button"
-                title="Send photo"
-                className="rounded-full p-1.5 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                onClick={handleConfirmDelete}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
               >
-                <ImageIcon className="h-4 w-4" />
+                Delete
               </button>
             </div>
-
-            {/* Message Text Input */}
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Aa"
-              className="dark:focus:bg-zinc-850 h-9 flex-1 rounded-full border-0 bg-zinc-100 px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-            />
-
-            {/* Emoji & Send Buttons */}
-            <button
-              type="button"
-              title="Emoji"
-              className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-            >
-              <Smile className="h-4 w-4" />
-            </button>
-
-            <button
-              type="submit"
-              disabled={!inputText.trim()}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs transition-colors hover:bg-purple-700 disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

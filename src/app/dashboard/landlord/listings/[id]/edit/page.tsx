@@ -8,14 +8,21 @@ import {
   lookupListing,
   MISSING_LISTING_REDIRECT_PATH,
 } from "@/lib/listing-lookup";
-import { listingRowToFormValues } from "@/lib/validations/listing";
+import {
+  listingRowToFormValues,
+  parseListingVisibility,
+} from "@/lib/validations/listing";
+import type { Listing } from "@/types/listing";
 
 export default async function EditListingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ notice?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { notice }] = await Promise.all([params, searchParams]);
+  const showCompleteToPublishNote = notice === "complete-to-publish";
   const supabase = await createClient();
 
   const {
@@ -29,7 +36,7 @@ export default async function EditListingPage({
   // Fetch existing listing from database for editing. maybeSingle, not
   // single: "no such listing" is no row, not an error, so it can't be
   // mixed up with a query that failed (#244).
-  const lookup = lookupListing(
+  const lookup = lookupListing<Listing>(
     await supabase
       .from("listings")
       .select("*")
@@ -49,19 +56,19 @@ export default async function EditListingPage({
   if (lookup.kind === "failed") {
     console.error("Error fetching listing:", lookup.error);
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="space-y-4">
         <Link
           href="/dashboard/landlord"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-[0.83rem] font-semibold hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to my listings
         </Link>
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="bg-danger-bg text-danger flex items-start gap-2.5 rounded-lg px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>{LISTING_LOAD_ERROR_MESSAGE}</p>
         </div>
       </div>
@@ -78,12 +85,28 @@ export default async function EditListingPage({
   // (null becomes undefined), so a listing with 0 available rooms opens
   // with 0. The form fills in its own defaults for empty columns (#231).
   return (
-    <LandlordListingForm
-      listingId={id}
-      isEditing={true}
-      initialValues={listingRowToFormValues(lookup.listing)}
-      defaultContactName={profile?.full_name ?? undefined}
-      defaultContactPhone={profile?.contact_number ?? undefined}
-    />
+    <div className="space-y-4">
+      {showCompleteToPublishNote && (
+        <div
+          role="status"
+          className="bg-warn-bg text-warn flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-sm"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            This draft needs all required details (such as city, photos, and map
+            pin) before it can be published. Complete the form and click Preview
+            listing to publish.
+          </p>
+        </div>
+      )}
+      <LandlordListingForm
+        listingId={id}
+        isEditing={true}
+        initialVisibility={parseListingVisibility(lookup.listing.visibility)}
+        initialValues={listingRowToFormValues(lookup.listing)}
+        defaultContactName={profile?.full_name ?? undefined}
+        defaultContactPhone={profile?.contact_number ?? undefined}
+      />
+    </div>
   );
 }

@@ -52,10 +52,10 @@ export interface MapPinItem {
   /** How far it is from the search point, or null when there's no point. */
   distanceKm: number | null;
   /**
-   * The listing's page for this visitor. Left out for guests: their View
-   * button opens the sign-up prompt instead (onViewDetails, #86).
+   * The listing's page for this visitor, guests included (#333; their View
+   * button used to open a sign-up prompt instead, #86).
    */
-  href?: string;
+  href: string;
 }
 
 interface ListingsMapProps {
@@ -69,8 +69,6 @@ interface ListingsMapProps {
    */
   onSearchCenterChange: (center: SearchCenter | null) => void;
   onRadiusChange: (radiusKm: SearchRadiusKm) => void;
-  /** A guest's View button: opens the sign-up prompt for that listing. */
-  onViewDetails?: (id: string) => void;
   onToggleView?: () => void;
   /**
    * Why the map has no pins, or null when it has some. It comes from
@@ -92,7 +90,7 @@ interface ListingsMapProps {
 const DEFAULT_CENTER: [number, number] = [10.3157, 123.8854];
 
 // The purple of the search point and its circle.
-const SEARCH_COLOR = "#7c3aed";
+const SEARCH_COLOR = "#5f3e87";
 
 // Leaflet redraws a pin whenever it gets a different icon object, so each
 // price, plain or highlighted, gets one icon, made the first time it's
@@ -117,18 +115,21 @@ function priceMarkerIcon(price: number, highlighted: boolean): L.DivIcon {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 4px 8px;
-        background-color: ${highlighted ? "#4c1d95" : "#6c5ce7"};
-        color: white;
-        font-family: ui-sans-serif, system-ui, sans-serif;
-        font-size: 11px;
-        font-weight: 800;
+        min-height: 32px;
+        min-width: 44px;
+        padding: 3px 8px;
+        background-color: ${highlighted ? "#ddf398" : "#28203a"};
+        color: ${highlighted ? "#242d17" : "#fff9ff"};
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        font-size: 12px;
+        font-weight: 750;
+        font-variant-numeric: tabular-nums;
         border-radius: 9999px;
-        border: 2px solid white;
-        box-shadow: 0 4px 12px rgba(108, 92, 231, 0.45);
+        border: 1px solid #28203a;
+        box-shadow: 0 2px 5px rgba(19, 14, 28, 0.32);
         cursor: pointer;
         white-space: nowrap;
-        transform: translate(-50%, -50%) scale(${highlighted ? 1.15 : 1});
+        transform: translate(-50%, -50%) scale(${highlighted ? 1.08 : 1});
       ">
         ${formatted}
       </div>
@@ -290,7 +291,6 @@ export default function ListingsMap({
   radiusKm,
   onSearchCenterChange,
   onRadiusChange,
-  onViewDetails,
   onToggleView,
   emptyMessage,
   searchKey,
@@ -489,24 +489,13 @@ export default function ListingsMap({
                       <span className="text-xs font-extrabold text-purple-700 dark:text-purple-400">
                         ₱{listing.monthlyRent.toLocaleString("en-PH")} / mo
                       </span>
-                      {listing.href ? (
-                        <Link
-                          href={listing.href}
-                          className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
-                        >
-                          <Eye className="h-3 w-3 !text-white text-white" />
-                          <span className="!text-white text-white">View</span>
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onViewDetails?.(listing.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[10px] font-bold !text-white text-white shadow-xs hover:bg-purple-700"
-                        >
-                          <Eye className="h-3 w-3 !text-white text-white" />
-                          <span className="!text-white text-white">View</span>
-                        </button>
-                      )}
+                      <Link
+                        href={listing.href}
+                        className="bg-primary !text-primary-foreground hover:bg-primary-hover inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold shadow-xs"
+                      >
+                        <Eye aria-hidden="true" className="h-3 w-3" />
+                        <span>View</span>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -538,7 +527,7 @@ export default function ListingsMap({
                     onClick={() => onRadiusChange(radius)}
                     className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
                       radius === radiusKm
-                        ? "bg-purple-600 text-white shadow-xs"
+                        ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-zinc-600 hover:text-purple-700 dark:text-zinc-300 dark:hover:text-purple-300"
                     }`}
                   >
@@ -602,7 +591,7 @@ export default function ListingsMap({
                   <button
                     type="button"
                     onClick={() => onRadiusChange(LARGEST_SEARCH_RADIUS_KM)}
-                    className="cursor-pointer rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                   >
                     Try {formatRadius(LARGEST_SEARCH_RADIUS_KM)}
                   </button>
@@ -629,7 +618,7 @@ export default function ListingsMap({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset filters
@@ -639,7 +628,7 @@ export default function ListingsMap({
                 <button
                   type="button"
                   onClick={onToggleView}
-                  className="cursor-pointer rounded-lg bg-purple-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors"
                 >
                   Show the list
                 </button>

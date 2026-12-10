@@ -6,7 +6,6 @@ import MissingListingNote from "@/components/MissingListingNote";
 import { MISSING_LISTING_NOTICE } from "@/lib/listing-lookup";
 import { loadBrowsableListings } from "@/lib/public-listings";
 import type { ListingPreview } from "@/types/listing";
-import { parseListingFilterParams } from "@/lib/validations/listing-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +16,9 @@ interface RenterDashboardPageProps {
 export default async function RenterDashboardPage({
   searchParams,
 }: RenterDashboardPageProps) {
+  // PublicListingsView reads the search and filters from the URL itself
+  // (#347), so only the notice is read here.
   const resolvedParams = await searchParams;
-  const initialFilters = parseListingFilterParams(resolvedParams);
   // A listing page whose listing is gone sends the renter here with
   // ?notice=listing-not-found (#309).
   const showMissingListingNote =
@@ -76,10 +76,8 @@ export default async function RenterDashboardPage({
       )}
       <PublicListingsView
         listings={listings}
-        initialFilters={initialFilters}
         favoritedIds={favoritedIds}
         userRole="renter"
-        isAuthenticated={Boolean(user)}
         variant="dashboard"
       />
     </>

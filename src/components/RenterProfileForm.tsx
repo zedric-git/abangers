@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Home,
   Loader2,
   Phone,
-  Save,
   User,
 } from "lucide-react";
 import PhMobileNumberInput from "@/components/PhMobileNumberInput";
@@ -36,8 +36,8 @@ import {
 interface RenterProfileFormProps {
   /**
    * "setup" renders the standalone card for onboarding (/renter/profile-setup).
-   * "edit" renders inside the dashboard (/dashboard/renter/profile) with breadcrumbs,
-   * standard card styling, error protection against null wipes, and inline success notices.
+   * "edit" renders inside the dashboard (/dashboard/renter/profile) with
+   * error protection against null wipes and inline success notices.
    */
   mode?: "setup" | "edit";
 }
@@ -219,13 +219,6 @@ export default function RenterProfileForm({
     return (
       <div className="space-y-4">
         <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            <span>Renter</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Profile
-            </span>
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
             Renter Profile
           </h1>
@@ -254,7 +247,7 @@ export default function RenterProfileForm({
                   setLoadError(null);
                   setRetryKey((k) => k + 1);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-800 dark:bg-purple-600 dark:hover:bg-purple-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-xs transition-colors"
               >
                 Retry Loading
               </button>
@@ -265,62 +258,82 @@ export default function RenterProfileForm({
     );
   }
 
-  // Dashboard Edit View (PM note #3: drops onboarding layout, uses dashboard page card)
+  // Dashboard Edit View (matches prototypes/renter/workflows.css .wf-profile)
   if (isEdit) {
+    const displayName = fullName.trim() || "Renter account";
+    const initials =
+      displayName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() ?? "")
+        .join("") || "R";
+
     return (
-      <div className="w-full space-y-4">
-        {/* Header */}
-        <div>
-          <div className="mb-0.5 flex items-center gap-1.5 text-xs text-zinc-400 dark:text-zinc-500">
-            <span>Renter</span>
-            <span>/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Profile
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Renter Profile
-          </h1>
-          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-            Manage your personal details, contact number, and rental profile
-            preferences.
-          </p>
-        </div>
+      <div className="grid max-w-[800px] gap-4">
+        <h1 className="sr-only">Profile</h1>
 
         {/* Alerts */}
         {error && (
-          <div className="rounded-xl border border-red-100 bg-red-50 p-3.5 text-sm text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400">
+          <div
+            role="alert"
+            className="border-divider bg-error-bg text-error-text rounded-xl border p-3.5 text-sm"
+          >
             {error}
           </div>
         )}
         {success && (
-          <div className="flex items-center gap-2 rounded-xl border border-green-100 bg-green-50 p-3.5 text-sm font-medium text-green-700 dark:border-green-900/30 dark:bg-green-950/30 dark:text-green-400">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div
+            role="status"
+            className="border-divider bg-good-bg text-good flex items-center gap-2 rounded-xl border p-3.5 text-sm font-medium"
+          >
+            <CheckCircle2 className="size-4 shrink-0" />
             {success}
           </div>
         )}
 
-        {/* Form Container */}
+        {/* Identity Card (.wf-profile-id) */}
+        <section
+          aria-label="Renter account"
+          className="border-divider bg-surface flex items-center gap-3.5 rounded-xl border px-5 py-[18px] max-[530px]:p-[15px]"
+        >
+          <span
+            aria-hidden="true"
+            className="bg-accent text-accent-foreground grid size-[49px] shrink-0 place-items-center rounded-full text-[0.96rem] font-[750]"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold wrap-anywhere">{displayName}</h2>
+            <p className="text-muted-foreground mt-[3px] text-[0.86rem]">
+              Renter account
+            </p>
+          </div>
+        </section>
+
+        {/* Form Card (.wf-profile-form) */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface overflow-hidden rounded-xl border"
         >
-          {/* Account Information Section */}
-          <div className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              <User className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+          {/* Personal Information Section */}
+          <section className="grid gap-[13px] px-5 py-[19px] max-[530px]:p-[15px]">
+            <h2 className="flex items-center gap-2 text-[1.02rem] font-bold">
+              <User
+                className="text-accent-foreground size-[17px]"
+                aria-hidden="true"
+              />
               Personal Information
             </h2>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-[13px] max-[530px]:grid-cols-1">
               {/* Full Name */}
-              <div className="space-y-1">
+              <div className="grid min-w-0 content-start gap-1">
                 <label
                   htmlFor="full_name"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                  className="text-foreground text-[0.8125rem] font-semibold"
                 >
-                  Full Name <span className="text-red-500">*</span>
+                  Full name
                 </label>
                 <input
                   id="full_name"
@@ -338,52 +351,47 @@ export default function RenterProfileForm({
                       });
                     }
                   }}
-                  className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-100 dark:placeholder-zinc-500 dark:focus:border-purple-500 dark:focus:bg-zinc-800"
+                  className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2"
                 />
                 {fieldErrors.full_name && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
+                  <p className="text-error-text text-xs">
                     {fieldErrors.full_name}
                   </p>
                 )}
               </div>
 
               {/* Email (Read-only) */}
-              <div className="space-y-1">
+              <div className="grid min-w-0 content-start gap-1">
                 <label
                   htmlFor="email"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                  className="text-foreground text-[0.8125rem] font-semibold"
                 >
-                  Email Address
+                  Email address
                 </label>
                 <input
                   id="email"
                   type="email"
                   readOnly
                   disabled
+                  aria-describedby="renter-email-help"
                   value={email}
-                  className="h-10 w-full cursor-not-allowed rounded-xl border border-zinc-200 bg-zinc-100/70 px-3.5 text-sm font-medium text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/40 dark:text-zinc-400"
+                  className="border-divider bg-subtle text-muted-foreground min-h-10 w-full cursor-not-allowed rounded-lg border px-2.5 py-2 text-sm"
                 />
+                <small
+                  id="renter-email-help"
+                  className="text-muted-foreground text-xs"
+                >
+                  Email is linked to this account.
+                </small>
               </div>
-            </div>
-          </div>
 
-          <div className="border-t border-zinc-100 dark:border-zinc-800" />
-
-          {/* Contact & Preferences Section */}
-          <div className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              <Phone className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-              Contact & Preferences
-            </h2>
-
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {/* Gender */}
-              <div className="space-y-1">
+              <div className="grid min-w-0 content-start gap-1">
                 <label
                   htmlFor="gender"
-                  className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+                  className="text-foreground text-[0.8125rem] font-semibold"
                 >
-                  Gender <span className="text-red-500">*</span>
+                  Gender
                 </label>
                 <Select
                   value={gender || undefined}
@@ -400,9 +408,9 @@ export default function RenterProfileForm({
                 >
                   <SelectTrigger
                     id="gender"
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 text-sm text-zinc-900 transition-colors focus-visible:border-purple-600 focus-visible:ring-1 focus-visible:ring-purple-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-100 dark:focus-visible:border-purple-500"
+                    className="border-divider bg-background text-foreground min-h-10 w-full rounded-lg border px-2.5 text-sm"
                   >
-                    <SelectValue placeholder="Select gender" />
+                    <SelectValue placeholder="Choose gender" />
                   </SelectTrigger>
                   <SelectContent>
                     {GENDERS.map((g) => (
@@ -413,25 +421,70 @@ export default function RenterProfileForm({
                   </SelectContent>
                 </Select>
                 {fieldErrors.gender && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
+                  <p className="text-error-text text-xs">
                     {fieldErrors.gender}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Contact & Preferences Section */}
+          <section className="border-divider grid gap-[13px] border-t px-5 py-[19px] max-[530px]:p-[15px]">
+            <h2 className="flex items-center gap-2 text-[1.02rem] font-bold">
+              <Phone
+                className="text-accent-foreground size-[17px]"
+                aria-hidden="true"
+              />
+              Contact &amp; Preferences
+            </h2>
+
+            <div className="grid grid-cols-2 gap-[13px] max-[530px]:grid-cols-1">
+              {/* Mobile Number */}
+              <div className="grid min-w-0 content-start gap-1">
+                <label
+                  htmlFor="contact_number"
+                  className="text-foreground text-[0.8125rem] font-semibold"
+                >
+                  Mobile number{" "}
+                  <small className="text-muted-foreground ml-0.5 text-xs font-medium">
+                    Optional
+                  </small>
+                </label>
+                <PhMobileNumberInput
+                  id="contact_number"
+                  value={contactNumber}
+                  onChange={(val) => {
+                    setContactNumber(val);
+                    if (fieldErrors.contact_number) {
+                      setFieldErrors((prev) => {
+                        const next = { ...prev };
+                        delete next.contact_number;
+                        return next;
+                      });
+                    }
+                  }}
+                  required={false}
+                  className="min-h-10"
+                />
+                {fieldErrors.contact_number && (
+                  <p className="text-error-text text-xs">
+                    {fieldErrors.contact_number}
                   </p>
                 )}
               </div>
 
               {/* Student / Worker Status */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="occupation_status"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                  >
-                    Student / Worker Status
-                  </label>
-                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+              <div className="grid min-w-0 content-start gap-1">
+                <label
+                  htmlFor="occupation_status"
+                  className="text-foreground text-[0.8125rem] font-semibold"
+                >
+                  Student / worker status{" "}
+                  <small className="text-muted-foreground ml-0.5 text-xs font-medium">
                     Optional
-                  </span>
-                </div>
+                  </small>
+                </label>
                 <Select
                   value={occupationStatus || "none"}
                   onValueChange={(val) => {
@@ -449,14 +502,12 @@ export default function RenterProfileForm({
                 >
                   <SelectTrigger
                     id="occupation_status"
-                    className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 text-sm text-zinc-900 transition-colors focus-visible:border-purple-600 focus-visible:ring-1 focus-visible:ring-purple-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-100 dark:focus-visible:border-purple-500"
+                    className="border-divider bg-background text-foreground min-h-10 w-full rounded-lg border px-2.5 text-sm"
                   >
-                    <SelectValue placeholder="Select status (optional)" />
+                    <SelectValue placeholder="Choose status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">
-                      Select status (optional)
-                    </SelectItem>
+                    <SelectItem value="none">Choose status</SelectItem>
                     {OCCUPATION_STATUSES.map((status) => (
                       <SelectItem key={status} value={status}>
                         {status}
@@ -465,70 +516,34 @@ export default function RenterProfileForm({
                   </SelectContent>
                 </Select>
                 {fieldErrors.occupation_status && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
+                  <p className="text-error-text text-xs">
                     {fieldErrors.occupation_status}
                   </p>
                 )}
               </div>
-
-              {/* Contact Number (Span 2) */}
-              <div className="space-y-1 sm:col-span-2">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="contact_number"
-                    className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                  >
-                    Contact Number
-                  </label>
-                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                    Optional
-                  </span>
-                </div>
-                <PhMobileNumberInput
-                  id="contact_number"
-                  value={contactNumber}
-                  onChange={(val) => {
-                    setContactNumber(val);
-                    if (fieldErrors.contact_number) {
-                      setFieldErrors((prev) => {
-                        const next = { ...prev };
-                        delete next.contact_number;
-                        return next;
-                      });
-                    }
-                  }}
-                  required={false}
-                  className="h-10"
-                />
-                {fieldErrors.contact_number && (
-                  <p className="text-xs text-red-600 dark:text-red-400">
-                    {fieldErrors.contact_number}
-                  </p>
-                )}
-              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Action Button */}
-          <div className="flex items-center justify-end gap-3 border-t border-zinc-100 pt-3.5 dark:border-zinc-800">
+          {/* Footer */}
+          <footer className="border-divider flex justify-end border-t px-5 py-[13px] max-[530px]:px-[15px] max-[530px]:py-3">
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-10 items-center justify-center gap-2 rounded-xl bg-purple-700 px-6 text-sm font-semibold text-white shadow-xs transition-all hover:bg-purple-800 active:scale-[0.99] disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+              className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-55"
             >
               {submitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                   Saving Changes...
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4" />
+                  <Check className="size-4" aria-hidden="true" />
                   Save Changes
                 </>
               )}
             </button>
-          </div>
+          </footer>
         </form>
       </div>
     );
@@ -539,7 +554,7 @@ export default function RenterProfileForm({
     <div className="relative my-auto w-full max-w-[580px] rounded-3xl border border-zinc-100 bg-white p-8 text-left shadow-2xl transition-all sm:p-10 dark:border-zinc-800 dark:bg-zinc-900">
       {/* Header */}
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-700 text-white dark:bg-purple-600">
+        <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-xl">
           <Home className="h-5 w-5" />
         </div>
         <span className="text-xl font-bold tracking-tight text-purple-950 dark:text-zinc-50">
@@ -745,7 +760,7 @@ export default function RenterProfileForm({
         <button
           type="submit"
           disabled={submitting}
-          className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-purple-700 font-semibold text-white shadow-md transition-all hover:bg-purple-800 active:scale-[0.99] disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+          className="bg-primary text-primary-foreground hover:bg-primary-hover mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-semibold shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
         >
           {submitting ? (
             <>

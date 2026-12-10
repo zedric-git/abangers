@@ -1,549 +1,239 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { AlertCircle, Search } from "lucide-react";
+import type { VerificationStatus } from "@/lib/auth/submit-verification";
+import { ADMIN_VERIFICATIONS_PATH } from "@/lib/admin-review-view";
 import {
-  Users,
-  Search,
-  ShieldCheck,
-  ShieldAlert,
-  FileText,
-  Check,
-  X,
-  Building2,
-  Mail,
-  Phone,
-  Ban,
-  RotateCcw,
-} from "lucide-react";
+  filterAdminUsers,
+  formatJoinedAt,
+  type AdminUser,
+  type RoleFilter,
+} from "@/lib/admin-users";
+import { VERIFICATION_BADGE_LABELS } from "@/lib/landlord-status-view";
 
-interface VerificationItem {
-  id: string;
-  landlordName: string;
-  avatar: string;
-  email: string;
-  phone: string;
-  propertyTitle: string;
-  propertyAddress: string;
-  submittedAt: string;
-  documents: { name: string; type: string }[];
-  status: "pending" | "approved" | "rejected";
+interface AdminUserManagementViewProps {
+  /** Every renter and landlord, newest first, or null if they couldn't be read. */
+  users: AdminUser[] | null;
 }
 
-interface UserAccount {
-  id: string;
-  name: string;
-  email: string;
-  role: "landlord" | "renter";
-  joinedDate: string;
-  verified: boolean;
-  status: "active" | "suspended";
-  propertyOrRentals: string;
+// Plain-text semantic colors matching prototypes/admin/dashboard.css (.status).
+const VERIFICATION_STATUS_CLASSES: Record<VerificationStatus, string> = {
+  verified: "text-good",
+  pending: "text-warn",
+  rejected: "text-error-text",
+  not_verified: "text-muted-foreground",
+};
+
+function initialsOf(name: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "U";
+  return parts
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 }
 
-const initialVerifications: VerificationItem[] = [
-  {
-    id: "VER-891",
-    landlordName: "Rodrigo D. Alonzo",
-    avatar: "RA",
-    email: "rodrigo.alonzo@gmail.com",
-    phone: "+63 917 842 1109",
-    propertyTitle: "España Student Residences",
-    propertyAddress: "842 España Blvd, Sampaloc, Manila",
-    submittedAt: "Oct 21, 2026 • 45 mins ago",
-    documents: [
-      { name: "Barangay_Business_Permit_2026.pdf", type: "PDF" },
-      { name: "DTI_Registration_Cert.pdf", type: "PDF" },
-      { name: "Landlords_Passport_ID.jpg", type: "IMAGE" },
-    ],
-    status: "pending",
-  },
-  {
-    id: "VER-890",
-    landlordName: "Teresa Ramos Castro",
-    avatar: "TC",
-    email: "teresa.castro@yahoo.com",
-    phone: "+63 918 339 4021",
-    propertyTitle: "Katipunan Heights Dormitory",
-    propertyAddress: "123 Katipunan Ave, Loyola Heights, QC",
-    submittedAt: "Oct 21, 2026 • 3 hours ago",
-    documents: [
-      { name: "Mayors_Permit_QC_2026.pdf", type: "PDF" },
-      { name: "Proof_of_Ownership_TCT.pdf", type: "PDF" },
-    ],
-    status: "pending",
-  },
-  {
-    id: "VER-889",
-    landlordName: "Mateo S. Bernardo",
-    avatar: "MB",
-    email: "mateo.bernardo@gmail.com",
-    phone: "+63 995 214 8832",
-    propertyTitle: "Taft Avenue Scholar Hub",
-    propertyAddress: "2450 Taft Ave, Malate, Manila",
-    submittedAt: "Oct 21, 2026 • 5 hours ago",
-    documents: [
-      { name: "Business_License_Manila.pdf", type: "PDF" },
-      { name: "UMID_Card_Front_Back.jpg", type: "IMAGE" },
-    ],
-    status: "pending",
-  },
-];
-
-const initialAccounts: UserAccount[] = [
-  {
-    id: "USR-01",
-    name: "Rodrigo D. Alonzo",
-    email: "rodrigo.alonzo@gmail.com",
-    role: "landlord",
-    joinedDate: "Oct 12, 2026",
-    verified: false,
-    status: "active",
-    propertyOrRentals: "1 Property Listed",
-  },
-  {
-    id: "USR-02",
-    name: "Maria Elena Reyes",
-    email: "maria.reyes@gmail.com",
-    role: "landlord",
-    joinedDate: "Aug 15, 2026",
-    verified: true,
-    status: "active",
-    propertyOrRentals: "3 Properties Listed",
-  },
-  {
-    id: "USR-03",
-    name: "Camille Prats Mendoza",
-    email: "camille.mendoza@ust.edu.ph",
-    role: "renter",
-    joinedDate: "Sep 01, 2026",
-    verified: true,
-    status: "active",
-    propertyOrRentals: "Renting at Sampaloc Scholar Suites",
-  },
-  {
-    id: "USR-04",
-    name: "Carlo Aquino Bautista",
-    email: "carlo.bautista@up.edu.ph",
-    role: "renter",
-    joinedDate: "Jun 10, 2026",
-    verified: false,
-    status: "active",
-    propertyOrRentals: "Renting at Katipunan Prime Studio",
-  },
-  {
-    id: "USR-05",
-    name: "Bad Actor Landlord (Spam)",
-    email: "spam.landlord@fake.com",
-    role: "landlord",
-    joinedDate: "Oct 02, 2026",
-    verified: false,
-    status: "suspended",
-    propertyOrRentals: "0 Listings (Suspended)",
-  },
-];
-
-export default function AdminUserManagementView() {
-  const [activeTab, setActiveTab] = useState<"verifications" | "accounts">(
-    "verifications",
-  );
-  const [verifications, setVerifications] =
-    useState<VerificationItem[]>(initialVerifications);
-  const [accounts, setAccounts] = useState<UserAccount[]>(initialAccounts);
-  const [selectedVerification, setSelectedVerification] =
-    useState<VerificationItem | null>(null);
+/**
+ * The admin's User Management page (#310): every renter and landlord, with
+ * where each landlord's verification stands. Read only: there's no way to
+ * suspend an account yet. The data comes from src/lib/admin-users.ts.
+ *
+ * A Client Component only for the search box and the role filter, which
+ * filter the list in the browser.
+ */
+export default function AdminUserManagementView({
+  users,
+}: AdminUserManagementViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | "landlord" | "renter">(
-    "all",
-  );
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
 
-  const pendingCount = verifications.filter(
-    (v) => v.status === "pending",
-  ).length;
-
-  const handleApproveVerification = (id: string) => {
-    setVerifications((prev) =>
-      prev.map((v) => (v.id === id ? { ...v, status: "approved" } : v)),
-    );
-    setSelectedVerification(null);
-  };
-
-  const handleRejectVerification = (id: string) => {
-    setVerifications((prev) =>
-      prev.map((v) => (v.id === id ? { ...v, status: "rejected" } : v)),
-    );
-    setSelectedVerification(null);
-  };
-
-  const handleToggleSuspend = (id: string) => {
-    setAccounts((prev) =>
-      prev.map((acc) =>
-        acc.id === id
-          ? {
-              ...acc,
-              status: acc.status === "active" ? "suspended" : "active",
-            }
-          : acc,
-      ),
-    );
-  };
-
-  const filteredAccounts = accounts.filter((acc) => {
-    const matchesRole = roleFilter === "all" || acc.role === roleFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      acc.name.toLowerCase().includes(q) ||
-      acc.email.toLowerCase().includes(q);
-    return matchesRole && matchesSearch;
-  });
+  const shown = users ? filterAdminUsers(users, searchQuery, roleFilter) : [];
+  const hasFilters = searchQuery.trim() !== "" || roleFilter !== "all";
 
   return (
-    <div className="w-full space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              User Management
-            </span>
-          </div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              User Management & Verification
-            </h1>
-            {pendingCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400"></span>
-                {pendingCount} Pending Review
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="min-w-0">
+      <h1 className="sr-only">User Management</h1>
 
-      {/* Tabs */}
-      <div className="flex border-b border-zinc-200 dark:border-zinc-800">
-        <button
-          type="button"
-          onClick={() => setActiveTab("verifications")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
-            activeTab === "verifications"
-              ? "border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
-              : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          }`}
+      {users === null ? (
+        <div
+          role="alert"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <ShieldAlert className="h-4 w-4" />
-          Landlord Verifications ({pendingCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("accounts")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
-            activeTab === "accounts"
-              ? "border-purple-600 text-purple-600 dark:border-purple-400 dark:text-purple-400"
-              : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          User Accounts Directory ({accounts.length})
-        </button>
-      </div>
-
-      {/* TAB 1: VERIFICATIONS */}
-      {activeTab === "verifications" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4">
-            {verifications.map((v) => (
-              <div
-                key={v.id}
-                className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs transition-all lg:flex-row lg:items-center lg:justify-between dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-sm font-bold text-white shadow-xs">
-                    {v.avatar}
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-                        {v.landlordName}
-                      </h3>
-                      <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                        {v.id}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          v.status === "pending"
-                            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                            : v.status === "approved"
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                        }`}
-                      >
-                        {v.status === "pending"
-                          ? "Pending Review"
-                          : v.status === "approved"
-                            ? "Approved"
-                            : "Rejected"}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-                      <span className="flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5 text-purple-500" />
-                        {v.propertyTitle}
-                      </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        <Mail className="h-3.5 w-3.5" />
-                        {v.email}
-                      </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        <Phone className="h-3.5 w-3.5" />
-                        {v.phone}
-                      </span>
-                    </div>
-
-                    <div className="pt-1 text-xs text-zinc-400">
-                      Submitted: {v.submittedAt}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-end lg:self-center">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedVerification(v)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-800 shadow-2xs hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-purple-500" />
-                    Inspect Documents ({v.documents.length})
-                  </button>
-
-                  {v.status === "pending" && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleApproveVerification(v.id)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRejectVerification(v.id)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-600 shadow-2xs hover:bg-rose-50 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-400"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Reject
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>We couldn&apos;t load the users. Refresh the page to try again.</p>
         </div>
-      )}
-
-      {/* TAB 2: ACCOUNTS DIRECTORY */}
-      {activeTab === "accounts" && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+      ) : (
+        <section
+          aria-label="User accounts"
+          className="admin-management border-divider bg-surface overflow-hidden rounded-sm border"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+            <div className="relative min-w-0 flex-[0_1_340px] max-[460px]:flex-[1_1_100%]">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-[11px] size-4 -translate-y-1/2"
+              />
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by user name or email..."
-                className="h-10 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+                placeholder="Search by name or email"
+                aria-label="Search users"
+                className="border-divider-strong bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-9 w-full rounded-sm border py-1.5 pr-2.5 pl-[34px] text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <select
-                value={roleFilter}
-                onChange={(e) =>
-                  setRoleFilter(e.target.value as "all" | "landlord" | "renter")
-                }
-                className="h-10 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <option value="all">All Roles</option>
-                <option value="landlord">Landlords</option>
-                <option value="renter">Renters</option>
-              </select>
-            </div>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
+              aria-label="Filter by role"
+              className="border-divider-strong bg-background text-foreground focus-visible:outline-ring min-h-9 rounded-sm border px-2.5 py-1.5 text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
+            >
+              <option value="all">All roles</option>
+              <option value="landlord">Landlords</option>
+              <option value="renter">Renters</option>
+            </select>
+
+            <span
+              role="status"
+              className="text-muted-foreground ml-auto text-[0.8125rem] whitespace-nowrap tabular-nums"
+            >
+              {shown.length.toLocaleString("en-PH")} of{" "}
+              {users.length.toLocaleString("en-PH")} users
+            </span>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-600 uppercase dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-                <tr>
-                  <th className="px-4 py-3">User & Email</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Verification</th>
-                  <th className="px-4 py-3">Joined</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                {filteredAccounts.map((acc) => (
-                  <tr
-                    key={acc.id}
-                    className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
+          <table role="table" aria-label="User accounts">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  User
+                </th>
+                <th role="columnheader" scope="col">
+                  Role
+                </th>
+                <th role="columnheader" scope="col">
+                  Verification
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  className="admin-management-value"
+                >
+                  Joined
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {shown.length === 0 ? (
+                <tr role="row" className="admin-management-empty">
+                  <td
+                    role="cell"
+                    colSpan={4}
+                    className="px-4 py-[26px] text-center"
                   >
-                    <td className="px-4 py-3.5">
-                      <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                        {acc.name}
-                      </div>
-                      <div className="text-[11px] text-zinc-400">
-                        {acc.email}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                          acc.role === "landlord"
-                            ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                            : "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-                        }`}
-                      >
-                        {acc.role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {acc.verified ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                          Verified
-                        </span>
-                      ) : (
-                        <span className="text-zinc-400">Unverified</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-zinc-500 dark:text-zinc-400">
-                      {acc.joinedDate}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          acc.status === "active"
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                            : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                        }`}
-                      >
-                        {acc.status === "active" ? "Active" : "Suspended"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
+                    <strong className="block font-[680]">
+                      {users.length === 0 ? "No users yet" : "No users found"}
+                    </strong>
+                    <small className="text-muted-foreground mt-1 block text-xs">
+                      {users.length === 0
+                        ? "Renters and landlords will appear here once they sign up."
+                        : "Try a different search or filter."}
+                    </small>
+                    {hasFilters && (
                       <button
                         type="button"
-                        onClick={() => handleToggleSuspend(acc.id)}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${
-                          acc.status === "active"
-                            ? "border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                            : "border border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
-                        }`}
+                        onClick={() => {
+                          setSearchQuery("");
+                          setRoleFilter("all");
+                        }}
+                        className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring mt-3 inline-flex min-h-9 cursor-pointer items-center justify-center rounded-sm border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[780px]:min-h-11"
                       >
-                        {acc.status === "active" ? (
-                          <>
-                            <Ban className="h-3 w-3" /> Suspend
-                          </>
-                        ) : (
-                          <>
-                            <RotateCcw className="h-3 w-3" /> Reactivate
-                          </>
-                        )}
+                        Clear filters
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Verification Inspection Modal */}
-      {selectedVerification && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <h3 className="text-lg font-bold">
-                Review Documents: {selectedVerification.landlordName}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedVerification(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div className="rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-800">
-                <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {selectedVerification.propertyTitle}
-                </div>
-                <div className="text-zinc-500 dark:text-zinc-400">
-                  {selectedVerification.propertyAddress}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="mb-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                  Uploaded Verification Files:
-                </h4>
-                <div className="space-y-2">
-                  {selectedVerification.documents.map((doc, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between rounded-xl border border-zinc-200 p-2.5 text-xs dark:border-zinc-800"
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((user) => (
+                  <tr role="row" key={user.id}>
+                    <th
+                      scope="row"
+                      role="rowheader"
+                      className="admin-management-subject font-normal wrap-anywhere"
                     >
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-purple-600" />
-                        <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                          {doc.name}
+                      <div className="flex items-center gap-[9px]">
+                        <span
+                          aria-hidden="true"
+                          className="bg-accent text-accent-foreground inline-grid size-8 shrink-0 place-items-center rounded-sm text-xs font-[740]"
+                        >
+                          {initialsOf(user.name)}
+                        </span>
+                        <span className="min-w-0">
+                          <strong className="block font-[680]">
+                            {user.name ?? (
+                              <span className="text-muted-foreground font-medium italic">
+                                No name yet
+                              </span>
+                            )}
+                          </strong>
+                          <small className="text-muted-foreground mt-0.5 block text-xs">
+                            {user.email ?? "No email"}
+                          </small>
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase">
-                        {doc.type}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleRejectVerification(selectedVerification.id)
-                  }
-                  className="rounded-xl border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400"
-                >
-                  Reject Verification
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleApproveVerification(selectedVerification.id)
-                  }
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                >
-                  Approve & Grant Badge
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+                    </th>
+                    <td role="cell" data-label="Role">
+                      {user.role === "landlord" ? "Landlord" : "Renter"}
+                    </td>
+                    <td role="cell" data-label="Verification">
+                      <VerificationCell status={user.verification} />
+                    </td>
+                    <td
+                      role="cell"
+                      data-label="Joined"
+                      className="admin-management-value text-muted-foreground tabular-nums"
+                    >
+                      {formatJoinedAt(user.joinedAt)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
       )}
     </div>
+  );
+}
+
+/**
+ * A landlord's verification status. A pending one links to the
+ * Verifications page, where the admin reviews it. Renters don't verify.
+ */
+function VerificationCell({ status }: { status: VerificationStatus | null }) {
+  if (status === null) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+
+  const label = (
+    <span
+      className={`text-[0.79rem] font-[670] whitespace-nowrap ${VERIFICATION_STATUS_CLASSES[status]}`}
+    >
+      {VERIFICATION_BADGE_LABELS[status]}
+    </span>
+  );
+
+  return status === "pending" ? (
+    <Link
+      href={ADMIN_VERIFICATIONS_PATH}
+      className="focus-visible:outline-ring rounded-sm hover:underline focus-visible:outline-2"
+    >
+      {label}
+    </Link>
+  ) : (
+    label
   );
 }

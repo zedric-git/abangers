@@ -1,17 +1,23 @@
 import { redirect } from "next/navigation";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import FavoriteButton from "@/components/FavoriteButton";
 import ListingDetailView from "@/components/ListingDetailView";
 import RenterListingDetailHeader from "@/components/RenterListingDetailHeader";
+import ShareListingButton from "@/components/ShareListingButton";
 import SignedInOnly from "@/components/SignedInOnly";
+import { getActiveBookingForListing } from "@/lib/create-booking";
+import { getActiveVisitRequestForListing } from "@/lib/create-visit-request";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
+  listingResultsHref,
   missingRenterListingRedirectPath,
 } from "@/lib/listing-lookup";
+import { recordListingView } from "@/lib/listings/views";
 import { listingRowToFormValues } from "@/lib/validations/listing";
+import { getLandlordAvailability } from "@/lib/visit-availability";
 import type { Listing } from "@/types/listing";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +37,11 @@ export default async function RenterListingDetailPage({
     typeof resolvedSearchParams.from === "string"
       ? resolvedSearchParams.from
       : undefined;
+
+  const backHref =
+    from === "favorites"
+      ? "/dashboard/renter/favorites"
+      : listingResultsHref("/dashboard/renter", resolvedSearchParams.results);
 
   const supabase = await createClient();
 
@@ -97,49 +108,67 @@ export default async function RenterListingDetailPage({
   const listing = lookup.listing;
   const formValues = listingRowToFormValues(listing);
 
-  // Has the renter saved it? `favorites` has no id column (its key is
-  // renter_id + listing_id), so ask for listing_id: asking for "id" made
-  // the lookup fail, and every listing looked unsaved (#309). If the read
-  // fails, the button starts at "Save": saving it again is harmless.
-  const { data: favoriteRow, error: favoriteError } = await supabase
-    .from("favorites")
-    .select("listing_id")
-    .eq("renter_id", user.id)
-    .eq("listing_id", listing.id)
-    .maybeSingle();
+  // Load favorite state, landlord's visiting hours (#106), any existing
+  // active visit request (#108), any active booking (#128), and record a
+  // unique view for this renter (#281) in parallel.
+  const [favoriteRes, availResult, activeVisitRequest, activeBooking] =
+    await Promise.all([
+      supabase
+        .from("favorites")
+        .select("listing_id")
+        .eq("renter_id", user.id)
+        .eq("listing_id", listing.id)
+        .maybeSingle(),
+      getLandlordAvailability(supabase, listing.landlord_id),
+      getActiveVisitRequestForListing(supabase, user.id, listing.id),
+      getActiveBookingForListing(supabase, user.id, listing.id),
+      profile?.role === "renter"
+        ? recordListingView(supabase, listing.id, user.id)
+        : Promise.resolve(),
+    ]);
 
-  if (favoriteError) {
-    console.error("Error checking the favorite:", favoriteError);
+  if (favoriteRes.error) {
+    console.error("Error checking the favorite:", favoriteRes.error);
   }
 
   return (
     <div className="space-y-6 pb-12">
       <SignedInOnly />
 
-      {/* Breadcrumb, the way back, and Chat Landlord */}
-      <RenterListingDetailHeader
-        title={listing.title}
-        from={from}
-        landlordContact={listing.contact_info}
+      <Link
+        href={backHref}
+        className="text-accent-foreground hover:bg-accent focus-visible:outline-ring inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold focus-visible:outline-2"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {from === "favorites" ? "Back to favorites" : "Back to results"}
+      </Link>
+      <ListingDetailView
+        listing={formValues}
+        rentalActions={
+          <RenterListingDetailHeader
+            listingId={listing.id}
+            title={listing.title}
+            monthlyRent={listing.monthly_rent}
+            availableRooms={listing.available_rooms}
+            availabilityStatus={listing.availability_status}
+            visitAvailability={availResult.availability}
+            visitAvailabilityLoadError={!availResult.ok}
+            activeVisitRequest={activeVisitRequest}
+            activeBooking={activeBooking}
+          />
+        }
+        action={
+          <FavoriteButton
+            listingId={listing.id}
+            initialFavorited={favoriteRes.data !== null}
+            userRole="renter"
+            variant="detail"
+          />
+        }
+        // Share (#334), before Save: it shares /listings/<id>, which
+        // anyone can open, not this dashboard page.
+        shareButton={<ShareListingButton listing={listing} />}
       />
-
-      {/* The listing: its title (shown once, #309), photos and details.
-          Save sits next to its tags: the one save button (#96), which
-          shows an error and puts the heart back if saving fails. */}
-      <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <ListingDetailView
-          listing={formValues}
-          audience="renter"
-          action={
-            <FavoriteButton
-              listingId={listing.id}
-              initialFavorited={favoriteRow !== null}
-              userRole="renter"
-              variant="detail"
-            />
-          }
-        />
-      </div>
     </div>
   );
 }

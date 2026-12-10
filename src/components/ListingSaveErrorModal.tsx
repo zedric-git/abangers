@@ -12,6 +12,8 @@ import {
 
 /** Why Publish / Save failed, as the listing form shows it (#221). */
 export interface ListingSaveError {
+  /** Optional custom heading (e.g. "Couldn't save your draft"). */
+  title?: string;
   /** The server action's message, shown as it is. */
   message: string;
   /** The fix is on the Profile page, so the card links there. */
@@ -27,11 +29,10 @@ interface ListingSaveErrorModalProps {
   returnFocusRef: RefObject<HTMLElement | null>;
 }
 
-// The same button styles as DeleteListingModal's.
 const SECONDARY_BUTTON =
-  "inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700";
+  "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2";
 const PRIMARY_BUTTON =
-  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-purple-700 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700";
+  "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-bold transition-colors focus-visible:outline-2";
 
 /**
  * The card that pops up over the listing form when Publish Listing Now
@@ -73,33 +74,32 @@ export default function ListingSaveErrorModal({
           event.preventDefault();
           returnFocusRef.current?.focus();
         }}
-        className="gap-0 rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900"
+        className="border-divider bg-surface text-foreground gap-0 rounded-[13px] border p-5 shadow-2xl"
       >
-        {/* Warning Icon */}
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-          <AlertCircle className="h-7 w-7" />
+        <div className="flex items-start gap-3">
+          <div className="bg-danger-bg text-danger grid size-10 shrink-0 place-items-center rounded-lg">
+            <AlertCircle className="size-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <AlertDialogTitle className="text-lg font-bold">
+              {error?.title ??
+                (isEditing
+                  ? "Couldn't save your changes"
+                  : "Couldn't publish your listing")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground mt-1.5 text-sm">
+              {error?.message}
+            </AlertDialogDescription>
+            {error?.fixOnProfilePage && (
+              <p className="text-muted-foreground mt-2 text-xs">
+                Your Profile page opens in a new tab, so you won&apos;t lose
+                what you&apos;ve entered here.
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* Title & Server Message */}
-        <div className="mt-5 text-center">
-          <AlertDialogTitle className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
-            {isEditing
-              ? "Couldn't save your changes"
-              : "Couldn't publish your listing"}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            {error?.message}
-          </AlertDialogDescription>
-          {error?.fixOnProfilePage && (
-            <p className="mt-3 text-[11px] text-zinc-500 sm:text-xs dark:text-zinc-400">
-              Your Profile page opens in a new tab, so you won&apos;t lose what
-              you&apos;ve entered here.
-            </p>
-          )}
-        </div>
-
-        {/* Action Buttons */}
-        <div className="mt-7 flex items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
           <button
             ref={closeButtonRef}
             type="button"
@@ -111,8 +111,6 @@ export default function ListingSaveErrorModal({
             Close
           </button>
           {error?.fixOnProfilePage && (
-            // A new tab, so the listing they typed and the photos they
-            // uploaded stay on this form. Leaving the page would lose them.
             <Link
               href="/dashboard/landlord/profile"
               target="_blank"
@@ -120,7 +118,7 @@ export default function ListingSaveErrorModal({
               onClick={onClose}
               className={PRIMARY_BUTTON}
             >
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="size-4" aria-hidden="true" />
               Open Profile page
               <span className="sr-only">(opens in a new tab)</span>
             </Link>

@@ -1,54 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Archive,
+  ArrowRight,
+  Building2,
+  Check,
+  GitCompare,
   Heart,
+  MapPin,
+  MessageCircle,
   Search,
-  X,
+  SearchX,
   Trash2,
-  Eye,
-  MessageSquare,
-  CalendarCheck,
+  X,
 } from "lucide-react";
 import type { ListingPreview } from "@/types/listing";
-import PublicListingCard from "@/components/PublicListingCard";
-import FavoriteButton from "@/components/FavoriteButton";
 import { createClient } from "@/lib/supabase/client";
-import { FAVORITE_REMOVE_ERROR_MESSAGE, removeFavorite } from "@/lib/favorites";
+import {
+  FAVORITE_REMOVE_ERROR_MESSAGE,
+  removeFavorite,
+  type FavoritedListingItem,
+} from "@/lib/favorites";
+import { listingStatusView } from "@/lib/listing-status-view";
+import {
+  MAX_COMPARED_PLACES,
+  MIN_COMPARED_PLACES,
+  comparePagePath,
+} from "@/lib/validations/compare";
 
 // Find a Place: renters browse in their dashboard, not /listings (#309).
 const FIND_A_PLACE_PATH = "/dashboard/renter";
 
 interface RenterFavoritesListProps {
-  initialListings: ListingPreview[];
+  initialListings?: ListingPreview[];
+  initialItems?: FavoritedListingItem[];
 }
 
 /**
  * Interactive list view for a renter's saved favorites (S2-09.1 #98, S2-09.2 #99).
- *
- * Implements the prototype layout and visual hierarchy from .Abangers UI:
- * - Breadcrumb 'Renter / Favorites' and 'Saved Favorites' title with pill badge
- * - 'Find More Places' action button leading to Find a Place
- * - In-place search filter for quickly finding saved boarding houses
- * - Responsive grid of saved listing cards with occupied status warning (#99)
- * - Smooth instant removal when unfavorited without full page reload (#98),
- *   and the card back with an error if the removal failed (#309)
- * - Informative empty state with 'Start Browsing Places' call-to-action
+ * Matches prototypes/renter/favorites.css & favorites.js while preserving all
+ * real Supabase removal, error rollback, unavailable-listing, and compare flows.
  */
 export default function RenterFavoritesList({
   initialListings,
+  initialItems,
 }: RenterFavoritesListProps) {
   const router = useRouter();
   const supabase = createClient();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // The cards the renter took off the list. A card goes as soon as its
-  // heart or Remove is clicked, and comes back, in the same place, if the
-  // database didn't remove it (#309). The page's own list then follows
-  // the server again (router.refresh() after each removal).
+  const rawItems: FavoritedListingItem[] =
+    initialItems ??
+    (initialListings ?? []).map((listing) => ({
+      available: true as const,
+      listing,
+    }));
+
   const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -66,22 +78,6 @@ export default function RenterFavoritesList({
     });
   };
 
-  // The heart (FavoriteButton) calls this with false as soon as it's
-  // clicked, and with true if the database said no. Its own error message
-  // goes with the card, so the list shows it instead.
-  const handleToggle = (listingId: string, favorited: boolean) => {
-    if (favorited) {
-      showCardAgain(listingId);
-      setRemoveError(FAVORITE_REMOVE_ERROR_MESSAGE);
-    } else {
-      setRemoveError(null);
-      hideCard(listingId);
-    }
-  };
-
-  // The Remove button. supabase-js returns errors instead of throwing, so
-  // check the result: it used to be ignored, and a failed removal still
-  // looked removed (#309).
   const handleRemove = async (listingId: string) => {
     setRemoveError(null);
     hideCard(listingId);
@@ -94,190 +90,477 @@ export default function RenterFavoritesList({
     setRemoveError(result.error ?? FAVORITE_REMOVE_ERROR_MESSAGE);
   };
 
-  const listings = initialListings.filter((item) => !removedIds.has(item.id));
+  const visibleItems = rawItems.filter((item) => {
+    const id = item.available ? item.listing.id : item.listingId;
+    return !removedIds.has(id);
+  });
 
-  const filteredListings = listings.filter((item) => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
+  const term = searchQuery.trim().toLowerCase();
+  const filteredItems = visibleItems.filter((item) => {
+    if (!term) return true;
+    if (!item.available) {
+      return "no longer available".includes(term) || "archived".includes(term);
+    }
+    const { listing } = item;
     return (
-      item.title.toLowerCase().includes(q) ||
-      (item.city && item.city.toLowerCase().includes(q)) ||
-      item.address.toLowerCase().includes(q) ||
-      (item.property_type && item.property_type.toLowerCase().includes(q))
+      listing.title.toLowerCase().includes(term) ||
+      (listing.city && listing.city.toLowerCase().includes(term)) ||
+      listing.address.toLowerCase().includes(term) ||
+      (listing.property_type &&
+        listing.property_type.toLowerCase().includes(term))
     );
   });
 
-  const countBadgeLabel =
-    listings.length === 1 ? "1 Saved" : `${listings.length} Saved`;
+  // Picking places to compare (S3-15.1, #335).
+  const [isPicking, setIsPicking] = useState(false);
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [showPickLimit, setShowPickLimit] = useState(false);
+  const compareHintId = useId();
+
+  const comparableListings = visibleItems.flatMap((item) =>
+    item.available ? [item.listing] : [],
+  );
+  const comparableIds = comparableListings.map((listing) => listing.id);
+  const canCompare = comparableIds.length >= MIN_COMPARED_PLACES;
+  const picks = pickedIds.filter((id) => comparableIds.includes(id));
+  const pickedListings = picks
+    .map((id) => comparableListings.find((l) => l.id === id))
+    .filter((l): l is ListingPreview => Boolean(l));
+
+  const startPicking = () => {
+    setIsPicking(true);
+    setShowPickLimit(false);
+    setPickedIds([]);
+  };
+
+  const stopPicking = () => {
+    setIsPicking(false);
+    setPickedIds([]);
+    setShowPickLimit(false);
+  };
+
+  const togglePick = (listingId: string) => {
+    if (picks.includes(listingId)) {
+      setPickedIds(picks.filter((id) => id !== listingId));
+      setShowPickLimit(false);
+    } else if (picks.length >= MAX_COMPARED_PLACES) {
+      setShowPickLimit(true);
+    } else {
+      setPickedIds([...picks, listingId]);
+      setShowPickLimit(false);
+    }
+  };
 
   return (
-    <div className="w-full space-y-6">
-      {/* Header matching .Abangers UI prototype */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-zinc-400 dark:text-zinc-500">Renter</span>
-            <span className="text-zinc-400 dark:text-zinc-500">/</span>
-            <span className="font-semibold text-purple-600 dark:text-purple-400">
-              Favorites
-            </span>
-          </div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Saved Favorites
-            </h1>
-            <span className="inline-flex items-center rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-              {countBadgeLabel}
-            </span>
-          </div>
-        </div>
+    <div className="w-full">
+      <h1 className="sr-only">Saved Favorites</h1>
 
-        <Link
-          href={FIND_A_PLACE_PATH}
-          className="inline-flex h-10 items-center gap-2 self-start rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 sm:self-auto"
-        >
-          <Search className="h-4 w-4" />
-          Find More Places
-        </Link>
-      </div>
+      {visibleItems.length > 0 && (
+        <>
+          <div className="mb-[19px] flex flex-wrap items-center gap-x-[15px] gap-y-2.5">
+            <div className="relative min-w-0 flex-[1_1_min(100%,215px)] sm:max-w-[370px]">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search saved places"
+                placeholder="Search by name, city, or address"
+                className="border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full rounded-lg border pr-9 pl-9 text-sm focus-visible:outline-2"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
 
-      {/* A removal the database refused: the card is back, and this says why */}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {isPicking ? (
+                <button
+                  type="button"
+                  onClick={stopPicking}
+                  className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                  Cancel comparison
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={startPicking}
+                  disabled={!canCompare}
+                  aria-describedby={canCompare ? undefined : compareHintId}
+                  className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring disabled:hover:border-divider disabled:hover:bg-surface inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <GitCompare className="size-4" aria-hidden="true" />
+                  Compare
+                </button>
+              )}
+
+              <Link
+                href={FIND_A_PLACE_PATH}
+                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+              >
+                <Search className="size-4" aria-hidden="true" />
+                Find more places
+              </Link>
+            </div>
+          </div>
+
+          {!canCompare && (
+            <p
+              id={compareHintId}
+              className="text-muted-foreground mb-3 text-[0.82rem]"
+            >
+              Save at least two places to compare.
+            </p>
+          )}
+        </>
+      )}
+
       {removeError && (
         <div
           role="alert"
-          className="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider bg-error-bg text-error-text mb-4 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm"
         >
-          <AlertCircle className="h-4 w-4 shrink-0" />
+          <AlertCircle className="size-4 shrink-0" />
           <p>{removeError}</p>
         </div>
       )}
 
-      {/* In-place search filter (from .Abangers UI) */}
-      {listings.length > 0 && (
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search saved places by name, city, or address..."
-            className="h-10 w-full rounded-2xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear filter"
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Favorites Content: Empty State vs Filtered Empty vs Grid */}
-      {listings.length === 0 ? (
-        <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50">
-            <Heart className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
-            No saved favorites yet
-          </h2>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
-            Click the heart icon on any property in Find a Place to bookmark it
-            for later.
+      {visibleItems.length === 0 ? (
+        <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
+          <Heart className="text-accent-foreground size-7" aria-hidden="true" />
+          <h2 className="text-base font-bold">No saved places yet</h2>
+          <p className="text-muted-foreground max-w-sm text-sm">
+            Tap the heart on a listing to keep it here.
           </p>
-          <div className="mt-5">
-            <Link
-              href={FIND_A_PLACE_PATH}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
-            >
-              <Search className="h-4 w-4" />
-              Start Browsing Places
-            </Link>
-          </div>
+          <Link
+            href={FIND_A_PLACE_PATH}
+            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors"
+          >
+            <Search className="size-4" aria-hidden="true" />
+            Find more places
+          </Link>
         </div>
-      ) : filteredListings.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-200 p-8 text-center dark:border-zinc-800">
-          <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-            No saved places match &ldquo;{searchQuery}&rdquo;
+      ) : filteredItems.length === 0 ? (
+        <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center">
+          <SearchX
+            className="text-accent-foreground size-7"
+            aria-hidden="true"
+          />
+          <h2 className="text-base font-bold">No matching saved places</h2>
+          <p className="text-muted-foreground text-sm">
+            Try another name, city, or address.
           </p>
           <button
             type="button"
             onClick={() => setSearchQuery("")}
-            className="mt-3 text-xs font-semibold text-purple-600 hover:underline dark:text-purple-400"
+            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors"
           >
-            Clear filter
+            Clear search
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredListings.map((listing) => {
-            // The renter's own listing page, which leads back here (#309)
-            const listingPage = `/dashboard/renter/listings/${listing.id}?from=favorites`;
-            return (
-              <PublicListingCard
-                key={listing.id}
-                listing={listing}
-                href={listingPage}
-                flagOccupied
-                action={
-                  <FavoriteButton
-                    listingId={listing.id}
-                    initialFavorited={true}
-                    userRole="renter"
-                    onToggle={(favorited) =>
-                      handleToggle(listing.id, favorited)
-                    }
-                  />
-                }
-                footer={
-                  <div className="space-y-2.5">
-                    {/* Row 1: Remove on left, View & Inquire on right */}
-                    <div className="flex items-center justify-between">
+        <>
+          <h2
+            aria-live="polite"
+            className="mb-3 text-[0.94rem] font-bold tracking-tight"
+          >
+            {filteredItems.length}
+            {term ? ` of ${visibleItems.length}` : ""} saved{" "}
+            {visibleItems.length === 1 ? "place" : "places"}
+          </h2>
+
+          <div className="grid grid-cols-1 gap-4 max-[720px]:gap-3 min-[511px]:grid-cols-2 min-[1151px]:grid-cols-3">
+            {filteredItems.map((item) => {
+              if (!item.available) {
+                return (
+                  <article
+                    key={item.listingId}
+                    className="border-divider bg-surface flex flex-col justify-between gap-4 rounded-xl border border-dashed p-4"
+                  >
+                    <div className="space-y-2">
+                      <span className="bg-subtle text-muted-foreground inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 text-xs font-semibold">
+                        <Archive className="size-3.5" aria-hidden="true" />
+                        No longer available
+                      </span>
+                      <h3 className="text-base font-bold">
+                        Listing no longer available
+                      </h3>
+                      <p className="text-muted-foreground text-xs">
+                        This place was archived or removed by the landlord and
+                        is no longer viewable.
+                      </p>
+                    </div>
+                    <div className="border-divider border-t pt-3">
+                      {isPicking && (
+                        <p className="text-muted-foreground mb-2 text-xs">
+                          Can&apos;t be compared
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(item.listingId)}
+                        className="text-error-text hover:bg-error-bg inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-[710] transition-colors"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                  </article>
+                );
+              }
+
+              const { listing } = item;
+              const listingPage = `/dashboard/renter/listings/${listing.id}?from=favorites`;
+              const coverPhoto =
+                listing.cover_image || listing.images?.[0] || "";
+              const statusView = listingStatusView(
+                listing.available_rooms <= 0
+                  ? "fully_occupied"
+                  : listing.availability_status,
+              );
+              const isFull = statusView.group === "occupied";
+              const isLastRoom =
+                listing.available_rooms === 1 ||
+                statusView.status === "almost_full";
+              const availabilityText = isFull
+                ? "Fully occupied"
+                : listing.available_rooms === 1
+                  ? "1 room left"
+                  : `${listing.available_rooms} rooms available`;
+              const selected = isPicking && picks.includes(listing.id);
+              const locationText = [listing.address, listing.city]
+                .filter(Boolean)
+                .join(", ");
+              const typeText = [listing.property_type, listing.occupancy_type]
+                .filter(Boolean)
+                .join(" · ");
+
+              return (
+                <article
+                  key={listing.id}
+                  className={`bg-surface relative flex min-w-0 flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow] ${
+                    selected
+                      ? "border-ring shadow-[inset_0_0_0_1px_var(--focus)]"
+                      : "border-divider"
+                  }`}
+                >
+                  {/* Photo (2:1 aspect ratio) */}
+                  <div className="bg-subtle relative aspect-[2/1] w-full overflow-hidden">
+                    {isPicking ? (
+                      coverPhoto ? (
+                        <Image
+                          src={coverPhoto}
+                          alt=""
+                          fill
+                          sizes="(min-width: 1151px) 33vw, (min-width: 511px) 50vw, 100vw"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <div className="text-accent-foreground grid size-full place-items-center">
+                          <Building2 className="size-9" strokeWidth={1.5} />
+                        </div>
+                      )
+                    ) : (
+                      <Link
+                        href={listingPage}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="relative block size-full"
+                      >
+                        {coverPhoto ? (
+                          <Image
+                            src={coverPhoto}
+                            alt=""
+                            fill
+                            sizes="(min-width: 1151px) 33vw, (min-width: 511px) 50vw, 100vw"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="text-accent-foreground grid size-full place-items-center">
+                            <Building2 className="size-9" strokeWidth={1.5} />
+                          </div>
+                        )}
+                      </Link>
+                    )}
+
+                    {!isPicking && (
                       <button
                         type="button"
                         onClick={() => handleRemove(listing.id)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-rose-500 transition-colors hover:text-rose-600"
+                        aria-label={`Remove ${listing.title} from Favorites`}
+                        aria-pressed="true"
+                        title="Remove from Favorites"
+                        className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring absolute top-[9px] right-[9px] z-10 grid size-[38px] cursor-pointer place-items-center rounded-lg border shadow-xs transition-colors focus-visible:outline-2"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Remove</span>
+                        <Heart
+                          className="size-4 fill-current"
+                          aria-hidden="true"
+                        />
                       </button>
+                    )}
+                  </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={listingPage}
-                          className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>View</span>
-                        </Link>
-                        <Link
-                          href="/dashboard/renter/messages"
-                          className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Inquire</span>
-                        </Link>
-                      </div>
+                  {/* Clean 4-block Card Body */}
+                  <div className="grid flex-1 content-start gap-2.5 p-3.5">
+                    <div>
+                      <h3 className="text-[1.09rem] leading-[1.3] font-bold wrap-anywhere">
+                        {isPicking ? (
+                          listing.title
+                        ) : (
+                          <Link
+                            href={listingPage}
+                            className="hover:text-accent-foreground hover:underline"
+                          >
+                            {listing.title}
+                          </Link>
+                        )}
+                      </h3>
+                      {locationText && (
+                        <p className="text-muted-foreground mt-[3px] flex items-start gap-1 text-[0.8rem]">
+                          <MapPin
+                            className="text-accent-foreground mt-0.5 size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 wrap-anywhere">
+                            {locationText}
+                          </span>
+                        </p>
+                      )}
                     </div>
 
-                    {/* Row 2: Schedule Viewing full-width button */}
-                    <Link
-                      href="/dashboard/renter/viewings"
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-purple-600 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 active:bg-purple-800"
-                    >
-                      <CalendarCheck className="h-3.5 w-3.5" />
-                      <span>Schedule Viewing</span>
-                    </Link>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <p className="tabular-nums">
+                        <strong className="text-[1.32rem] font-bold tracking-[-0.025em]">
+                          ₱{listing.monthly_rent.toLocaleString("en-PH")}
+                        </strong>{" "}
+                        <span className="text-muted-foreground text-[0.8rem]">
+                          / month
+                        </span>
+                      </p>
+                      <span
+                        className={`inline-flex rounded-[5px] px-[7px] py-1 text-[0.72rem] font-[710] tabular-nums ${
+                          isFull
+                            ? "bg-error-bg text-error-text"
+                            : isLastRoom
+                              ? "bg-warn-bg text-warn"
+                              : "bg-good-bg text-good"
+                        }`}
+                      >
+                        {availabilityText}
+                      </span>
+                    </div>
+
+                    {typeText && (
+                      <p className="text-muted-foreground text-[0.8rem]">
+                        {typeText}
+                      </p>
+                    )}
+
+                    {!isPicking && (
+                      <div className="border-divider flex flex-wrap items-center gap-x-1 gap-y-[5px] border-t pt-2.5">
+                        <Link
+                          href={listingPage}
+                          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                        >
+                          View details
+                        </Link>
+                        <Link
+                          href={`/dashboard/renter/messages?listing=${listing.id}`}
+                          className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-[5px] rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                        >
+                          <MessageCircle
+                            className="text-accent-foreground size-[15px]"
+                            aria-hidden="true"
+                          />
+                          Message
+                        </Link>
+                      </div>
+                    )}
                   </div>
-                }
-              />
-            );
-          })}
-        </div>
+
+                  {/* Full-card selection overlay in Compare mode */}
+                  {isPicking && (
+                    <button
+                      type="button"
+                      onClick={() => togglePick(listing.id)}
+                      aria-pressed={selected}
+                      aria-label={`Compare ${listing.title}`}
+                      className="focus-visible:outline-ring absolute inset-0 z-10 w-full cursor-pointer rounded-[inherit] bg-transparent hover:shadow-[inset_0_0_0_1px_var(--focus)] focus-visible:outline-2 focus-visible:-outline-offset-[3px]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-[9px] right-[9px] grid size-[30px] place-items-center rounded-full border shadow-[0_2px_8px_#1d14252e] ${
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-ring bg-surface text-accent-foreground"
+                        }`}
+                      >
+                        {selected && <Check className="size-4" />}
+                      </span>
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Sticky Compare Selection Tray */}
+      {isPicking && (
+        <section
+          aria-label="Compare selection"
+          className="border-ring bg-surface sticky bottom-2.5 z-20 mt-4 flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-xl border px-3.5 py-3 shadow-[0_5px_18px_#24192e24]"
+        >
+          <div className="min-w-[138px] flex-1">
+            <strong aria-live="polite" className="block text-sm">
+              {picks.length} of {MAX_COMPARED_PLACES} selected
+            </strong>
+            <p
+              className={`mt-0.5 text-[0.8rem] ${
+                showPickLimit
+                  ? "text-error-text font-semibold"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {showPickLimit
+                ? `You can compare up to ${MAX_COMPARED_PLACES} places.`
+                : picks.length < MIN_COMPARED_PLACES
+                  ? "Pick at least two cards."
+                  : pickedListings.map((l) => l.title).join(" · ")}
+            </p>
+          </div>
+          {picks.length >= MIN_COMPARED_PLACES ? (
+            <Link
+              href={comparePagePath({ ids: picks })}
+              className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+            >
+              Compare places
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="border-primary-border bg-primary text-primary-foreground inline-flex min-h-10 shrink-0 cursor-not-allowed items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-[710] opacity-55"
+            >
+              Compare places
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </section>
       )}
     </div>
   );

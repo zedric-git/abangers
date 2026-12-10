@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Users,
   Building2,
-  Bell,
   User,
   LogOut,
 } from "lucide-react";
@@ -21,6 +20,8 @@ interface AdminDashboardShellProps {
    * badge (#309), or null if it couldn't be counted. No badge at 0 or null.
    */
   pendingVerificationCount: number | null;
+  userInitials?: string;
+  userName?: string;
   children: React.ReactNode;
 }
 
@@ -32,6 +33,8 @@ interface AdminDashboardShellProps {
  */
 export default function AdminDashboardShell({
   pendingVerificationCount,
+  userInitials,
+  userName,
   children,
 }: AdminDashboardShellProps) {
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
@@ -57,28 +60,22 @@ export default function AdminDashboardShell({
       href: "/dashboard/admin/users",
       icon: Users,
       description:
-        "Manage landlord/renter accounts, review verification requests, and suspend/reactivate users.",
+        "See every renter and landlord, and where each landlord's verification stands.",
     },
     {
       label: "Listing Management",
       href: "/dashboard/admin/listings",
       icon: Building2,
-      description:
-        "Monitor, review, and remove property listings when necessary.",
+      description: "See every published listing and its landlord.",
     },
-    {
-      label: "Notifications",
-      href: "/dashboard/admin/notifications",
-      icon: Bell,
-      badge: 3,
-      description: "View verification requests and important system alerts.",
-      position: "bottom",
-    },
+    // No Notifications page (#310): no notification is for admins yet, so
+    // it only showed sample alerts. The Verifications badge above is the
+    // one thing waiting for them. Its old URL redirects (next.config.ts).
     {
       label: "Profile",
       href: "/dashboard/admin/profile",
       icon: User,
-      description: "Manage admin profile and account settings.",
+      description: "Your admin account's name and email.",
       position: "bottom",
     },
     {
@@ -92,22 +89,29 @@ export default function AdminDashboardShell({
   ];
 
   return (
-    <div className="bg-background flex h-dvh flex-col overflow-hidden font-sans md:flex-row">
-      {/* These pages show landlords' ID photos: a signed-out browser
-          (e.g. Back after logging out) goes home (#252) */}
+    <>
       <SignedInOnly />
-
-      <DashboardSidebar items={adminNavItems} userRoleLabel="Admin Dashboard" />
-
-      <main className="custom-scrollbar bg-background flex-1 overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8">
-        <div className="w-full">{children}</div>
-      </main>
+      <DashboardSidebar
+        items={adminNavItems}
+        userRoleLabel="Admin workspace"
+        workspaceVariant="admin"
+        userInitials={userInitials}
+        userName={userName}
+      >
+        <main
+          id="workspace-content"
+          tabIndex={-1}
+          className="bg-background min-h-0 min-w-0 flex-1 overflow-y-auto px-[clamp(18px,3.6vw,53px)] pt-[25px] pb-11 max-[720px]:px-[13px] max-[720px]:pt-5 max-[720px]:pb-8"
+        >
+          <div className="mx-auto w-full max-w-[1450px]">{children}</div>
+        </main>
+      </DashboardSidebar>
 
       <LogoutConfirmModal
         isOpen={isLogoutOpen}
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={logOut}
       />
-    </div>
+    </>
   );
 }

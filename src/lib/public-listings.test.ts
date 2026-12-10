@@ -5,6 +5,7 @@ import {
   BROWSABLE_LISTING_STATUSES,
   PUBLIC_LISTING_COLUMNS,
   loadBrowsableListings,
+  loadPublicListing,
 } from "./public-listings";
 
 // Records each call the query makes, in order.
@@ -15,12 +16,20 @@ function makeMockClient() {
       calls.push(["select", ...args]);
       return query;
     },
+    eq: (...args: unknown[]) => {
+      calls.push(["eq", ...args]);
+      return query;
+    },
     in: (...args: unknown[]) => {
       calls.push(["in", ...args]);
       return query;
     },
     order: (...args: unknown[]) => {
       calls.push(["order", ...args]);
+      return query;
+    },
+    maybeSingle: (...args: unknown[]) => {
+      calls.push(["maybeSingle", ...args]);
       return query;
     },
   };
@@ -42,18 +51,40 @@ describe("the browse pages' listings (#309)", () => {
     expect(BROWSABLE_LISTING_STATUSES).not.toContain("fully_occupied");
   });
 
-  it("loads those statuses, newest first", () => {
+  it("loads published listings with those statuses, newest first", () => {
     const { client, calls } = makeMockClient();
     loadBrowsableListings(client);
     expect(calls).toEqual([
       ["from", "listings"],
       ["select", PUBLIC_LISTING_COLUMNS],
+      ["eq", "visibility", "published"],
       ["in", "availability_status", ["available", "almost_full"]],
       ["order", "created_at", { ascending: false }],
     ]);
   });
 
-  it("never asks for the landlord's contact details", () => {
+  it("includes visibility for the browse query and never asks for contact details", () => {
+    expect(PUBLIC_LISTING_COLUMNS).toContain("visibility");
     expect(PUBLIC_LISTING_COLUMNS).not.toContain("contact_info");
+  });
+});
+
+describe("a guest's listing page (#333)", () => {
+  it("loads one published listing with the public columns, never *", () => {
+    const { client, calls } = makeMockClient();
+    loadPublicListing(client, "listing-1");
+    expect(calls).toEqual([
+      ["from", "listings"],
+      ["select", PUBLIC_LISTING_COLUMNS],
+      ["eq", "id", "listing-1"],
+      ["eq", "visibility", "published"],
+      ["maybeSingle"],
+    ]);
+  });
+
+  it("doesn't leave fully occupied listings out: their page still opens", () => {
+    const { client, calls } = makeMockClient();
+    loadPublicListing(client, "listing-1");
+    expect(calls.some(([method]) => method === "in")).toBe(false);
   });
 });

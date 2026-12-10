@@ -14,6 +14,170 @@ export type Database = {
   };
   public: {
     Tables: {
+      booking_bills: {
+        Row: {
+          amount: number;
+          booking_id: string;
+          category: string;
+          created_at: string;
+          due_date: string;
+          id: string;
+          label: string;
+          landlord_id: string;
+          note: string | null;
+          paid_at: string | null;
+          payment_method: string | null;
+          payment_reference: string | null;
+          renter_id: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          amount: number;
+          booking_id: string;
+          category: string;
+          created_at?: string;
+          due_date: string;
+          id?: string;
+          label: string;
+          landlord_id: string;
+          note?: string | null;
+          paid_at?: string | null;
+          payment_method?: string | null;
+          payment_reference?: string | null;
+          renter_id: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          booking_id?: string;
+          category?: string;
+          created_at?: string;
+          due_date?: string;
+          id?: string;
+          label?: string;
+          landlord_id?: string;
+          note?: string | null;
+          paid_at?: string | null;
+          payment_method?: string | null;
+          payment_reference?: string | null;
+          renter_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_bills_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_bills_landlord_id_fkey";
+            columns: ["landlord_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_bills_renter_id_fkey";
+            columns: ["renter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      bookings: {
+        Row: {
+          created_at: string;
+          id: string;
+          listing_id: string;
+          renter_id: string;
+          status: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          renter_id: string;
+          status?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          renter_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bookings_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bookings_renter_id_fkey";
+            columns: ["renter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      conversations: {
+        Row: {
+          created_at: string;
+          id: string;
+          landlord_id: string;
+          listing_id: string;
+          renter_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          landlord_id: string;
+          listing_id: string;
+          renter_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          landlord_id?: string;
+          listing_id?: string;
+          renter_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "conversations_landlord_id_fkey";
+            columns: ["landlord_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversations_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "conversations_renter_id_fkey";
+            columns: ["renter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       favorites: {
         Row: {
           created_at: string;
@@ -107,6 +271,77 @@ export type Database = {
           },
         ];
       };
+      landlord_visit_availability: {
+        Row: {
+          available_days: number[];
+          created_at: string;
+          end_time: string;
+          landlord_id: string;
+          start_time: string;
+          updated_at: string;
+        };
+        Insert: {
+          available_days: number[];
+          created_at?: string;
+          end_time: string;
+          landlord_id: string;
+          start_time: string;
+          updated_at?: string;
+        };
+        Update: {
+          available_days?: number[];
+          created_at?: string;
+          end_time?: string;
+          landlord_id?: string;
+          start_time?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "landlord_visit_availability_landlord_id_fkey";
+            columns: ["landlord_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      listing_views: {
+        Row: {
+          created_at: string;
+          id: string;
+          listing_id: string;
+          viewer_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          viewer_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          viewer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_views_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "listing_views_viewer_id_fkey";
+            columns: ["viewer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       listings: {
         Row: {
           address: string;
@@ -137,6 +372,7 @@ export type Database = {
           total_rooms: number | null;
           updated_at: string;
           utilities: string[] | null;
+          visibility: string;
         };
         Insert: {
           address: string;
@@ -167,6 +403,7 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Update: {
           address?: string;
@@ -197,11 +434,101 @@ export type Database = {
           total_rooms?: number | null;
           updated_at?: string;
           utilities?: string[] | null;
+          visibility?: string;
         };
         Relationships: [
           {
             foreignKeyName: "listings_landlord_id_fkey";
             columns: ["landlord_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messages: {
+        Row: {
+          content: string | null;
+          conversation_id: string;
+          created_at: string;
+          file_name: string | null;
+          id: string;
+          read_at: string | null;
+          sender_id: string;
+          storage_path: string | null;
+        };
+        Insert: {
+          content?: string | null;
+          conversation_id: string;
+          created_at?: string;
+          file_name?: string | null;
+          id?: string;
+          read_at?: string | null;
+          sender_id: string;
+          storage_path?: string | null;
+        };
+        Update: {
+          content?: string | null;
+          conversation_id?: string;
+          created_at?: string;
+          file_name?: string | null;
+          id?: string;
+          read_at?: string | null;
+          sender_id?: string;
+          storage_path?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey";
+            columns: ["conversation_id"];
+            isOneToOne: false;
+            referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          created_at: string;
+          id: string;
+          link: string | null;
+          message: string;
+          read: boolean;
+          title: string;
+          type: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          message: string;
+          read?: boolean;
+          title: string;
+          type: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          message?: string;
+          read?: boolean;
+          title?: string;
+          type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -253,7 +580,7 @@ export type Database = {
         };
         Relationships: [];
       };
-      viewing_requests: {
+      visit_requests: {
         Row: {
           attendees: number;
           created_at: string;
@@ -267,7 +594,7 @@ export type Database = {
           start_time: string;
           status: string;
           updated_at: string;
-          viewing_date: string;
+          visit_date: string;
         };
         Insert: {
           attendees?: number;
@@ -282,7 +609,7 @@ export type Database = {
           start_time: string;
           status?: string;
           updated_at?: string;
-          viewing_date: string;
+          visit_date: string;
         };
         Update: {
           attendees?: number;
@@ -297,25 +624,25 @@ export type Database = {
           start_time?: string;
           status?: string;
           updated_at?: string;
-          viewing_date?: string;
+          visit_date?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "viewing_requests_landlord_id_fkey";
+            foreignKeyName: "visit_requests_landlord_id_fkey";
             columns: ["landlord_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "viewing_requests_listing_id_fkey";
+            foreignKeyName: "visit_requests_listing_id_fkey";
             columns: ["listing_id"];
             isOneToOne: false;
             referencedRelation: "listings";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "viewing_requests_renter_id_fkey";
+            foreignKeyName: "visit_requests_renter_id_fkey";
             columns: ["renter_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -328,7 +655,25 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      send_first_message: {
+        Args: { p_content?: string; p_listing_id: string };
+        Returns: {
+          content: string | null;
+          conversation_id: string;
+          created_at: string;
+          file_name: string | null;
+          id: string;
+          read_at: string | null;
+          sender_id: string;
+          storage_path: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "messages";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
     };
     Enums: {
       [_ in never]: never;

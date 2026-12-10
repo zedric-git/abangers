@@ -1,138 +1,114 @@
-"use client";
+import { AlertCircle } from "lucide-react";
+import { formatJoinedAt } from "@/lib/admin-users";
 
-import { useState } from "react";
-import { Shield, CheckCircle2, Save } from "lucide-react";
+/** The signed-in admin's own account, as the Profile page shows it. */
+export interface AdminProfile {
+  /** The name on their profile, or null if it's empty. */
+  name: string | null;
+  email: string | null;
+  /** When the account was made (profiles.created_at). */
+  createdAt: string;
+}
 
-export default function AdminProfileView() {
-  const [name, setName] = useState("System Administrator");
-  const [email, setEmail] = useState("admin@abangers.ph");
-  const [saved, setSaved] = useState(false);
+interface AdminProfileViewProps {
+  /** null if their profile couldn't be read. */
+  profile: AdminProfile | null;
+}
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
-  };
+// "AA" for "Abangers Admin": the first letters of the first two words.
+function initialsOf(name: string | null): string {
+  if (!name) return "A";
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
+}
 
+/**
+ * The admin's Profile page (#310): the signed-in admin's own name and
+ * email. It showed a made-up name and email before, a Save button that
+ * saved nothing, and a security card claiming two-factor sign-in and an
+ * audit log, neither of which exists (#294).
+ *
+ * Read only, so a Server Component. Admin accounts are made in SQL, not in
+ * the app (0014, AGENTS.md "Database").
+ */
+export default function AdminProfileView({ profile }: AdminProfileViewProps) {
   return (
-    <div className="w-full max-w-3xl space-y-8">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            Profile
-          </span>
+    <div className="max-w-[950px] min-w-0">
+      <h1 className="sr-only">Admin Profile</h1>
+
+      {profile === null ? (
+        <div
+          role="alert"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            We couldn&apos;t load your profile. Refresh the page to try again.
+          </p>
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Admin Profile & Settings
-        </h1>
-      </div>
-
-      {/* Profile Card */}
-      <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center gap-4 border-b border-zinc-100 pb-6 dark:border-zinc-800">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-purple-600 text-xl font-bold text-white shadow-md">
-            AD
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                {name}
-              </h2>
-              <span className="rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
-                Super Administrator
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400">{email}</p>
-          </div>
-        </div>
-
-        <form onSubmit={handleSave} className="mt-6 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Admin Full Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-800"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-800"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-4">
-            {saved && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                <CheckCircle2 className="h-4 w-4" />
-                Profile changes saved!
-              </span>
-            )}
-            <button
-              type="submit"
-              className="ml-auto inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-semibold text-white shadow-xs hover:bg-purple-700"
+      ) : (
+        <section
+          aria-labelledby="account-details"
+          className="border-divider bg-surface max-w-[560px] overflow-hidden rounded-sm border"
+        >
+          <header className="border-divider flex items-center gap-3 border-b px-[17px] py-[15px]">
+            <span
+              aria-hidden="true"
+              className="bg-accent text-accent-foreground inline-grid size-[42px] shrink-0 place-items-center rounded-sm text-[0.9rem] font-[740]"
             >
-              <Save className="h-3.5 w-3.5" />
-              Save Profile
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Security Card */}
-      <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center gap-2 border-b border-zinc-100 pb-4 dark:border-zinc-800">
-          <Shield className="h-5 w-5 text-purple-600" />
-          <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-            System Security & Permissions
-          </h3>
-        </div>
-
-        <div className="mt-4 space-y-4 text-xs">
-          <div className="flex items-center justify-between border-b border-zinc-100 py-2 dark:border-zinc-800">
-            <div>
-              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                Two-Factor Authentication (2FA)
-              </div>
-              <div className="text-zinc-400">
-                Requires authenticator code on admin sign-in
-              </div>
-            </div>
-            <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
-              Enabled
+              {initialsOf(profile.name)}
             </span>
-          </div>
-
-          <div className="flex items-center justify-between py-2">
-            <div>
-              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                Admin Audit Logging
-              </div>
-              <div className="text-zinc-400">
-                All approval, reject, and suspension actions are tracked in
-                system logs
-              </div>
+            <div className="min-w-0">
+              <h2
+                id="account-details"
+                className="text-[1.05rem] leading-tight font-bold tracking-[-0.012em]"
+              >
+                Account details
+              </h2>
+              <p className="text-muted-foreground mt-[3px] text-[0.8rem]">
+                Administrator
+              </p>
             </div>
-            <span className="rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-600">
-              Active
-            </span>
-          </div>
-        </div>
-      </div>
+          </header>
+
+          <dl className="divide-divider divide-y">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
+                Display name
+              </dt>
+              <dd className="text-[0.84rem] font-[620] wrap-anywhere">
+                {profile.name ?? "—"}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
+                Email address
+              </dt>
+              <dd className="text-[0.84rem] font-[620] break-all">
+                {profile.email ?? "—"}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">Role</dt>
+              <dd className="text-good text-[0.79rem] font-[670]">
+                Administrator
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
+                Account created
+              </dt>
+              <dd className="text-[0.84rem] font-[620] tabular-nums">
+                {formatJoinedAt(profile.createdAt)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

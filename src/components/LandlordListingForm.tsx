@@ -6,17 +6,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeft, Loader2, AlertCircle, Eye, Check } from "lucide-react";
 import {
-  ArrowLeft,
-  Loader2,
-  Home,
-  CheckCircle2,
-  AlertCircle,
-  Eye,
-  Pencil,
-  Send,
-} from "lucide-react";
-import {
+  draftListingSchema,
   listingSchema,
   ListingInput,
   PROPERTY_TYPES,
@@ -26,6 +18,7 @@ import {
   type OccupancyType,
   type GenderPolicy,
 } from "@/lib/validations/listing";
+import type { ListingVisibility } from "@/types/listing";
 import ImageUploader from "@/components/ImageUploader";
 import ListingDetailView from "@/components/ListingDetailView";
 import ListingSaveErrorModal, {
@@ -42,6 +35,8 @@ import {
 import {
   createListingAction,
   updateListingAction,
+  saveDraftListingAction,
+  publishListingAction,
 } from "@/app/dashboard/landlord/listings/actions";
 import {
   parseHouseRules,
@@ -96,6 +91,7 @@ interface LandlordListingFormProps {
   initialValues?: Partial<ListingInput>;
   listingId?: string;
   isEditing?: boolean;
+  initialVisibility?: ListingVisibility;
   defaultContactName?: string;
   defaultContactPhone?: string;
 }
@@ -104,12 +100,15 @@ export default function LandlordListingForm({
   initialValues,
   listingId,
   isEditing = false,
+  initialVisibility = "published",
   defaultContactName,
   defaultContactPhone,
 }: LandlordListingFormProps) {
   const router = useRouter();
   const [step, setStep] = useState<"form" | "preview">("form");
   const [submitting, setSubmitting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const isDraft = initialVisibility === "draft";
   // Why Publish / Save failed, shown in ListingSaveErrorModal (#221).
   const [saveError, setSaveError] = useState<ListingSaveError | null>(null);
   // The Publish / Save button, which gets the focus back when the card closes.
@@ -295,6 +294,45 @@ export default function LandlordListingForm({
     showStep("preview");
   };
 
+  const handleSaveDraft = async () => {
+    setSavingDraft(true);
+    try {
+      const currentValues = getValues();
+      const validation = draftListingSchema.safeParse(currentValues);
+      if (!validation.success) {
+        setSaveError({
+          title: "Couldn't save your draft",
+          message:
+            validation.error.issues[0]?.message ||
+            "Please fill in all baseline required fields (title, rent, address, contact info) to save a draft.",
+          fixOnProfilePage: false,
+        });
+        return;
+      }
+
+      const res = await saveDraftListingAction(validation.data, listingId);
+      if (res.success) {
+        router.push("/dashboard/landlord/listings");
+        router.refresh();
+      } else {
+        setSaveError({
+          title: "Couldn't save your draft",
+          message: res.error,
+          fixOnProfilePage: res.fixOnProfilePage ?? false,
+        });
+      }
+    } catch (err) {
+      console.error("Save draft error:", err);
+      setSaveError({
+        title: "Couldn't save your draft",
+        message: err instanceof Error ? err.message : "Failed to save draft.",
+        fixOnProfilePage: false,
+      });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const handleSave = async (data: ListingInput) => {
     setSubmitting(true);
 
@@ -305,7 +343,13 @@ export default function LandlordListingForm({
     try {
       let res;
       if (isEditing && listingId) {
-        res = await updateListingAction(listingId, data);
+        if (isDraft) {
+          // PM note: opening a draft in Edit and pressing the form's main button
+          // saves values and publishes via publishListingAction.
+          res = await publishListingAction(listingId, data);
+        } else {
+          res = await updateListingAction(listingId, data);
+        }
       } else {
         res = await createListingAction(data);
       }
@@ -318,6 +362,8 @@ export default function LandlordListingForm({
         // closing the card puts the landlord back next to Edit Listing
         // and Publish (#221).
         setSaveError({
+          title:
+            isEditing && isDraft ? "Couldn't publish your listing" : undefined,
           message: res.error,
           fixOnProfilePage: res.fixOnProfilePage ?? false,
         });
@@ -325,6 +371,8 @@ export default function LandlordListingForm({
     } catch (err) {
       console.error("Form submit error:", err);
       setSaveError({
+        title:
+          isEditing && isDraft ? "Couldn't publish your listing" : undefined,
         message: err instanceof Error ? err.message : "Failed to save listing.",
         fixOnProfilePage: false,
       });
@@ -333,46 +381,84 @@ export default function LandlordListingForm({
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* Top Header & Back Navigation */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          href="/dashboard/landlord"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
-        </Link>
+  const inputClass =
+    "border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring mt-1.5 min-h-[42px] w-full rounded-[7px] border px-3 py-2 text-sm font-medium focus-visible:outline-2 pointer-coarse:text-base";
+  const labelClass = "text-foreground block text-[0.82rem] font-semibold";
+  const secondaryBtnClass =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+  const primaryBtnClass =
+    "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
 
-        {/* Step Indicator Tabs */}
-        <div className="flex items-center gap-2 rounded-xl bg-zinc-200/80 p-1 dark:bg-zinc-800">
-          <button
-            type="button"
-            onClick={() => setStep("form")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              step === "form"
-                ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100"
-                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
+  const featureSections = [
+    {
+      field: "utilities" as const,
+      label: "Utilities",
+      options: UTILITIES_OPTIONS,
+      selected: selectedUtilities,
+    },
+    {
+      field: "room_features" as const,
+      label: "Room features",
+      options: ROOM_FEATURES_OPTIONS,
+      selected: selectedRoomFeatures,
+    },
+    {
+      field: "bathroom_features" as const,
+      label: "Bathroom",
+      options: BATHROOM_FEATURES_OPTIONS,
+      selected: selectedBathroomFeatures,
+    },
+    {
+      field: "kitchen_features" as const,
+      label: "Kitchen",
+      options: KITCHEN_FEATURES_OPTIONS,
+      selected: selectedKitchenFeatures,
+    },
+    {
+      field: "laundry_features" as const,
+      label: "Laundry",
+      options: LAUNDRY_FEATURES_OPTIONS,
+      selected: selectedLaundryFeatures,
+    },
+    {
+      field: "safety_features" as const,
+      label: "Safety & security",
+      options: SAFETY_FEATURES_OPTIONS,
+      selected: selectedSafety,
+    },
+    {
+      field: "amenities" as const,
+      label: "Parking & property",
+      options: AMENITIES_OPTIONS,
+      selected: selectedAmenities,
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {step === "form" && (
+        <header className="space-y-2">
+          <Link
+            href={
+              isEditing && listingId
+                ? `/dashboard/landlord/listings/${listingId}`
+                : "/dashboard/landlord"
+            }
+            className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-2 text-[0.83rem] font-semibold hover:underline"
           >
-            <Pencil className="h-3.5 w-3.5" />
-            1. {isEditing ? "Edit Form" : "Listing Form"}
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit(handlePreviewSubmit)}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              step === "preview"
-                ? "bg-purple-700 text-white shadow-2xs dark:bg-purple-600"
-                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            2. Preview & Publish
-          </button>
-        </div>
-      </div>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {isEditing ? "Back to listing" : "Back to my listings"}
+          </Link>
+          <div>
+            <h1 className="text-[2.05rem] leading-[1.13] font-bold tracking-[-0.04em] sm:text-[2.625rem]">
+              {isEditing ? "Edit listing" : "Add listing"}
+            </h1>
+            <p className="text-muted-foreground mt-2 text-[0.9375rem]">
+              Add the details renters need to decide whether to visit.
+            </p>
+          </div>
+        </header>
+      )}
 
       {/* Publish / Save Error Card */}
       <ListingSaveErrorModal
@@ -385,357 +471,319 @@ export default function LandlordListingForm({
       {/* STEP 2: PREVIEW MODE */}
       {step === "preview" ? (
         <div className="space-y-4">
-          {/* Sticky Preview Header Banner */}
-          <div className="sticky top-0 z-50 rounded-2xl border border-purple-200 bg-purple-50/95 p-2.5 shadow-md backdrop-blur-md sm:top-1 sm:px-4 sm:py-2.5 dark:border-purple-900/50 dark:bg-purple-950/90">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-700 text-white dark:bg-purple-600">
-                <Eye className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-xs font-bold text-purple-950 sm:text-sm dark:text-purple-100">
-                  Listing Preview Mode
-                </h2>
-                <p className="text-[11px] text-purple-700 sm:text-xs dark:text-purple-300">
-                  Review your property details exactly as renters will see them
-                  before saving.
-                </p>
-              </div>
+          <button
+            type="button"
+            onClick={() => showStep("form")}
+            className="text-muted-foreground hover:text-foreground inline-flex w-fit cursor-pointer items-center gap-2 text-[0.83rem] font-semibold hover:underline"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" /> Back to editing
+          </button>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-[2.05rem] leading-[1.13] font-bold tracking-[-0.04em] sm:text-[2.625rem]">
+                Preview listing
+              </h1>
+              <p className="text-muted-foreground mt-1 text-sm">
+                {[getValues("title"), getValues("address"), getValues("city")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {(!isEditing || isDraft) && (
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  disabled={savingDraft || submitting}
+                  className={secondaryBtnClass}
+                >
+                  {savingDraft ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Saving draft…
+                    </>
+                  ) : (
+                    "Save draft"
+                  )}
+                </button>
+              )}
+              <button
+                ref={saveButtonRef}
+                type="button"
+                onClick={() => handleSave(getValues() as ListingInput)}
+                disabled={submitting}
+                className={primaryBtnClass}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {isEditing
+                      ? isDraft
+                        ? "Publishing…"
+                        : "Saving…"
+                      : "Publishing…"}
+                  </>
+                ) : (
+                  <>
+                    <Check className="size-4" aria-hidden="true" />
+                    {isEditing
+                      ? isDraft
+                        ? "Publish listing"
+                        : "Save changes"
+                      : "Publish listing"}
+                  </>
+                )}
+              </button>
             </div>
           </div>
-
-          {/* Shared Detail Component */}
-          <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-            <ListingDetailView
-              listing={getValues() as ListingInput}
-              audience="landlord"
-            />
-          </div>
-
-          {/* Bottom Actions Footer */}
-          <div className="flex items-center justify-end gap-3 pt-4">
-            <button
-              type="button"
-              onClick={() => showStep("form")}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <Pencil className="h-4 w-4" />
-              Edit Listing
-            </button>
-            <button
-              ref={saveButtonRef}
-              type="button"
-              onClick={() => handleSave(getValues() as ListingInput)}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-6 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Saving Changes...
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  {isEditing ? "Save Listing Changes" : "Publish Listing Now"}
-                </>
-              )}
-            </button>
-          </div>
+          <ListingDetailView
+            listing={getValues() as ListingInput}
+            audience="landlord"
+          />
         </div>
       ) : (
         /* STEP 1: FORM MODE */
-        <div className="space-y-6">
-          {/* Header Banner with compact size & snug spacing */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4.5 shadow-2xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-400">
-                <Home className="h-5 w-5" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold tracking-tight text-zinc-900 sm:text-xl dark:text-zinc-50">
-                  {isEditing
-                    ? "Edit Property Listing"
-                    : "Add New Property Listing"}
-                </h1>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  Update property details so potential renters can easily find
-                  and contact you.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <form
-            onSubmit={handleSubmit(handlePreviewSubmit)}
-            className="space-y-6"
-          >
-            {/* Section 1: Basic Info & Location */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                1. Basic Info & Location
-              </h2>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Title and address details for your property listing.
-              </p>
-
-              <div className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Property Listing Title *
-                  </label>
-                  <input
-                    type="text"
-                    {...register("title")}
-                    placeholder="e.g. Spacious Bedspace near University Gateway"
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                  {errors.title && (
-                    <p className="mt-1 text-xs text-rose-500">
-                      {errors.title.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      Street Address / Barangay *
-                    </label>
-                    <input
-                      type="text"
-                      {...register("address")}
-                      placeholder="e.g. 123 Katipunan Ave, Brgy. Loyola"
-                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                    />
-                    {errors.address && (
-                      <p className="mt-1 text-xs text-rose-500">
-                        {errors.address.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      City / Municipality *
-                    </label>
-                    <input
-                      type="text"
-                      {...register("city")}
-                      placeholder="e.g. Quezon City"
-                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                    />
-                    {errors.city && (
-                      <p className="mt-1 text-xs text-rose-500">
-                        {errors.city.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Pin Property Location on Map *
-                  </label>
-                  <p className="mb-3 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Search your property address or click/drag the pin on the
-                    map to set its exact location.
-                  </p>
-                  <LocationPicker
-                    latitude={latitude}
-                    longitude={longitude}
-                    onChange={(lat, lng, addressDetails) => {
-                      setValue("latitude", lat, { shouldValidate: true });
-                      setValue("longitude", lng, { shouldValidate: true });
-                      if (addressDetails) {
-                        if (addressDetails.address) {
-                          setValue("address", addressDetails.address, {
-                            shouldValidate: true,
-                          });
-                        }
-                        if (addressDetails.city) {
-                          setValue("city", addressDetails.city, {
-                            shouldValidate: true,
-                          });
-                        }
-                      }
-                    }}
-                    onClear={() => {
-                      // "Remove pin" (#241): back to no location, the way a
-                      // new listing starts (see defaultValues), so Preview
-                      // asks for a pin again. Street Address and City stay
-                      // as they are. The cast is because the form's types
-                      // say latitude/longitude are always numbers (that's
-                      // what listingSchema needs to publish); listingSchema
-                      // reports the missing pin.
-                      setValue("latitude", undefined as unknown as number);
-                      setValue("longitude", undefined as unknown as number);
-                    }}
-                  />
-                  {(errors.latitude || errors.longitude) && (
-                    <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      {errors.latitude?.message || errors.longitude?.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Property Type & Pricing */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                2. Property Specifications & Rent Pricing
-              </h2>
-
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Property Type *
-                  </label>
-                  <Select
-                    value={propertyTypeValue}
-                    onValueChange={(val) =>
-                      setValue("property_type", val as PropertyType, {
-                        shouldValidate: true,
-                      })
-                    }
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Select property type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PROPERTY_TYPES.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Occupancy Type *
-                  </label>
-                  <Select
-                    value={occupancyTypeValue}
-                    onValueChange={(val) =>
-                      setValue("occupancy_type", val as OccupancyType, {
-                        shouldValidate: true,
-                      })
-                    }
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Select occupancy type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {OCCUPANCY_TYPES.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Allowed Gender *
-                  </label>
-                  <Select
-                    value={allowedGenderValue}
-                    onValueChange={(val) =>
-                      setValue("allowed_gender", val as GenderPolicy, {
-                        shouldValidate: true,
-                      })
-                    }
-                  >
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue placeholder="Select allowed gender" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {GENDER_POLICIES.map((policy) => (
-                        <SelectItem key={policy} value={policy}>
-                          {policy}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Monthly Rent (₱) *
-                  </label>
-                  <input
-                    type="number"
-                    {...register("monthly_rent")}
-                    placeholder="3000"
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                  {errors.monthly_rent && (
-                    <p className="mt-1 text-xs text-rose-500">
-                      {errors.monthly_rent.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Total Rooms *
-                  </label>
-                  <input
-                    type="number"
-                    {...register("total_rooms", {
-                      // "Available rooms can't be more than total rooms"
-                      // sits under Available Rooms, so re-check that field
-                      // too when this one changes, or the message would
-                      // stay after the landlord raises the total (#231).
-                      deps: "available_rooms",
-                    })}
-                    placeholder="1"
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                  {errors.total_rooms && (
-                    <p className="mt-1 text-xs text-rose-500">
-                      {errors.total_rooms.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Available Rooms *
-                  </label>
-                  <input
-                    type="number"
-                    {...register("available_rooms", {
-                      onChange: (e) => {
-                        const val = Number(e.target.value);
-                        if (val <= 0) {
-                          setValue("availability_status", "fully_occupied", {
-                            shouldValidate: true,
-                          });
-                        }
-                      },
-                    })}
-                    placeholder="1"
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                  {errors.available_rooms && (
-                    <p className="mt-1 text-xs text-rose-500">
-                      {errors.available_rooms.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                  Availability Status *
+        <form
+          onSubmit={handleSubmit(handlePreviewSubmit)}
+          className="grid gap-3.5"
+        >
+          {/* Section 1: Property & location */}
+          <section className="listing-property-section border-divider bg-surface grid gap-4 rounded-xl border p-5">
+            <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
+              Property &amp; location
+            </h2>
+            <div className="listing-property-fields grid gap-3">
+              <div className="min-w-0">
+                <label htmlFor="listing-title" className={labelClass}>
+                  Listing title
                 </label>
+                <input
+                  id="listing-title"
+                  type="text"
+                  {...register("title")}
+                  placeholder="e.g. Santos Boarding House"
+                  className={inputClass}
+                />
+                {errors.title && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.title.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="listing-address" className={labelClass}>
+                  Street or neighborhood
+                </label>
+                <input
+                  id="listing-address"
+                  type="text"
+                  {...register("address")}
+                  placeholder="e.g. Talamban"
+                  className={inputClass}
+                />
+                {errors.address && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.address.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="listing-city" className={labelClass}>
+                  City
+                </label>
+                <input
+                  id="listing-city"
+                  type="text"
+                  {...register("city")}
+                  placeholder="e.g. Cebu City"
+                  className={inputClass}
+                />
+                {errors.city && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.city.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid min-w-0 gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className={labelClass}>Map location</span>
+                <span className="text-muted-foreground text-xs">
+                  Search or click the map to pin your exact property location.
+                </span>
+              </div>
+              <div className="min-w-0">
+                <LocationPicker
+                  latitude={latitude}
+                  longitude={longitude}
+                  onChange={(lat, lng, addressDetails) => {
+                    setValue("latitude", lat, { shouldValidate: true });
+                    setValue("longitude", lng, { shouldValidate: true });
+                    if (addressDetails) {
+                      if (addressDetails.address) {
+                        setValue("address", addressDetails.address, {
+                          shouldValidate: true,
+                        });
+                      }
+                      if (addressDetails.city) {
+                        setValue("city", addressDetails.city, {
+                          shouldValidate: true,
+                        });
+                      }
+                    }
+                  }}
+                  onClear={() => {
+                    setValue("latitude", undefined as unknown as number);
+                    setValue("longitude", undefined as unknown as number);
+                  }}
+                />
+                {(errors.latitude || errors.longitude) && (
+                  <p className="text-danger mt-2 flex items-center gap-1.5 text-xs font-semibold">
+                    <AlertCircle className="size-4 shrink-0" />
+                    {errors.latitude?.message || errors.longitude?.message}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Rent & rooms */}
+          <section className="border-divider bg-surface grid gap-3.5 rounded-xl border p-5">
+            <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
+              Rent &amp; rooms
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Property type</label>
+                <Select
+                  value={propertyTypeValue}
+                  onValueChange={(val) =>
+                    setValue("property_type", val as PropertyType, {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  <SelectTrigger className="bg-background mt-1.5 min-h-[42px]">
+                    <SelectValue placeholder="Select property type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROPERTY_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Occupancy type</label>
+                <Select
+                  value={occupancyTypeValue}
+                  onValueChange={(val) =>
+                    setValue("occupancy_type", val as OccupancyType, {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  <SelectTrigger className="bg-background mt-1.5 min-h-[42px]">
+                    <SelectValue placeholder="Select occupancy type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OCCUPANCY_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Gender preference</label>
+                <Select
+                  value={allowedGenderValue}
+                  onValueChange={(val) =>
+                    setValue("allowed_gender", val as GenderPolicy, {
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  <SelectTrigger className="bg-background mt-1.5 min-h-[42px]">
+                    <SelectValue placeholder="Select gender preference" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GENDER_POLICIES.map((policy) => (
+                      <SelectItem key={policy} value={policy}>
+                        {policy}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Monthly rent (₱)</label>
+                <input
+                  type="number"
+                  {...register("monthly_rent")}
+                  placeholder="3000"
+                  className={inputClass + " tabular-nums"}
+                />
+                {errors.monthly_rent && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.monthly_rent.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className={labelClass}>Total rooms</label>
+                <input
+                  type="number"
+                  {...register("total_rooms", {
+                    deps: "available_rooms",
+                  })}
+                  placeholder="1"
+                  className={inputClass + " tabular-nums"}
+                />
+                {errors.total_rooms && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.total_rooms.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className={labelClass}>Available rooms</label>
+                <input
+                  type="number"
+                  {...register("available_rooms", {
+                    onChange: (e) => {
+                      const val = Number(e.target.value);
+                      if (val <= 0) {
+                        setValue("availability_status", "fully_occupied", {
+                          shouldValidate: true,
+                        });
+                      }
+                    },
+                  })}
+                  placeholder="1"
+                  className={inputClass + " tabular-nums"}
+                />
+                {errors.available_rooms && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.available_rooms.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className={labelClass}>Availability status</label>
                 <Select
                   value={availabilityStatusValue}
                   onValueChange={(val) =>
@@ -746,407 +794,217 @@ export default function LandlordListingForm({
                     )
                   }
                 >
-                  <SelectTrigger className="mt-1.5">
+                  <SelectTrigger className="bg-background mt-1.5 min-h-[42px]">
                     <SelectValue placeholder="Select availability status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="available">
-                      Available (🟢 Rooms Available)
-                    </SelectItem>
-                    <SelectItem value="almost_full">
-                      Almost Full (🟡 Few Rooms Left)
-                    </SelectItem>
+                    <SelectItem value="available">Available</SelectItem>
+                    <SelectItem value="almost_full">Almost full</SelectItem>
                     <SelectItem value="fully_occupied">
-                      Fully Occupied / Unavailable (🔴 Occupied)
+                      Fully occupied
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
+          </section>
 
-            {/* Section 3: Features & Amenities Checklist (7 categories matching Picture 3) */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                3. Features &amp; Amenities Checklist
-              </h2>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Select all features included with your property. These match
-                renter search filters directly.
-              </p>
+          {/* Section 3: Features & house rules */}
+          <section className="border-divider bg-surface grid gap-3.5 rounded-xl border p-5">
+            <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
+              Features &amp; house rules
+            </h2>
 
-              <div className="mt-6 space-y-5">
-                {/* 1. Amenities */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Amenities
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {AMENITIES_OPTIONS.map((item) => {
-                      const active = selectedAmenities.includes(item);
+            <div className="divide-divider divide-y">
+              {featureSections.map(({ field, label, options, selected }) => (
+                <details
+                  key={field}
+                  open={selected.length > 0}
+                  className="py-2.5 first:pt-0 last:pb-0"
+                >
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    {label}
+                    {selected.length > 0 && (
+                      <span className="text-muted-foreground ml-1.5 text-xs font-normal tabular-nums">
+                        ({selected.length})
+                      </span>
+                    )}
+                  </summary>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 pb-0.5">
+                    {options.map((item) => {
+                      const active = selected.includes(item);
                       return (
-                        <button
+                        <label
                           key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("amenities", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
+                          className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-[0.82rem]"
                         >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={() => handleToggleArrayItem(field, item)}
+                            className="size-4 accent-purple-700 dark:accent-purple-400"
                           />
-                          {item}
-                        </button>
+                          <span>{item}</span>
+                        </label>
                       );
                     })}
                   </div>
-                </div>
+                </details>
+              ))}
+            </div>
 
-                {/* 2. Utilities Included */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Utilities Included
+            <div className="border-divider border-t pt-3">
+              <h3 className="text-base font-bold tracking-[-0.012em]">
+                House rules
+              </h3>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2">
+                {HOUSE_RULES_PILLS.map((rule) => (
+                  <label
+                    key={rule}
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-[0.82rem]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isRuleActive(rule)}
+                      onChange={() => toggleHouseRule(rule)}
+                      className="size-4 accent-purple-700 dark:accent-purple-400"
+                    />
+                    <span>{rule}</span>
                   </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {UTILITIES_OPTIONS.map((item) => {
-                      const active = selectedUtilities.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("utilities", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. Room Features */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Room Features
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {ROOM_FEATURES_OPTIONS.map((item) => {
-                      const active = selectedRoomFeatures.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("room_features", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4. Bathroom */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Bathroom
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {BATHROOM_FEATURES_OPTIONS.map((item) => {
-                      const active = selectedBathroomFeatures.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("bathroom_features", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 5. Kitchen & Food */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Kitchen &amp; Food
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {KITCHEN_FEATURES_OPTIONS.map((item) => {
-                      const active = selectedKitchenFeatures.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("kitchen_features", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 6. Laundry */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Laundry
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {LAUNDRY_FEATURES_OPTIONS.map((item) => {
-                      const active = selectedLaundryFeatures.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("laundry_features", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 7. Safety & Security Features */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Safety &amp; Security Features
-                  </label>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {SAFETY_FEATURES_OPTIONS.map((item) => {
-                      const active = selectedSafety.includes(item);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() =>
-                            handleToggleArrayItem("safety_features", item)
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {item}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
-            {/* Section 4: Property Photos */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                4. Property Photos &amp; Cover Image
-              </h2>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Upload photos of your property. Choose one photo as the main
-                cover photo.
-              </p>
+            <div>
+              <label className={labelClass}>Additional guidelines</label>
+              <textarea
+                rows={3}
+                value={customNotes}
+                onChange={handleCustomNotesChange}
+                placeholder="e.g. Visitors allowed until 9 PM only, no smoking inside the rooms."
+                className={inputClass + " min-h-[92px] resize-y"}
+              />
+            </div>
+          </section>
 
-              <div className="mt-5">
-                <ImageUploader
-                  images={uploadedImages}
-                  coverImage={activeCoverImage}
-                  onImagesChange={(images: string[], coverImage?: string) => {
-                    setValue("images", images, { shouldValidate: true });
-                    if (coverImage) {
-                      setValue("cover_image", coverImage, {
-                        shouldValidate: true,
-                      });
-                    }
-                  }}
+          {/* Section 4: Listing photos */}
+          <section className="border-divider bg-surface grid gap-3 rounded-xl border p-5">
+            <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
+              Listing photos
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Choose a cover photo for the listing card.
+            </p>
+
+            <div>
+              <ImageUploader
+                images={uploadedImages}
+                coverImage={activeCoverImage}
+                onImagesChange={(images: string[], coverImage?: string) => {
+                  setValue("images", images, { shouldValidate: true });
+                  if (coverImage) {
+                    setValue("cover_image", coverImage, {
+                      shouldValidate: true,
+                    });
+                  }
+                }}
+              />
+              {errors.images && (
+                <p className="text-danger mt-2 text-xs">
+                  {errors.images.message}
+                </p>
+              )}
+              {errors.cover_image && (
+                <p className="text-danger mt-1 text-xs">
+                  {errors.cover_image.message}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Section 5: Description & contact */}
+          <section className="border-divider bg-surface grid gap-3.5 rounded-xl border p-5">
+            <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
+              Description &amp; contact
+            </h2>
+
+            <div>
+              <label className={labelClass}>Description</label>
+              <textarea
+                rows={4}
+                {...register("description")}
+                placeholder="Describe the atmosphere, nearby landmarks, curfew, environment…"
+                className={inputClass + " min-h-[92px] resize-y"}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Contact person</label>
+                <input
+                  type="text"
+                  value={contactName}
+                  onChange={handleNameChange}
+                  placeholder="e.g. Maria Santos"
+                  className={inputClass}
                 />
-                {errors.images && (
-                  <p className="mt-2 text-xs text-rose-500">
-                    {errors.images.message}
-                  </p>
-                )}
-                {errors.cover_image && (
-                  <p className="mt-1 text-xs text-rose-500">
-                    {errors.cover_image.message}
-                  </p>
-                )}
+              </div>
+
+              <div>
+                <label className={labelClass}>Contact number</label>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={contactPhone}
+                  onChange={handlePhoneChange}
+                  placeholder="e.g. 09171234567"
+                  className={inputClass}
+                />
               </div>
             </div>
 
-            {/* Section 5: Contact Details & Description (Split contact + 5 House Rules pills) */}
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                5. Contact Details &amp; Description
-              </h2>
+            {errors.contact_info && (
+              <p className="text-danger text-xs">
+                {errors.contact_info.message}
+              </p>
+            )}
+          </section>
 
-              <div className="mt-5 space-y-4">
-                {/* Split Contact Info: Name & Phone */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      Contact Person&apos;s Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={contactName}
-                      onChange={handleNameChange}
-                      placeholder="e.g. Juan Dela Cruz"
-                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      Contact Person&apos;s Number *
-                    </label>
-                    <input
-                      type="tel"
-                      value={contactPhone}
-                      onChange={handlePhoneChange}
-                      placeholder="e.g. 09171234567"
-                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                    />
-                  </div>
-                </div>
-
-                {errors.contact_info && (
-                  <p className="text-xs text-rose-500">
-                    {errors.contact_info.message}
-                  </p>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Property Description
-                  </label>
-                  <textarea
-                    rows={4}
-                    {...register("description")}
-                    placeholder="Describe the atmosphere, nearby landmarks, curfew, environment..."
-                    className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      House Rules &amp; Policies
-                    </label>
-                    <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                      Click to toggle standard policies
-                    </span>
-                  </div>
-
-                  {/* 5 Rule Pills */}
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {HOUSE_RULES_PILLS.map((rule) => {
-                      const active = isRuleActive(rule);
-                      return (
-                        <button
-                          key={rule}
-                          type="button"
-                          onClick={() => toggleHouseRule(rule)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
-                            active
-                              ? "border-purple-600 bg-purple-50 text-purple-700 dark:border-purple-500 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${active ? "opacity-100" : "opacity-30"}`}
-                          />
-                          {rule}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Dedicated Additional Guidelines & Custom Notes */}
-                  <div className="mt-3.5">
-                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
-                      Additional Guidelines &amp; Custom Notes (Optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={customNotes}
-                      onChange={handleCustomNotesChange}
-                      placeholder="e.g. Visitors allowed until 9 PM only, please clean up the kitchen after cooking..."
-                      className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Form Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-2">
+          {/* Bottom Form Action Buttons */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <Link
+              href={
+                isEditing && listingId
+                  ? `/dashboard/landlord/listings/${listingId}`
+                  : "/dashboard/landlord"
+              }
+              className={secondaryBtnClass}
+            >
+              Cancel
+            </Link>
+            {(!isEditing || isDraft) && (
               <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-6 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={savingDraft || submitting}
+                className={secondaryBtnClass}
               >
-                <Eye className="h-4 w-4" />
-                Preview Listing
+                {savingDraft ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Saving draft…
+                  </>
+                ) : (
+                  "Save draft"
+                )}
               </button>
-            </div>
-          </form>
-        </div>
+            )}
+            <button type="submit" className={primaryBtnClass}>
+              <Eye className="size-4" aria-hidden="true" />
+              Preview listing
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );

@@ -41,7 +41,7 @@ export default function PhMobileNumberInput({
   return (
     <div
       className={cn(
-        "flex h-11 w-full items-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100/70 transition-colors focus-within:border-purple-600 focus-within:bg-zinc-100 focus-within:ring-1 focus-within:ring-purple-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:focus-within:border-purple-500 dark:focus-within:bg-zinc-800",
+        "border-divider bg-background focus-within:outline-ring flex min-h-[42px] w-full items-center overflow-hidden rounded-lg border transition-colors focus-within:outline-2 focus-within:outline-offset-2",
         className,
       )}
     >
@@ -49,7 +49,7 @@ export default function PhMobileNumberInput({
           under the field (aria-describedby). */}
       <span
         aria-hidden="true"
-        className="flex h-full items-center border-r border-zinc-200 pr-3 pl-4 text-sm font-semibold text-zinc-500 select-none dark:border-zinc-700 dark:text-zinc-400"
+        className="border-divider bg-surface text-foreground flex min-h-[40px] items-center border-r px-3 text-sm font-semibold select-none"
       >
         +63
       </span>
@@ -59,12 +59,12 @@ export default function PhMobileNumberInput({
         inputMode="numeric"
         autoComplete="tel"
         required={required}
-        placeholder="9171234567"
+        placeholder="917 000 2468"
         aria-describedby={ariaDescribedBy}
         aria-labelledby={ariaLabelledBy}
         value={value}
         onChange={(e) => onChange(toPhMobileDigits(e.target.value))}
-        className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-zinc-900 placeholder-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder-zinc-500"
+        className="text-foreground placeholder:text-muted-foreground min-h-[40px] min-w-0 flex-1 bg-transparent px-3 text-sm font-medium focus:outline-none pointer-coarse:text-base"
       />
     </div>
   );

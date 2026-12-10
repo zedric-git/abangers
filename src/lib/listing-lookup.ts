@@ -91,3 +91,14 @@ export const MISSING_PUBLIC_LISTING_NOTE =
 /** What a listing page shows instead of the listing when the query fails. */
 export const LISTING_LOAD_ERROR_MESSAGE =
   "We couldn't load this listing. Refresh the page to try again.";
+
+/** The listing detail always returns to its own local results route. */
+export function listingResultsHref(
+  base: "/listings" | "/dashboard/renter",
+  raw: unknown,
+): string {
+  if (typeof raw !== "string" || !raw || raw.length > 4096) return base;
+  const query = new URLSearchParams(raw);
+  query.sort();
+  return base + "?" + query;
+}

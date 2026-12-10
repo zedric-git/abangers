@@ -1,270 +1,217 @@
 "use client";
 
 import { useState } from "react";
-import { Search, AlertTriangle, Trash2, MapPin } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, Search } from "lucide-react";
+import {
+  filterAdminListings,
+  formatRent,
+  roomsLabel,
+  type AdminListing,
+  type ListingStatusFilter,
+} from "@/lib/admin-listings";
+import { LISTING_STATUSES, listingStatusView } from "@/lib/listing-status-view";
 
-interface ListingItem {
-  id: string;
-  title: string;
-  landlordName: string;
-  propertyType: string;
-  monthlyRent: number;
-  address: string;
-  status: "active" | "flagged" | "suspended";
-  roomsCount: number;
-  reportsCount: number;
-  createdAt: string;
+interface AdminListingManagementViewProps {
+  /** Every published listing, newest first, or null if they couldn't be read. */
+  listings: AdminListing[] | null;
 }
 
-const initialListings: ListingItem[] = [
-  {
-    id: "LIST-101",
-    title: "Sampaloc Scholar Suites",
-    landlordName: "Rodrigo D. Alonzo",
-    propertyType: "Boarding House / Bedspace",
-    monthlyRent: 4200,
-    address: "842 España Blvd, Sampaloc, Manila",
-    status: "active",
-    roomsCount: 8,
-    reportsCount: 0,
-    createdAt: "Aug 12, 2026",
-  },
-  {
-    id: "LIST-102",
-    title: "Katipunan Prime Studio",
-    landlordName: "Teresa Ramos Castro",
-    propertyType: "Solo Studio & Twin",
-    monthlyRent: 8500,
-    address: "123 Katipunan Ave, Loyola Heights, QC",
-    status: "active",
-    roomsCount: 4,
-    reportsCount: 0,
-    createdAt: "Sep 05, 2026",
-  },
-  {
-    id: "LIST-103",
-    title: "Morayta Courtyard Dorm",
-    landlordName: "Mateo S. Bernardo",
-    propertyType: "Female Student Dorm",
-    monthlyRent: 3500,
-    address: "45 Nicanor Reyes St, Sampaloc, Manila",
-    status: "flagged",
-    roomsCount: 6,
-    reportsCount: 2,
-    createdAt: "Sep 20, 2026",
-  },
-  {
-    id: "LIST-104",
-    title: "Taft Avenue Budget Bedspace",
-    landlordName: "Antonio Luna",
-    propertyType: "Co-ed Bedspace",
-    monthlyRent: 3000,
-    address: "1890 Taft Ave, Pasay City",
-    status: "active",
-    roomsCount: 12,
-    reportsCount: 0,
-    createdAt: "Oct 01, 2026",
-  },
-  {
-    id: "LIST-105",
-    title: "Suspicious Property Fake Photos",
-    landlordName: "Bad Actor Landlord",
-    propertyType: "Single Room",
-    monthlyRent: 1500,
-    address: "Unknown St, Manila",
-    status: "suspended",
-    roomsCount: 1,
-    reportsCount: 5,
-    createdAt: "Oct 15, 2026",
-  },
-];
-
-export default function AdminListingManagementView() {
-  const [listings, setListings] = useState<ListingItem[]>(initialListings);
+/**
+ * The admin's Listing Management page (#310): every published listing,
+ * with its landlord. Read only: there's no way to hide or remove someone
+ * else's listing yet, so each row links to the listing's own page. The
+ * data comes from src/lib/admin-listings.ts.
+ *
+ * A Client Component only for the search box and the status filter, which
+ * filter the list in the browser.
+ */
+export default function AdminListingManagementView({
+  listings,
+}: AdminListingManagementViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "active" | "flagged" | "suspended"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<ListingStatusFilter>("all");
 
-  const handleToggleStatus = (
-    id: string,
-    newStatus: "active" | "flagged" | "suspended",
-  ) => {
-    setListings((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, status: newStatus } : item,
-      ),
-    );
-  };
-
-  const handleRemoveListing = (id: string) => {
-    setListings((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const filtered = listings.filter((item) => {
-    const matchesStatus =
-      statusFilter === "all" || item.status === statusFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesQuery =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.landlordName.toLowerCase().includes(q) ||
-      item.address.toLowerCase().includes(q);
-    return matchesStatus && matchesQuery;
-  });
+  const shown = listings
+    ? filterAdminListings(listings, searchQuery, statusFilter)
+    : [];
+  const hasFilters = searchQuery.trim() !== "" || statusFilter !== "all";
 
   return (
-    <div className="w-full space-y-6">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-1.5 text-xs font-medium">
-          <span className="text-zinc-400 dark:text-zinc-500">Admin</span>
-          <span className="text-zinc-400 dark:text-zinc-500">/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            Listing Management
-          </span>
-        </div>
-        <div className="mt-1 flex items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Listing Management
-          </h1>
-          <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
-            {listings.length} Total Properties
-          </span>
-        </div>
-      </div>
+    <div className="min-w-0">
+      <h1 className="sr-only">Listing Management</h1>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by listing title, landlord, or address..."
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-white pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
-          />
+      {listings === null ? (
+        <div
+          role="alert"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            We couldn&apos;t load the listings. Refresh the page to try again.
+          </p>
         </div>
+      ) : (
+        <section
+          aria-label="Listings"
+          className="admin-management border-divider bg-surface overflow-hidden rounded-sm border"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+            <div className="relative min-w-0 flex-[0_1_340px] max-[460px]:flex-[1_1_100%]">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-[11px] size-4 -translate-y-1/2"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by title, landlord, or address"
+                aria-label="Search listings"
+                className="border-divider-strong bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-9 w-full rounded-sm border py-1.5 pr-2.5 pl-[34px] text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
+              />
+            </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(
-                e.target.value as "all" | "active" | "flagged" | "suspended",
-              )
-            }
-            className="h-10 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <option value="all">All Listings</option>
-            <option value="active">Active</option>
-            <option value="flagged">Reported / Flagged</option>
-            <option value="suspended">Suspended</option>
-          </select>
-        </div>
-      </div>
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as ListingStatusFilter)
+              }
+              aria-label="Filter by availability"
+              className="border-divider-strong bg-background text-foreground focus-visible:outline-ring min-h-9 rounded-sm border px-2.5 py-1.5 text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
+            >
+              <option value="all">All statuses</option>
+              {LISTING_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {listingStatusView(status).label}
+                </option>
+              ))}
+            </select>
 
-      {/* Listings Table */}
-      <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-600 uppercase dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-3">Property & Landlord</th>
-              <th className="px-4 py-3">Type & Rooms</th>
-              <th className="px-4 py-3">Monthly Rent</th>
-              <th className="px-4 py-3">Reports</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Moderation Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {filtered.map((item) => (
-              <tr
-                key={item.id}
-                className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
-              >
-                <td className="px-4 py-3.5">
-                  <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                    {item.title}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                    <MapPin className="h-3 w-3" />
-                    {item.address}
-                  </div>
-                  <div className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                    Owner: {item.landlordName}
-                  </div>
-                </td>
-                <td className="px-4 py-3.5">
-                  <div className="font-medium text-zinc-700 dark:text-zinc-300">
-                    {item.propertyType}
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    {item.roomsCount} rooms registered
-                  </div>
-                </td>
-                <td className="px-4 py-3.5 font-bold text-zinc-900 dark:text-zinc-100">
-                  ₱{item.monthlyRent.toLocaleString()}
-                </td>
-                <td className="px-4 py-3.5">
-                  {item.reportsCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
-                      <AlertTriangle className="h-3 w-3" />
-                      {item.reportsCount} Reports
-                    </span>
-                  ) : (
-                    <span className="text-zinc-400">0 reports</span>
-                  )}
-                </td>
-                <td className="px-4 py-3.5">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                      item.status === "active"
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        : item.status === "flagged"
-                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                          : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                    }`}
+            <span
+              role="status"
+              className="text-muted-foreground ml-auto text-[0.8125rem] whitespace-nowrap tabular-nums"
+            >
+              {shown.length.toLocaleString("en-PH")} of{" "}
+              {listings.length.toLocaleString("en-PH")} listings
+            </span>
+          </div>
+
+          <table role="table" aria-label="Listings">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  Listing
+                </th>
+                <th role="columnheader" scope="col">
+                  Type &amp; rooms
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  className="admin-management-value"
+                >
+                  Monthly rent
+                </th>
+                <th role="columnheader" scope="col">
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {shown.length === 0 ? (
+                <tr role="row" className="admin-management-empty">
+                  <td
+                    role="cell"
+                    colSpan={4}
+                    className="px-4 py-[26px] text-center"
                   >
-                    {item.status.toUpperCase()}
-                  </span>
-                </td>
-                <td className="px-4 py-3.5 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    {item.status === "active" ? (
+                    <strong className="block font-[680]">
+                      {listings.length === 0
+                        ? "No listings published yet"
+                        : "No listings found"}
+                    </strong>
+                    <small className="text-muted-foreground mt-1 block text-xs">
+                      {listings.length === 0
+                        ? "Published listings will appear here."
+                        : "Try a different search or filter."}
+                    </small>
+                    {hasFilters && (
                       <button
                         type="button"
-                        onClick={() => handleToggleStatus(item.id, "suspended")}
-                        className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("all");
+                        }}
+                        className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring mt-3 inline-flex min-h-9 cursor-pointer items-center justify-center rounded-sm border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[780px]:min-h-11"
                       >
-                        Suspend
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(item.id, "active")}
-                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                      >
-                        Re-activate
+                        Clear filters
                       </button>
                     )}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((listing) => {
+                  const status = listingStatusView(listing.availabilityStatus);
+                  const statusTone =
+                    status.group === "occupied"
+                      ? "text-error-text"
+                      : status.status === "almost_full"
+                        ? "text-warn"
+                        : "text-good";
+                  const location = listing.city
+                    ? `${listing.address}, ${listing.city}`
+                    : listing.address;
 
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveListing(item.id)}
-                      className="rounded-lg border border-rose-200 p-1 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                      title="Remove Listing"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  return (
+                    <tr role="row" key={listing.id}>
+                      <th
+                        scope="row"
+                        role="rowheader"
+                        className="admin-management-subject font-normal wrap-anywhere"
+                      >
+                        <Link
+                          href={`/listings/${encodeURIComponent(listing.id)}`}
+                          className="hover:text-accent-foreground focus-visible:outline-ring font-[680] hover:underline focus-visible:outline-2"
+                        >
+                          {listing.title}
+                        </Link>
+                        <small className="text-muted-foreground mt-0.5 block text-xs">
+                          {listing.landlordName ?? "No name yet"} &middot;{" "}
+                          {location}
+                        </small>
+                      </th>
+                      <td role="cell" data-label="Type & rooms">
+                        {listing.propertyType ?? "Type not set"}
+                        <small className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
+                          {roomsLabel(
+                            listing.availableRooms,
+                            listing.totalRooms,
+                          )}
+                        </small>
+                      </td>
+                      <td
+                        role="cell"
+                        data-label="Monthly rent"
+                        className="admin-management-value font-[650] tabular-nums"
+                      >
+                        {formatRent(listing.monthlyRent)}
+                      </td>
+                      <td role="cell" data-label="Status">
+                        <span
+                          className={`text-[0.79rem] font-[670] whitespace-nowrap ${statusTone}`}
+                        >
+                          {status.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }

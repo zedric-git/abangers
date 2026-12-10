@@ -9,6 +9,7 @@ import {
   XCircle,
   ChevronDown,
   Loader2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { updateListingStatusAction } from "@/app/dashboard/landlord/listings/actions";
@@ -33,25 +34,22 @@ const STATUS_ICONS: Record<ListingStatus, LucideIcon> = {
   fully_occupied: XCircle,
 };
 
-/** Visual badge styling for the card matching prototype specifications. */
+/** Visual badge styling matching the prototype's warm status tokens. */
 const STATUS_BADGE_CONFIG: Record<
   ListingStatus,
   { label: string; badgeClassName: string }
 > = {
   available: {
-    label: "ACTIVE",
-    badgeClassName:
-      "border-emerald-300 bg-emerald-50 text-emerald-600 hover:bg-emerald-100/60 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 dark:hover:bg-emerald-950/80",
+    label: "Available",
+    badgeClassName: "bg-good-bg text-good hover:opacity-90",
   },
   almost_full: {
-    label: "ALMOST FULL",
-    badgeClassName:
-      "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100/60 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/80",
+    label: "Almost full",
+    badgeClassName: "bg-warn-bg text-warn hover:opacity-90",
   },
   fully_occupied: {
-    label: "OCCUPIED",
-    badgeClassName:
-      "border-rose-300 bg-rose-50 text-rose-600 hover:bg-rose-100/60 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-950/80",
+    label: "Fully occupied",
+    badgeClassName: "bg-danger-bg text-danger hover:opacity-90",
   },
 };
 
@@ -149,20 +147,20 @@ export default function ListingStatusToggle({
             type="button"
             disabled={updating}
             aria-label={`${badgeConfig.label}. Change the status of ${listingTitle}`}
-            className={`inline-flex items-center justify-center rounded-md border px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase transition-colors focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 dark:focus-visible:ring-offset-zinc-900 ${badgeConfig.badgeClassName}`}
+            className={`focus-visible:outline-ring inline-flex cursor-pointer items-center justify-center gap-1 rounded-[5px] px-2 py-0.5 text-[0.72rem] font-bold whitespace-nowrap transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${badgeConfig.badgeClassName}`}
           >
-            {updating && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+            {updating && <Loader2 className="size-3 animate-spin" />}
             <span>{badgeConfig.label}</span>
-            <ChevronDown className="ml-1 h-3 w-3 shrink-0 opacity-70" />
+            <ChevronDown className="size-3 shrink-0 opacity-70" />
           </button>
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
           align="start"
-          className="w-48 rounded-xl border-zinc-200 bg-white p-1.5 text-zinc-700 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+          className="border-divider bg-surface text-foreground w-48 rounded-lg border p-1.5 shadow-lg"
         >
-          <DropdownMenuLabel className="px-2 py-1 text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-            Set Listing Status
+          <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-[11px] font-bold">
+            Update availability
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={status}
@@ -177,9 +175,9 @@ export default function ListingStatusToggle({
                 <DropdownMenuRadioItem
                   key={option}
                   value={option}
-                  className="cursor-pointer rounded-lg text-xs font-semibold focus:bg-zinc-100 focus:text-zinc-900 data-[state=checked]:bg-zinc-100 data-[state=checked]:text-zinc-900 dark:focus:bg-zinc-800 dark:focus:text-zinc-50 dark:data-[state=checked]:bg-zinc-800 dark:data-[state=checked]:text-zinc-50"
+                  className="focus:bg-subtle data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground cursor-pointer rounded-md text-xs font-semibold"
                 >
-                  <Icon className={`h-3.5 w-3.5 ${view.iconClassName}`} />
+                  <Icon className={`size-3.5 ${view.iconClassName}`} />
                   {view.label}
                 </DropdownMenuRadioItem>
               );
@@ -191,7 +189,7 @@ export default function ListingStatusToggle({
       {error && (
         <p
           role="alert"
-          className="max-w-[14rem] text-xs font-medium text-rose-600 dark:text-rose-400"
+          className="text-danger max-w-[14rem] text-xs font-medium"
         >
           {error}
         </p>
@@ -201,31 +199,33 @@ export default function ListingStatusToggle({
       {pendingTargetStatus &&
         typeof window !== "undefined" &&
         createPortal(
-          <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm duration-200">
-            <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-                <AlertTriangle className="h-7 w-7" />
-              </div>
-
-              <div className="mt-5 text-center">
-                <h3 className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
-                  Change Status to {pendingLabel}?
+          <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 duration-200">
+            <div className="border-divider bg-surface text-foreground w-full max-w-[460px] rounded-[13px] border p-5 shadow-2xl">
+              <header className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-lg font-bold">
+                  Change status to {pendingLabel}?
                 </h3>
-                <p className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-                  Currently, Available Rooms is set to 0. Are you sure you want
-                  to mark this listing as{" "}
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                    {pendingLabel}
-                  </span>
-                  ?
-                </p>
-              </div>
-
-              <div className="mt-7 flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setPendingTargetStatus(null)}
-                  className="inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                  aria-label="Close dialog"
+                  className="border-divider hover:bg-subtle focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </header>
+
+              <p className="text-muted-foreground text-sm">
+                Currently, Available Rooms is set to 0. Are you sure you want to
+                mark this listing as{" "}
+                <strong className="text-foreground">{pendingLabel}</strong>?
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingTargetStatus(null)}
+                  className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2"
                 >
                   Cancel
                 </button>
@@ -233,15 +233,15 @@ export default function ListingStatusToggle({
                   type="button"
                   onClick={() => executeStatusChange(pendingTargetStatus)}
                   disabled={updating}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-purple-700 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-purple-800 active:bg-purple-900 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+                  className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2 disabled:opacity-50"
                 >
                   {updating ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Updating...
+                      <Loader2 className="size-4 animate-spin" />
+                      Updating…
                     </>
                   ) : (
-                    <>Yes, Mark as {pendingLabel}</>
+                    <>Save availability</>
                   )}
                 </button>
               </div>

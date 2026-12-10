@@ -6,12 +6,14 @@
 //      (seed.sql, section 3) to the private verification-documents bucket
 //      (0009): landlord1's approved one, and landlord3's pending one for
 //      the admin dashboard to review (S2-11, #207);
-//   2. a sample listing photo for each seed landlord with listings
-//      (landlord1 and landlord2; landlord3 has none), to the public
-//      listing-photos bucket (0013), and sets it as the photo and cover
-//      photo of that landlord's seed listings (seed.sql, section 4). The
-//      listing form requires both, so without it no seed listing could be
-//      saved through Edit (#243).
+//   2. one photo per published or archived seed listing (landlord1's and
+//      landlord2's; landlord3 has none), to the public listing-photos
+//      bucket (0013), set as that listing's photo and cover photo
+//      (seed.sql, sections 4 and 10). The listing form requires both, so
+//      without them no seed listing could be saved through Edit (#243).
+//      landlord1's draft (...0008) stays without a photo on purpose;
+//   3. a sample chat attachment for seed conversation 1 to the private
+//      chat-attachments bucket (0023, #329).
 //
 // HOW TO RUN: `npm run db:seed` runs this right after seed.sql. On its
 // own: `node supabase/seed-storage.mjs`. It needs NEXT_PUBLIC_SUPABASE_URL
@@ -34,8 +36,16 @@
 // number of times; it also undoes photos added to a seed listing while
 // testing (the uploaded files stay in the bucket).
 //
-// The images in supabase/seed-storage/ are placeholders: grey cards that
-// say SAMPLE. Never put a real ID or a photo of a real person there.
+// The ID photos and selfie in supabase/seed-storage/ are placeholders:
+// grey cards that say SAMPLE. Never put a real ID or a photo of a real
+// person there. The listing photos (listing-<n>.jpg) are room photos from
+// Unsplash, free to use under the Unsplash License (#391):
+//   listing-1.jpg  unsplash.com/photos/ZRHlLtYv5cU
+//   listing-2.jpg  unsplash.com/photos/r3dQ0K3nDzg
+//   listing-3.jpg  unsplash.com/photos/3oBiGu3F478
+//   listing-4.jpg  unsplash.com/photos/4jjzDlartfA
+//   listing-6.jpg  unsplash.com/photos/5UuMPgXHekA
+//   listing-7.jpg  unsplash.com/photos/Xl5yRCCh_Iw
 
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -55,24 +65,26 @@ const LANDLORD2_EMAIL = "landlord2@abangers.test";
 const LANDLORD3_EMAIL = "landlord3@abangers.test";
 const PASSWORD = "Abangers123!";
 
-// Each seed landlord's listings: the fixed ids in seed.sql, section 4.
-const SEED_LISTING_IDS = {
+// Each seed landlord's listings that get a photo (the fixed ids in
+// seed.sql, sections 4 and 10), with the file in supabase/seed-storage/
+// that becomes its photo. It goes in the landlord's folder as
+// <landlord id>/seed/<file>: the "seed" folder keeps it apart from the
+// photos the app uploads (<landlord id>/<timestamp>-<random>.jpg).
+const SEED_LISTING_PHOTOS = {
   [LANDLORD1_EMAIL]: [
-    "a1b2c3d4-0000-4000-8000-000000000001",
-    "a1b2c3d4-0000-4000-8000-000000000002",
-    "a1b2c3d4-0000-4000-8000-000000000003",
+    ["a1b2c3d4-0000-4000-8000-000000000001", "listing-1.jpg"],
+    ["a1b2c3d4-0000-4000-8000-000000000002", "listing-2.jpg"],
+    ["a1b2c3d4-0000-4000-8000-000000000003", "listing-3.jpg"],
+    ["a1b2c3d4-0000-4000-8000-000000000007", "listing-7.jpg"],
   ],
   [LANDLORD2_EMAIL]: [
-    "a1b2c3d4-0000-4000-8000-000000000004",
-    "a1b2c3d4-0000-4000-8000-000000000005",
-    "a1b2c3d4-0000-4000-8000-000000000006",
+    ["a1b2c3d4-0000-4000-8000-000000000004", "listing-4.jpg"],
+    ["a1b2c3d4-0000-4000-8000-000000000006", "listing-6.jpg"],
   ],
 };
 
-// The sample listing photo, and where it goes in each landlord's folder:
-// <landlord id>/seed/listing-sample.jpg. The "seed" folder keeps it apart
-// from the photos the app uploads (<landlord id>/<timestamp>-<random>.jpg).
-const LISTING_PHOTO_FILE = "listing-sample.jpg";
+// The image sent as the seed chat attachment (section 3 below).
+const CHAT_ATTACHMENT_FILE = "listing-1.jpg";
 
 function fail(message) {
   console.error(`seed-storage: ${message}`);
@@ -117,6 +129,22 @@ async function signInAs(email) {
 // Uploads one sample image from supabase/seed-storage/, leaving a file
 // that's already there alone.
 async function uploadSample(supabase, bucket, path, fileName) {
+  // Ask first (a HEAD request, no file sent) whether it's already there.
+  // Relying only on the upload's "409" broke on a re-run (#391): Storage
+  // refuses a file that's already there before reading all of it, and
+  // with a photo over ~128 KB the unread rest stayed on the connection,
+  // so the next upload on it hung until Storage answered 504. exists()
+  // says false when the file isn't there or this landlord can't read it;
+  // then we upload as before, and a 409 still counts as "already there".
+  const { data: alreadyThere } = await supabase.storage
+    .from(bucket)
+    .exists(path)
+    .catch(() => ({ data: false }));
+  if (alreadyThere) {
+    console.log(`seed-storage: already there: ${bucket}/${path}`);
+    return;
+  }
+
   const bytes = await readFile(
     new URL(`./seed-storage/${fileName}`, import.meta.url),
   );
@@ -181,42 +209,54 @@ for (const [email, { supabase }, submissionId] of [
   }
 }
 
-// ── 2. Each seed landlord's listing photo ────────────────────────────
+// ── 2. Each seed listing's photo ─────────────────────────────────────
 const landlord2 = await signInAs(LANDLORD2_EMAIL);
 
 for (const [email, { supabase, userId }] of [
   [LANDLORD1_EMAIL, landlord1],
   [LANDLORD2_EMAIL, landlord2],
 ]) {
-  const path = `${userId}/seed/${LISTING_PHOTO_FILE}`;
-  await uploadSample(supabase, LISTING_PHOTOS_BUCKET, path, LISTING_PHOTO_FILE);
+  for (const [listingId, fileName] of SEED_LISTING_PHOTOS[email]) {
+    const path = `${userId}/seed/${fileName}`;
+    await uploadSample(supabase, LISTING_PHOTOS_BUCKET, path, fileName);
 
-  // The same public URL the app saves for an uploaded photo
-  // (ImageUploader), so the listing form treats it like any other photo.
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(LISTING_PHOTOS_BUCKET).getPublicUrl(path);
+    // The same public URL the app saves for an uploaded photo
+    // (ImageUploader), so the listing form treats it like any other photo.
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from(LISTING_PHOTOS_BUCKET).getPublicUrl(path);
 
-  // Landlords can update their own listings (0007), so this goes through
-  // RLS too. .select() returns the rows that were updated: fewer than
-  // expected means seed.sql hasn't created them yet.
-  const listingIds = SEED_LISTING_IDS[email];
-  const { data: updated, error: updateError } = await supabase
-    .from("listings")
-    .update({ images: [publicUrl], cover_image: publicUrl })
-    .in("id", listingIds)
-    .select("id");
-  if (updateError) {
-    fail(
-      `couldn't set the photo on ${email}'s seed listings (${updateError.message}).`,
-    );
-  }
-  if (updated.length !== listingIds.length) {
-    fail(
-      `found ${updated.length} of ${email}'s ${listingIds.length} seed listings. Load seed.sql first: npm run db:seed`,
-    );
+    // Landlords can update their own listings (0007), so this goes through
+    // RLS too. .select() returns the rows that were updated: none means
+    // seed.sql hasn't created the listing yet.
+    const { data: updated, error: updateError } = await supabase
+      .from("listings")
+      .update({ images: [publicUrl], cover_image: publicUrl })
+      .eq("id", listingId)
+      .select("id");
+    if (updateError) {
+      fail(
+        `couldn't set the photo on ${email}'s seed listing ${listingId} (${updateError.message}).`,
+      );
+    }
+    if (updated.length !== 1) {
+      fail(
+        `${email}'s seed listing ${listingId} isn't there. Load seed.sql first: npm run db:seed`,
+      );
+    }
   }
   console.log(
-    `seed-storage: set the sample photo on ${updated.length} of ${email}'s seed listings`,
+    `seed-storage: set the photos on ${SEED_LISTING_PHOTOS[email].length} of ${email}'s seed listings`,
   );
 }
+
+// ── 3. Seed chat attachment for Conversation 1 (#329) ─────────────────
+const CHAT_ATTACHMENTS_BUCKET = "chat-attachments";
+const SEED_CONVERSATION_1 = "e1b2c3d4-0000-4000-8000-000000000001";
+const sampleChatAttachmentPath = `${SEED_CONVERSATION_1}/sample-attachment.jpg`;
+await uploadSample(
+  landlord1.supabase,
+  CHAT_ATTACHMENTS_BUCKET,
+  sampleChatAttachmentPath,
+  CHAT_ATTACHMENT_FILE,
+);

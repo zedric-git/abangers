@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Lock, Plus } from "lucide-react";
+import { AlertCircle, LockKeyhole, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NEW_LISTING_PATH } from "@/lib/verify-account";
 
@@ -11,7 +11,7 @@ import { NEW_LISTING_PATH } from "@/lib/verify-account";
  * page's own colours, so the button keeps its size and shape.
  */
 const LOCKED_COLOURS =
-  "bg-zinc-200 text-zinc-600 shadow-none hover:bg-zinc-300 active:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700";
+  "border-divider bg-subtle text-muted-foreground hover:bg-subtle/80";
 
 interface AddListingButtonProps {
   /** The landlord can't post yet: isAddListingLocked(). */
@@ -36,19 +36,19 @@ interface AddListingButtonProps {
 export default function AddListingButton({
   locked,
   className,
-  label = "Add New Listing",
+  label = "Add listing",
 }: AddListingButtonProps) {
   const [showTooltip, setShowTooltip] = useState(false);
 
   const baseClassName = cn(
-    "inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-700",
+    "inline-flex min-h-[41px] shrink-0 items-center justify-center gap-2 rounded-lg border border-primary-border bg-primary px-3.5 py-2 text-[0.82rem] font-bold whitespace-nowrap text-primary-foreground transition-colors hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11",
     className,
   );
 
   if (!locked) {
     return (
       <Link href={NEW_LISTING_PATH} className={baseClassName}>
-        <Plus className="h-4 w-4 shrink-0" />
+        <Plus className="size-4 shrink-0" aria-hidden="true" />
         <span>{label}</span>
       </Link>
     );
@@ -64,7 +64,7 @@ export default function AddListingButton({
         onBlur={() => setShowTooltip(false)}
         className={cn(baseClassName, LOCKED_COLOURS)}
       >
-        <Lock className="h-4 w-4 shrink-0" />
+        <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
         <span>{label}</span>
         <span className="sr-only"> (locked)</span>
       </Link>
@@ -72,10 +72,10 @@ export default function AddListingButton({
       {showTooltip && (
         <div
           role="tooltip"
-          className="animate-in fade-in zoom-in-95 pointer-events-none absolute top-full right-0 z-50 mt-2 flex w-64 items-start gap-2.5 rounded-xl border border-amber-200 bg-white p-3 text-xs text-zinc-700 shadow-xl dark:border-amber-900/50 dark:bg-zinc-900 dark:text-zinc-300"
+          className="animate-in fade-in zoom-in-95 border-divider bg-surface text-foreground pointer-events-none absolute top-full right-0 z-50 mt-2 flex w-64 items-start gap-2.5 rounded-lg border p-3 text-xs shadow-xl"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <p className="leading-tight">
+          <AlertCircle className="text-warn mt-0.5 size-4 shrink-0" />
+          <p className="leading-snug">
             Complete your profile and verification first to post listings.
           </p>
         </div>

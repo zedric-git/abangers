@@ -14,33 +14,19 @@ const TITLE_ID = "verification-banner-title";
 
 const TONES: Record<
   VerificationBannerView["tone"],
-  { icon: Icon; box: string; iconBox: string; title: string; text: string }
+  { icon: Icon; box: string }
 > = {
-  // A call to action, in the app's purple.
   not_verified: {
     icon: ShieldCheck,
-    box: "border-purple-200 bg-purple-50 dark:border-purple-900/50 dark:bg-purple-950/40",
-    iconBox:
-      "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300",
-    title: "text-purple-950 dark:text-purple-100",
-    text: "text-purple-800 dark:text-purple-300",
+    box: "bg-warn-bg text-warn",
   },
-  // Waiting, like VerificationStatusCard's "being reviewed" card.
   pending: {
     icon: Clock,
-    box: "border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/40",
-    iconBox:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
-    title: "text-amber-950 dark:text-amber-100",
-    text: "text-amber-800 dark:text-amber-200",
+    box: "bg-warn-bg text-warn",
   },
-  // Something to fix, like the app's other problem cards.
   rejected: {
     icon: AlertCircle,
-    box: "border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/40",
-    iconBox: "bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400",
-    title: "text-rose-950 dark:text-rose-100",
-    text: "text-rose-800 dark:text-rose-300",
+    box: "bg-danger-bg text-danger",
   },
 };
 
@@ -71,33 +57,29 @@ export default function VerificationBanner({
   const tone = TONES[banner.tone];
   const ToneIcon = tone.icon;
 
+  const actionButtonClass =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11";
+
   return (
     <section
       aria-labelledby={TITLE_ID}
       className={cn(
-        "flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:p-5",
+        "flex flex-wrap items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-[0.86rem]",
         tone.box,
       )}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div
-          className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-            tone.iconBox,
-          )}
-        >
-          <ToneIcon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <h2 id={TITLE_ID} className={cn("text-sm font-bold", tone.title)}>
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <ToneIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="max-w-[66ch] min-w-0">
+          <h2 id={TITLE_ID} className="font-bold">
             {banner.title}
           </h2>
           {banner.reason && (
-            <p className={cn("mt-1 text-xs wrap-break-word", tone.text)}>
+            <p className="mt-0.5 text-xs wrap-break-word opacity-90">
               <span className="font-semibold">Reason:</span> {banner.reason}
             </p>
           )}
-          <p className={cn("mt-1 text-xs", tone.text)}>{banner.message}</p>
+          <p className="mt-0.5 text-xs opacity-90">{banner.message}</p>
         </div>
       </div>
 
@@ -106,18 +88,15 @@ export default function VerificationBanner({
           <button
             type="button"
             onClick={onActionClick}
-            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
+            className={actionButtonClass}
           >
             {banner.action.label}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </button>
         ) : (
-          <Link
-            href={banner.action.href}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-purple-700 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-purple-800 active:bg-purple-900 dark:bg-purple-600 dark:hover:bg-purple-700"
-          >
+          <Link href={banner.action.href} className={actionButtonClass}>
             {banner.action.label}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         ))}
     </section>
