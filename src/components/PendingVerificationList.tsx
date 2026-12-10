@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Inbox, UserRound } from "lucide-react";
+import { ChevronRight, CircleCheck } from "lucide-react";
 import type { PendingVerification } from "@/lib/auth/review-verification";
 import {
   PENDING_LIST_EMPTY,
@@ -8,6 +8,15 @@ import {
   reviewPagePath,
 } from "@/lib/admin-review-view";
 
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "L";
+  return parts
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
 export default function PendingVerificationList({
   items,
 }: {
@@ -15,13 +24,15 @@ export default function PendingVerificationList({
 }) {
   if (!items.length) {
     return (
-      <div className="border-divider-strong bg-surface rounded-xl border border-dashed px-5 py-9 text-center">
-        <Inbox
+      <div className="grid justify-items-center gap-[7px] px-[15px] py-10 text-center">
+        <CircleCheck
           aria-hidden="true"
-          className="text-accent-foreground mx-auto size-6"
+          className="text-accent-foreground size-6"
         />
-        <p className="mt-2 text-base font-bold">{PENDING_LIST_EMPTY.title}</p>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <h3 className="text-base font-bold tracking-[-0.012em]">
+          {PENDING_LIST_EMPTY.title}
+        </h3>
+        <p className="text-muted-foreground text-sm">
           {PENDING_LIST_EMPTY.message}
         </p>
       </div>
@@ -29,73 +40,78 @@ export default function PendingVerificationList({
   }
 
   return (
-    <div className="workspace-table border-divider bg-surface rounded-xl border">
-      <table
-        role="table"
-        className="w-full"
-        aria-label="Pending landlord verifications"
-      >
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col">
-              Landlord
-            </th>
-            <th role="columnheader" scope="col">
-              ID type
-            </th>
-            <th role="columnheader" scope="col">
-              Submitted
-            </th>
-            <th role="columnheader" scope="col">
-              Action
-            </th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {items.map((item) => {
-            const name = item.landlordName ?? "No name on their profile";
-            return (
-              <tr role="row" key={item.id}>
-                <td role="cell">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-full">
-                      <UserRound aria-hidden="true" className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-bold wrap-anywhere">{name}</p>
-                      {item.landlordEmail && (
-                        <p className="text-muted-foreground text-xs wrap-anywhere">
-                          {item.landlordEmail}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td role="cell" data-label="ID type">
-                  {idTypeLabel(item.idType)}
-                </td>
-                <td
-                  role="cell"
-                  data-label="Submitted"
-                  className="text-muted-foreground tabular-nums"
-                >
-                  {formatSubmittedAt(item.submittedAt)}
-                </td>
-                <td role="cell">
-                  <Link
-                    href={reviewPagePath(item.id)}
-                    className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+    <table
+      role="table"
+      className="admin-table admin-queue-table"
+      aria-label="Pending landlord verifications"
+    >
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">
+            Landlord
+          </th>
+          <th role="columnheader" scope="col">
+            ID type
+          </th>
+          <th role="columnheader" scope="col">
+            Submitted (PHT)
+          </th>
+          <th role="columnheader" scope="col">
+            <span className="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {items.map((item) => {
+          const name = item.landlordName ?? "No name on their profile";
+          return (
+            <tr role="row" key={item.id}>
+              <td role="cell" className="admin-queue-person">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="bg-accent text-accent-foreground inline-grid size-[30px] shrink-0 place-items-center rounded-sm text-[0.72rem] font-[740]"
                   >
-                    Review{" "}
-                    <span className="sr-only">{name}&apos;s verification</span>
-                    <ChevronRight aria-hidden="true" className="size-3.5" />
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                    {initialsOf(item.landlordName ?? "L")}
+                  </span>
+                  <div className="grid min-w-0 gap-px">
+                    <strong className="text-[0.84rem] leading-snug wrap-anywhere">
+                      {name}
+                    </strong>
+                    {item.landlordEmail && (
+                      <small className="text-muted-foreground text-[0.72rem] wrap-anywhere">
+                        {item.landlordEmail}
+                      </small>
+                    )}
+                  </div>
+                </div>
+              </td>
+              <td role="cell" data-label="ID type">
+                {idTypeLabel(item.idType)}
+              </td>
+              <td
+                role="cell"
+                data-label="Submitted (PHT)"
+                className="text-muted-foreground tabular-nums"
+              >
+                <time dateTime={item.submittedAt}>
+                  {formatSubmittedAt(item.submittedAt)}
+                </time>
+              </td>
+              <td role="cell" className="text-right">
+                <Link
+                  href={reviewPagePath(item.id)}
+                  className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-8 items-center gap-1 rounded-sm border px-[9px] py-1 text-[0.82rem] font-[710] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-[720px]:min-h-11"
+                >
+                  Review{" "}
+                  <span className="sr-only">{name}&apos;s verification</span>
+                  <ChevronRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }

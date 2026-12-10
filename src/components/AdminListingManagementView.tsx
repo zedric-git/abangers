@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Building2, MapPin, Search } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import {
   filterAdminListings,
   formatRent,
@@ -35,44 +35,40 @@ export default function AdminListingManagementView({
   const shown = listings
     ? filterAdminListings(listings, searchQuery, statusFilter)
     : [];
+  const hasFilters = searchQuery.trim() !== "" || statusFilter !== "all";
 
   return (
-    <div className="w-full space-y-4">
-      {/* Header */}
-      <div>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="sr-only">Listing Management</h1>
-          {listings && (
-            <span className="inline-flex items-center rounded-sm bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
-              {listings.length} published
-            </span>
-          )}
-        </div>
-      </div>
+    <div className="min-w-0">
+      <h1 className="sr-only">Listing Management</h1>
 
       {listings === null ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
             We couldn&apos;t load the listings. Refresh the page to try again.
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Search and status filter */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+        <section
+          aria-label="Listings"
+          className="admin-management border-divider bg-surface overflow-hidden rounded-sm border"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+            <div className="relative min-w-0 flex-[0_1_340px] max-[460px]:flex-[1_1_100%]">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-[11px] size-4 -translate-y-1/2"
+              />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by title, address, city or landlord..."
-                aria-label="Search listings by title, address, city or landlord"
-                className="border-divider bg-surface h-10 w-full rounded-lg border pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+                placeholder="Search by title, landlord, or address"
+                aria-label="Search listings"
+                className="border-divider-strong bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-9 w-full rounded-sm border py-1.5 pr-2.5 pl-[34px] text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
               />
             </div>
 
@@ -82,106 +78,139 @@ export default function AdminListingManagementView({
                 setStatusFilter(e.target.value as ListingStatusFilter)
               }
               aria-label="Filter by availability"
-              className="border-divider bg-surface h-10 rounded-lg border px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+              className="border-divider-strong bg-background text-foreground focus-visible:outline-ring min-h-9 rounded-sm border px-2.5 py-1.5 text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
             >
-              <option value="all">All Listings</option>
+              <option value="all">All statuses</option>
               {LISTING_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {listingStatusView(status).label}
                 </option>
               ))}
             </select>
+
+            <span
+              role="status"
+              className="text-muted-foreground ml-auto text-[0.8125rem] whitespace-nowrap tabular-nums"
+            >
+              {shown.length.toLocaleString("en-PH")} of{" "}
+              {listings.length.toLocaleString("en-PH")} listings
+            </span>
           </div>
 
-          {shown.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-200 bg-white p-10 text-center dark:border-zinc-800 dark:bg-zinc-900">
-              <Building2 className="h-6 w-6 text-zinc-400" />
-              <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                {listings.length === 0
-                  ? "No listings are published yet."
-                  : "No listings match your search."}
-              </p>
-            </div>
-          ) : (
-            <div className="workspace-table border-divider bg-surface rounded-xl border">
-              <table role="table" aria-label="Listings" className="w-full">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader" scope="col">
-                      Property & Landlord
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Type & Rooms
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Monthly Rent
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Availability
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {shown.map((listing) => {
-                    const status = listingStatusView(
-                      listing.availabilityStatus,
-                    );
-                    return (
-                      <tr
-                        role="row"
-                        key={listing.id}
-                        className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
+          <table role="table" aria-label="Listings">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  Listing
+                </th>
+                <th role="columnheader" scope="col">
+                  Type &amp; rooms
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  className="admin-management-value"
+                >
+                  Monthly rent
+                </th>
+                <th role="columnheader" scope="col">
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {shown.length === 0 ? (
+                <tr role="row" className="admin-management-empty">
+                  <td
+                    role="cell"
+                    colSpan={4}
+                    className="px-4 py-[26px] text-center"
+                  >
+                    <strong className="block font-[680]">
+                      {listings.length === 0
+                        ? "No listings published yet"
+                        : "No listings found"}
+                    </strong>
+                    <small className="text-muted-foreground mt-1 block text-xs">
+                      {listings.length === 0
+                        ? "Published listings will appear here."
+                        : "Try a different search or filter."}
+                    </small>
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("all");
+                        }}
+                        className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring mt-3 inline-flex min-h-9 cursor-pointer items-center justify-center rounded-sm border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[780px]:min-h-11"
                       >
-                        <td role="cell">
-                          <Link
-                            href={`/listings/${encodeURIComponent(listing.id)}`}
-                            className="font-bold text-zinc-900 hover:text-purple-700 hover:underline dark:text-zinc-100 dark:hover:text-purple-300"
-                          >
-                            {listing.title}
-                          </Link>
-                          <div className="flex items-center gap-1 text-xs wrap-anywhere text-zinc-500 dark:text-zinc-400">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            {listing.city
-                              ? `${listing.address}, ${listing.city}`
-                              : listing.address}
-                          </div>
-                          <div className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                            Owner: {listing.landlordName ?? "No name yet"}
-                          </div>
-                        </td>
-                        <td role="cell" data-label="Type & rooms">
-                          <div className="font-medium text-zinc-700 dark:text-zinc-300">
-                            {listing.propertyType ?? "Type not set"}
-                          </div>
-                          <div className="text-[11px] whitespace-nowrap text-zinc-500 dark:text-zinc-400">
-                            {roomsLabel(
-                              listing.availableRooms,
-                              listing.totalRooms,
-                            )}
-                          </div>
-                        </td>
-                        <td
-                          role="cell"
-                          data-label="Monthly rent"
-                          className="font-bold whitespace-nowrap text-zinc-900 dark:text-zinc-100"
+                        Clear filters
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((listing) => {
+                  const status = listingStatusView(listing.availabilityStatus);
+                  const statusTone =
+                    status.group === "occupied"
+                      ? "text-error-text"
+                      : status.status === "almost_full"
+                        ? "text-warn"
+                        : "text-good";
+                  const location = listing.city
+                    ? `${listing.address}, ${listing.city}`
+                    : listing.address;
+
+                  return (
+                    <tr role="row" key={listing.id}>
+                      <th
+                        scope="row"
+                        role="rowheader"
+                        className="admin-management-subject font-normal wrap-anywhere"
+                      >
+                        <Link
+                          href={`/listings/${encodeURIComponent(listing.id)}`}
+                          className="hover:text-accent-foreground focus-visible:outline-ring font-[680] hover:underline focus-visible:outline-2"
                         >
-                          {formatRent(listing.monthlyRent)}
-                        </td>
-                        <td role="cell" data-label="Availability">
-                          <span
-                            className={`inline-flex rounded-sm border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.badgeClassName}`}
-                          >
-                            {status.label}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                          {listing.title}
+                        </Link>
+                        <small className="text-muted-foreground mt-0.5 block text-xs">
+                          {listing.landlordName ?? "No name yet"} &middot;{" "}
+                          {location}
+                        </small>
+                      </th>
+                      <td role="cell" data-label="Type & rooms">
+                        {listing.propertyType ?? "Type not set"}
+                        <small className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
+                          {roomsLabel(
+                            listing.availableRooms,
+                            listing.totalRooms,
+                          )}
+                        </small>
+                      </td>
+                      <td
+                        role="cell"
+                        data-label="Monthly rent"
+                        className="admin-management-value font-[650] tabular-nums"
+                      >
+                        {formatRent(listing.monthlyRent)}
+                      </td>
+                      <td role="cell" data-label="Status">
+                        <span
+                          className={`text-[0.79rem] font-[670] whitespace-nowrap ${statusTone}`}
+                        >
+                          {status.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
       )}
     </div>
   );

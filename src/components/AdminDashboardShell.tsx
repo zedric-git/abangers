@@ -20,6 +20,8 @@ interface AdminDashboardShellProps {
    * badge (#309), or null if it couldn't be counted. No badge at 0 or null.
    */
   pendingVerificationCount: number | null;
+  userInitials?: string;
+  userName?: string;
   children: React.ReactNode;
 }
 
@@ -31,6 +33,8 @@ interface AdminDashboardShellProps {
  */
 export default function AdminDashboardShell({
   pendingVerificationCount,
+  userInitials,
+  userName,
   children,
 }: AdminDashboardShellProps) {
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
@@ -87,13 +91,19 @@ export default function AdminDashboardShell({
   return (
     <>
       <SignedInOnly />
-      <DashboardSidebar items={adminNavItems} userRoleLabel="Admin Dashboard">
+      <DashboardSidebar
+        items={adminNavItems}
+        userRoleLabel="Admin workspace"
+        workspaceVariant="admin"
+        userInitials={userInitials}
+        userName={userName}
+      >
         <main
           id="workspace-content"
           tabIndex={-1}
-          className="bg-background min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
+          className="bg-background min-h-0 min-w-0 flex-1 overflow-y-auto px-[clamp(18px,3.6vw,53px)] pt-[25px] pb-11 max-[720px]:px-[13px] max-[720px]:pt-5 max-[720px]:pb-8"
         >
-          <div className="w-full">{children}</div>
+          <div className="mx-auto w-full max-w-[1450px]">{children}</div>
         </main>
       </DashboardSidebar>
 

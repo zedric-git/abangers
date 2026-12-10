@@ -78,9 +78,9 @@ export default function NearbySearch({
       <div>
         <label
           htmlFor={nearInputId}
-          className="mb-1 block text-xs font-medium text-zinc-500 dark:text-zinc-400"
+          className="text-muted-foreground mb-1 block text-[0.8125rem]"
         >
-          Near:
+          Near
         </label>
         <div className="flex items-center gap-2">
           <input
@@ -95,18 +95,18 @@ export default function NearbySearch({
               }
             }}
             placeholder="University, street, landmark..."
-            className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+            className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2 max-[1023px]:min-h-11 max-[1023px]:text-base"
           />
           <button
             type="button"
             onClick={() => void findPlaces()}
             disabled={!query.trim() || status === "searching"}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55 max-[1023px]:min-h-11"
           >
             {status === "searching" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Search className="h-3.5 w-3.5" />
+              <Search className="size-3.5" aria-hidden="true" />
             )}
             Find
           </button>
@@ -115,16 +115,19 @@ export default function NearbySearch({
         {places.length > 0 && (
           <ul
             aria-label="Places found"
-            className="mt-1.5 space-y-0.5 rounded-xl border border-zinc-200 bg-white p-1 shadow-xs dark:border-zinc-800 dark:bg-zinc-950"
+            className="border-divider bg-surface mt-1.5 space-y-0.5 rounded-lg border p-1 shadow-xs"
           >
             {places.map((place) => (
               <li key={place.id}>
                 <button
                   type="button"
                   onClick={() => pickPlace(place)}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-800 dark:text-zinc-300 dark:hover:bg-purple-950/40 dark:hover:text-purple-200"
+                  className="text-foreground hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors"
                 >
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+                  <MapPin
+                    className="text-accent-foreground mt-0.5 size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span className="line-clamp-2">{place.name}</span>
                 </button>
               </li>
@@ -133,19 +136,19 @@ export default function NearbySearch({
         )}
 
         {status === "no-results" && (
-          <p
-            role="status"
-            className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
-          >
+          <p role="status" className="text-muted-foreground mt-1.5 text-xs">
             No places found. Try another name, or tap a spot on the map.
           </p>
         )}
         {status === "failed" && (
           <p
             role="alert"
-            className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400"
+            className="text-error-text mt-1.5 flex items-start gap-1.5 text-xs"
           >
-            <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+            <AlertCircle
+              className="mt-px size-3.5 shrink-0"
+              aria-hidden="true"
+            />
             Couldn&apos;t look that up right now. You can tap the map instead.
           </p>
         )}
@@ -154,9 +157,9 @@ export default function NearbySearch({
       <div>
         <label
           htmlFor={radiusSelectId}
-          className="mb-1 block text-xs font-medium text-zinc-500 dark:text-zinc-400"
+          className="text-muted-foreground mb-1 block text-[0.8125rem]"
         >
-          Within:
+          Within
         </label>
         <select
           id={radiusSelectId}
@@ -165,7 +168,7 @@ export default function NearbySearch({
             const radius = Number(e.target.value);
             if (isSearchRadiusKm(radius)) onRadiusChange(radius);
           }}
-          className="w-full cursor-pointer rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-700 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200"
+          className="border-divider bg-background text-foreground focus-visible:outline-ring min-h-10 w-full cursor-pointer rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2 max-[1023px]:min-h-11 max-[1023px]:text-base"
         >
           {SEARCH_RADII_KM.map((radius) => (
             <option key={radius} value={radius}>
@@ -176,9 +179,9 @@ export default function NearbySearch({
       </div>
 
       {center ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-purple-200/80 bg-purple-50/70 px-3 py-2 text-xs dark:border-purple-900/50 dark:bg-purple-950/30">
-          <span className="flex min-w-0 items-center gap-1.5 text-purple-900 dark:text-purple-200">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+        <div className="border-divider bg-accent text-accent-foreground flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">
               Around <strong>{center.label ?? "the pin on the map"}</strong>
             </span>
@@ -186,14 +189,14 @@ export default function NearbySearch({
           <button
             type="button"
             onClick={() => onCenterChange(null)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg px-1.5 py-0.5 font-semibold text-purple-700 transition-colors hover:bg-purple-100 dark:text-purple-300 dark:hover:bg-purple-900/40"
+            className="hover:bg-surface inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold transition-colors"
           >
-            <X className="h-3 w-3" />
+            <X className="size-3" aria-hidden="true" />
             Clear
           </button>
         </div>
       ) : (
-        <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted-foreground text-xs leading-relaxed">
           Find a place above, or open the map and tap a spot, to see what&apos;s
           within reach.
         </p>

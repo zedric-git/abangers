@@ -1,13 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ImageOff,
-  ListChecks,
-  Mail,
-  Phone,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, ImageOff } from "lucide-react";
 import VerificationReviewActions from "@/components/VerificationReviewActions";
 import VerificationReviewPhotos from "@/components/VerificationReviewPhotos";
 import {
@@ -64,9 +57,9 @@ export default async function ReviewVerificationPage({
   const backLink = (
     <Link
       href={ADMIN_VERIFICATIONS_PATH}
-      className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
+      className="text-muted-foreground hover:text-foreground focus-visible:outline-ring mb-3.5 inline-flex items-center gap-[7px] text-[0.83rem] font-[690] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <ArrowLeft className="h-4 w-4" />
+      <ArrowLeft className="size-4" aria-hidden="true" />
       All verification requests
     </Link>
   );
@@ -74,13 +67,13 @@ export default async function ReviewVerificationPage({
   // The read failed: it may well be there, so don't say it isn't.
   if (data.kind === "failed") {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="min-w-0">
         {backLink}
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>{REVIEW_LOAD_ERROR}</p>
         </div>
       </div>
@@ -91,35 +84,47 @@ export default async function ReviewVerificationPage({
   const { landlord } = submission;
   const mobileNumber = formatMobileNumber(landlord.contactNumber);
   const socialLinks = socialLinksOf(landlord);
+  const landlordDisplayName = landlord.fullName ?? "No name on their profile";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="min-w-0">
       {backLink}
 
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
-          Review verification
-        </h1>
-        <p className="mt-1 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-          {idTypeLabel(submission.idType)} · Sent{" "}
-          {formatSubmittedAt(submission.submittedAt)}
-        </p>
-      </div>
+      <header className="mb-[18px] flex flex-wrap items-end justify-between gap-4 max-[720px]:mb-[15px]">
+        <div>
+          <h1 className="text-[2.05rem] leading-[1.13] font-[760] tracking-[-0.03em] max-[720px]:text-[1.89rem]">
+            Review verification
+          </h1>
+          <p className="text-muted-foreground mt-[7px] text-[0.9rem] max-[720px]:text-[0.85rem]">
+            {landlordDisplayName} · {idTypeLabel(submission.idType)}
+          </p>
+        </div>
+        <span className="text-warn text-[0.79rem] font-[670]">
+          Pending review
+        </span>
+      </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-4 max-[720px]:gap-3 min-[721px]:grid-cols-[minmax(0,2.2fr)_minmax(236px,1fr)]">
         {/* The photos */}
         <section
           aria-labelledby="photos-heading"
-          className="border-divider bg-surface rounded-xl border p-4"
+          className="border-divider bg-surface overflow-hidden rounded-sm border"
         >
-          <h2
-            id="photos-heading"
-            className="text-sm font-bold text-zinc-900 dark:text-zinc-100"
-          >
-            ID and selfie
-          </h2>
-          <div className="mt-4">
+          <header className="border-divider-strong flex min-h-14 items-center justify-between gap-2.5 border-b px-[15px] py-2.5">
+            <div>
+              <h2
+                id="photos-heading"
+                className="text-[1.06rem] leading-tight font-bold tracking-[-0.012em]"
+              >
+                ID and selfie
+              </h2>
+              <p className="text-muted-foreground mt-1 text-[0.77rem]">
+                Select a photo to open full size in a new tab.
+              </p>
+            </div>
+          </header>
+          <div className="p-3.5 max-[720px]:p-2.5">
             {photos ? (
               <VerificationReviewPhotos
                 photos={photos}
@@ -130,65 +135,80 @@ export default async function ReviewVerificationPage({
             ) : (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+                className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-3.5 py-3 text-sm"
               >
-                <ImageOff className="mt-0.5 h-5 w-5 shrink-0" />
+                <ImageOff
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <p>{PHOTOS_LOAD_ERROR}</p>
               </div>
             )}
           </div>
         </section>
 
-        <div className="space-y-4">
+        <div className="grid gap-3">
           {/* The landlord's profile */}
           <section
             aria-labelledby="landlord-heading"
-            className="border-divider bg-surface rounded-xl border p-4"
+            className="border-divider bg-surface overflow-hidden rounded-sm border"
           >
-            <h2
-              id="landlord-heading"
-              className="text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400"
-            >
-              Landlord profile
-            </h2>
-            <p className="mt-1 text-lg font-extrabold break-words text-zinc-950 dark:text-zinc-50">
-              {landlord.fullName ?? "No name on their profile"}
-            </p>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Check that it matches the name on the ID.
-            </p>
+            <header className="border-divider-strong border-b px-[15px] py-2.5">
+              <h2
+                id="landlord-heading"
+                className="text-[1.06rem] leading-tight font-bold tracking-[-0.012em]"
+              >
+                Landlord profile
+              </h2>
+            </header>
 
-            <dl className="mt-5 space-y-3 text-sm">
-              <div className="flex items-start gap-2.5">
-                <dt>
-                  <Mail className="mt-0.5 h-4 w-4 text-zinc-400" />
-                  <span className="sr-only">Email</span>
+            <dl className="grid gap-2.5 px-[15px] py-[13px]">
+              <div>
+                <dt className="text-muted-foreground mb-0.5 text-[0.73rem]">
+                  Name on profile
                 </dt>
-                <dd className="min-w-0 break-words text-zinc-800 dark:text-zinc-200">
+                <dd className="text-[0.84rem] font-[620] wrap-anywhere">
+                  {landlordDisplayName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground mb-0.5 text-[0.73rem]">
+                  Email
+                </dt>
+                <dd className="text-[0.84rem] font-[620] wrap-anywhere">
                   {landlord.email ?? "No email on their profile"}
                 </dd>
               </div>
-              <div className="flex items-start gap-2.5">
-                <dt>
-                  <Phone className="mt-0.5 h-4 w-4 text-zinc-400" />
-                  <span className="sr-only">Mobile number</span>
+              <div>
+                <dt className="text-muted-foreground mb-0.5 text-[0.73rem]">
+                  Mobile number
                 </dt>
-                <dd className="text-zinc-800 dark:text-zinc-200">
+                <dd className="text-[0.84rem] font-[620] tabular-nums">
                   {mobileNumber ?? "No mobile number on their profile"}
                 </dd>
               </div>
+              <div>
+                <dt className="text-muted-foreground mb-0.5 text-[0.73rem]">
+                  Submitted (PHT)
+                </dt>
+                <dd className="text-[0.84rem] font-[620] tabular-nums">
+                  <time dateTime={submission.submittedAt}>
+                    {formatSubmittedAt(submission.submittedAt)}
+                  </time>
+                </dd>
+              </div>
               {socialLinks.map((link) => (
-                <div key={link.label} className="flex items-start gap-2.5">
-                  <dt className="w-16 shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                <div key={link.label}>
+                  <dt className="text-muted-foreground mb-0.5 text-[0.73rem]">
                     {link.label}
                   </dt>
-                  <dd className="min-w-0 break-all text-zinc-800 dark:text-zinc-200">
+                  <dd className="text-[0.84rem] font-[620] wrap-anywhere">
                     {link.href ? (
                       <a
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-purple-700 underline underline-offset-2 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-200"
+                        className="text-accent-foreground underline underline-offset-2 hover:opacity-85"
                       >
                         {link.text}
                         <span className="sr-only"> (opens in a new tab)</span>
@@ -205,28 +225,35 @@ export default async function ReviewVerificationPage({
           {/* What to check, then the decision */}
           <section
             aria-labelledby="decision-heading"
-            className="border-divider bg-surface rounded-xl border p-4"
+            className="border-divider bg-surface overflow-hidden rounded-sm border"
           >
-            <h2
-              id="decision-heading"
-              className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100"
-            >
-              <ListChecks className="h-4 w-4 text-purple-700 dark:text-purple-400" />
-              What to check
-            </h2>
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-xs text-zinc-600 dark:text-zinc-400">
+            <header className="border-divider-strong border-b px-[15px] py-2.5">
+              <h2
+                id="decision-heading"
+                className="text-[1.06rem] leading-tight font-bold tracking-[-0.012em]"
+              >
+                What to check
+              </h2>
+            </header>
+            <ul className="text-muted-foreground grid gap-[7px] px-[15px] py-[13px] text-[0.79rem]">
               {WHAT_TO_CHECK.map((check) => (
-                <li key={check}>{check}</li>
+                <li key={check} className="flex gap-[7px]">
+                  <Check
+                    className="text-accent-foreground mt-0.5 size-[15px] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{check}</span>
+                </li>
               ))}
             </ul>
 
-            <div className="mt-5">
+            <footer className="border-divider border-t px-[15px] py-2.5">
               <VerificationReviewActions
                 submissionId={submission.id}
                 landlordName={landlord.fullName}
                 canApprove={photos !== null}
               />
-            </div>
+            </footer>
           </section>
         </div>
       </div>

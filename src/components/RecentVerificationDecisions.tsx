@@ -9,72 +9,85 @@ export default function RecentVerificationDecisions({
   return (
     <section
       aria-labelledby="recent-decisions"
-      className="border-divider bg-surface rounded-xl border"
+      className="border-divider bg-surface overflow-hidden rounded-sm border"
     >
-      <header className="border-divider border-b px-4 py-3">
-        <h2 id="recent-decisions" className="text-base font-bold">
-          Recent decisions
-        </h2>
+      <header className="border-divider-strong flex min-h-14 items-center justify-between gap-2.5 border-b px-[15px] py-2.5">
+        <div>
+          <h2
+            id="recent-decisions"
+            className="text-[1.06rem] leading-tight font-bold tracking-[-0.012em]"
+          >
+            Recent decisions
+          </h2>
+          <p className="text-muted-foreground mt-1 text-[0.77rem]">
+            Latest landlord verification outcomes
+          </p>
+        </div>
       </header>
       {decisions === null ? (
-        <p role="alert" className="text-muted-foreground p-4 text-sm">
+        <p role="alert" className="text-error-text px-[15px] py-4 text-sm">
           Could not load recent decisions. Refresh to try again.
         </p>
       ) : decisions.length === 0 ? (
-        <p className="text-muted-foreground p-4 text-sm">
+        <p className="text-muted-foreground px-[15px] py-4 text-sm">
           No verifications have been reviewed yet.
         </p>
       ) : (
-        <div className="workspace-table">
-          <table
-            className="w-full"
-            aria-labelledby="recent-decisions"
-            role="table"
-          >
-            <thead role="rowgroup">
-              <tr role="row">
-                <th scope="col" role="columnheader">
-                  Landlord
+        <table
+          className="admin-table admin-decision-table"
+          aria-labelledby="recent-decisions"
+          role="table"
+        >
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                Landlord
+              </th>
+              <th scope="col" role="columnheader" className="w-[110px]">
+                Decision
+              </th>
+              <th
+                scope="col"
+                role="columnheader"
+                className="w-[176px] text-right"
+              >
+                Reviewed (PHT)
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {decisions.map(({ id, status, reviewedAt, landlordName }) => (
+              <tr role="row" key={id}>
+                <th
+                  scope="row"
+                  role="rowheader"
+                  className="text-left font-normal wrap-anywhere"
+                >
+                  <strong>{landlordName ?? "Landlord"}</strong>
                 </th>
-                <th scope="col" role="columnheader">
-                  Decision
-                </th>
-                <th scope="col" role="columnheader">
-                  Reviewed (PHT)
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {decisions.map(({ id, status, reviewedAt, landlordName }) => (
-                <tr role="row" key={id}>
-                  <td role="cell" className="font-semibold wrap-anywhere">
-                    {landlordName ?? "Landlord"}
-                  </td>
-                  <td role="cell" data-label="Decision">
-                    <span
-                      className={
-                        status === "approved"
-                          ? "rounded-sm bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
-                          : "rounded-sm bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-900 dark:bg-rose-950 dark:text-rose-200"
-                      }
-                    >
-                      {status === "approved" ? "Approved" : "Rejected"}
-                    </span>
-                  </td>
-                  <td
-                    role="cell"
-                    data-label="Reviewed"
-                    className="text-muted-foreground tabular-nums"
+                <td role="cell">
+                  <span
+                    className={
+                      status === "approved"
+                        ? "text-good text-[0.79rem] font-[670]"
+                        : "text-error-text text-[0.79rem] font-[670]"
+                    }
                   >
-                    <time dateTime={reviewedAt}>
-                      {formatSubmittedAt(reviewedAt)}
-                    </time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    {status === "approved" ? "Approved" : "Rejected"}
+                  </span>
+                </td>
+                <td
+                  role="cell"
+                  className="admin-decision-time text-muted-foreground text-right whitespace-nowrap tabular-nums"
+                >
+                  <time dateTime={reviewedAt}>
+                    {formatSubmittedAt(reviewedAt)}
+                  </time>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );
