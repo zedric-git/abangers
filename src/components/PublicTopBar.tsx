@@ -16,28 +16,25 @@ export default function PublicTopBar({
     <>
       <a
         href="#public-content"
-        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:px-4 focus:py-2"
+        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:px-[13px] focus:py-[9px]"
       >
         Skip to content
       </a>
       <header className="border-divider bg-surface text-foreground sticky top-0 z-30 shrink-0 border-b">
-        <div className="public-frame flex min-h-16 items-center justify-between gap-2">
-          <SiteBrand className="gap-1.5 text-base sm:gap-2.5 sm:text-lg" />
+        <div className="public-frame flex min-h-16 items-center justify-between gap-3 max-[639px]:min-h-[61px] max-[639px]:gap-1.5">
+          <SiteBrand />
           <nav
             aria-label="Public navigation"
-            className="flex items-center gap-1 sm:gap-2"
+            className="flex items-center justify-end gap-[9px] max-[639px]:gap-[5px]"
           >
-            <Link
-              href="/"
-              className="public-header-button hidden sm:inline-flex"
-            >
+            <Link href="/" className="public-header-button max-[420px]:hidden">
               Home
             </Link>
             <HeaderAuthButtons
               isAuthenticated={isAuthenticated}
               dashboardPath={dashboardPath}
             />
-            <ThemeToggle className="size-9 [@media(pointer:coarse)]:size-10" />
+            <ThemeToggle className="h-[41px] w-10 max-[639px]:size-11" />
           </nav>
         </div>
       </header>

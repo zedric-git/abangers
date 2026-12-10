@@ -70,25 +70,25 @@ export default async function PublicListingsPage({
   const listings: ListingPreview[] = rows ?? [];
 
   return (
-    <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
+    <div className="public-browse-shell bg-background text-foreground flex min-h-dvh flex-col">
       {/* Logo, Home, and Log In / Sign Up or My Dashboard / Log Out (#86) */}
       <PublicTopBar
         isAuthenticated={Boolean(user)}
         dashboardPath={dashboardPath}
       />
 
-      {/* Main Content: Natural document scrolling down the page */}
+      {/* Main Content: Natural document scrolling on mobile/short viewports, split-pane on tall desktop */}
       <main
         id="public-content"
         tabIndex={-1}
-        className="public-frame flex h-full min-h-0 flex-1 flex-col overflow-hidden pt-4 pb-3 sm:pt-6 sm:pb-4"
+        className="public-frame flex min-h-0 flex-1 flex-col"
       >
         {/* After a missing listing's redirect: say why they landed here (#93) */}
         {showMissingListingNote && (
-          <MissingListingNote className="mb-4 shrink-0" />
+          <MissingListingNote className="mt-4 shrink-0" />
         )}
 
-        <div className="flex h-full min-h-0 w-full flex-1 flex-col">
+        <div className="flex min-h-0 w-full flex-1 flex-col">
           {/* Error state if database query fails (distinct from 0 listings) */}
           {error ? (
             <div className="mx-auto mt-8 max-w-lg rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center dark:border-rose-900/60 dark:bg-rose-950/30">
@@ -121,6 +121,13 @@ export default async function PublicListingsPage({
           )}
         </div>
       </main>
+
+      <footer className="border-divider bg-surface text-muted-foreground shrink-0 border-t text-[0.8rem]">
+        <div className="public-frame flex min-h-[54px] flex-wrap items-center justify-between gap-3 py-1.5 max-[639px]:min-h-12">
+          <span>Abangers</span>
+          <span>Boarding house listings in Cebu</span>
+        </div>
+      </footer>
     </div>
   );
 }

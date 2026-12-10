@@ -13,7 +13,8 @@ import {
   Building2,
   X,
   RotateCcw,
-  ArrowRight,
+  ArrowUpRight,
+  List,
   PanelLeft,
   ChevronDown,
   Check,
@@ -696,27 +697,30 @@ export default function PublicListingsView({
     <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3.5">
       {/* Rent Section */}
       <div>
-        <p className="mb-1.5 text-xs font-bold">Monthly rent</p>
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min={0}
-            value={minRent}
-            onChange={(e) => setMinRent(e.target.value)}
-            aria-label="Minimum monthly rent"
-            placeholder="Min (₱)"
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
-          />
-          <span className="text-xs font-bold text-zinc-400">-</span>
-          <input
-            type="number"
-            min={0}
-            value={maxRent}
-            onChange={(e) => setMaxRent(e.target.value)}
-            aria-label="Maximum monthly rent"
-            placeholder="Max (₱)"
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
-          />
+        <p className="mb-1.5 text-[0.8125rem] font-[750]">Monthly rent</p>
+        <div className="grid grid-cols-2 items-end gap-2">
+          <label className="text-muted-foreground grid min-w-0 gap-1 text-[0.8125rem]">
+            <span>Min (₱)</span>
+            <input
+              type="number"
+              min={0}
+              value={minRent}
+              onChange={(e) => setMinRent(e.target.value)}
+              placeholder="Any"
+              className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2 max-[1023px]:min-h-11 max-[1023px]:text-base"
+            />
+          </label>
+          <label className="text-muted-foreground grid min-w-0 gap-1 text-[0.8125rem]">
+            <span>Max (₱)</span>
+            <input
+              type="number"
+              min={0}
+              value={maxRent}
+              onChange={(e) => setMaxRent(e.target.value)}
+              placeholder="Any"
+              className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2 max-[1023px]:min-h-11 max-[1023px]:text-base"
+            />
+          </label>
         </div>
       </div>
 
@@ -877,7 +881,7 @@ export default function PublicListingsView({
   // The rest of the filters' header, after its title: how many filters are
   // on, and Reset. The sidebar and the drawer both show them (#316).
   const filterCountBadge = activeFilterCount > 0 && (
-    <span className="bg-primary text-primary-foreground inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
+    <span className="bg-accent text-accent-foreground inline-flex min-w-[20px] items-center justify-center rounded-[5px] px-1 py-0.5 text-xs font-[710] tabular-nums">
       {activeFilterCount}
     </span>
   );
@@ -885,23 +889,23 @@ export default function PublicListingsView({
     <button
       type="button"
       onClick={clearAllFilters}
-      className="cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-purple-600 transition-colors hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-950/40"
+      className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-8 cursor-pointer items-center justify-center rounded-lg border px-2 py-1 text-[0.82rem] font-[710] transition-colors max-[1023px]:min-h-11"
     >
       Reset
     </button>
   );
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-      {/* Area 1: Top Header & Search Bar (Shrink-0, Fixed at Top, Solid Background, Never Scrolls) */}
-      <div className="shrink-0 space-y-4 pb-4">
-        {/* Header & Title (Matches Pic 2 & Pic 4 from .Abangers UI) */}
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col">
+      {/* Area 1: Top Header & Search Bar */}
+      <div className="shrink-0">
+        {/* Header & Title */}
         {variant === "public" ? (
-          <div className="mx-auto max-w-4xl py-2 text-center sm:py-3">
-            <h1 className="text-[clamp(1.75rem,4vw,2.35rem)] leading-tight font-bold tracking-tight text-balance">
+          <div className="pt-[30px] pb-[23px] text-center max-[639px]:pt-[22px] max-[639px]:pb-[17px]">
+            <h1 className="text-[2.35rem] leading-[1.12] font-[750] tracking-[-0.04em] text-balance max-[639px]:text-[1.75rem] max-[639px]:leading-[1.13]">
               Find Your Next Home in Cebu
             </h1>
-            <p className="mt-1.5 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
+            <p className="text-muted-foreground mx-auto mt-2 max-w-[65ch] text-[0.9375rem] text-pretty max-[639px]:mt-1.5 max-[639px]:text-sm">
               Search boarding houses, bedspaces, and rooms near your university
               or workplace.
             </p>
@@ -915,7 +919,7 @@ export default function PublicListingsView({
           role="search"
           aria-label="Search and filter boarding houses"
           onSubmit={handleSearchSubmit}
-          className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3"
+          className="mb-3.5 flex flex-wrap items-stretch gap-2.5 max-[639px]:mb-[11px] max-[639px]:gap-[7px] sm:flex-nowrap"
         >
           {/* Filter buttons on the LEFT side (#316). Below lg: opens the
               filters drawer. */}
@@ -925,9 +929,9 @@ export default function PublicListingsView({
             onClick={openFilterDrawer}
             aria-haspopup="dialog"
             aria-expanded={isFilterDrawerOpen}
-            className="border-divider bg-surface inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold text-zinc-700 shadow-2xs transition-all hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 sm:gap-2 sm:px-4 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:hidden"
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="text-accent-foreground size-4" />
             <span>Filters</span>
             {filterCountBadge}
           </button>
@@ -936,20 +940,20 @@ export default function PublicListingsView({
             type="button"
             onClick={() => setIsFilterPanelOpen((prev) => !prev)}
             aria-expanded={isFilterPanelOpen}
-            className={`hidden h-11 shrink-0 items-center gap-2 rounded-lg border px-4 text-xs font-semibold shadow-2xs transition-all lg:inline-flex ${
+            className={`hidden min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:inline-flex ${
               isFilterPanelOpen
-                ? "bg-accent text-accent-foreground border-transparent"
-                : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+                ? "border-accent bg-accent text-accent-foreground hover:border-ring"
+                : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="text-accent-foreground size-4" />
             <span>{isFilterPanelOpen ? "Hide Filters" : "Filters"}</span>
             {activeFilterCount > 0 && (
               <span
-                className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                className={`inline-flex min-w-[20px] items-center justify-center rounded-[5px] px-1 py-0.5 text-xs font-[710] tabular-nums ${
                   isFilterPanelOpen
-                    ? "bg-white text-purple-700"
-                    : "bg-primary text-primary-foreground"
+                    ? "bg-surface text-accent-foreground"
+                    : "bg-accent text-accent-foreground"
                 }`}
               >
                 {activeFilterCount}
@@ -958,10 +962,10 @@ export default function PublicListingsView({
           </button>
 
           {/* Search Input Bar (own full-width row below sm, centered on sm+) */}
-          <div className="relative order-first basis-full sm:order-none sm:flex-1">
+          <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
+              className="text-accent-foreground pointer-events-none absolute top-1/2 left-[13px] size-4 -translate-y-1/2"
             />
             <input
               type="search"
@@ -973,16 +977,16 @@ export default function PublicListingsView({
               }}
               aria-label="Search by university, street, or boarding house name"
               placeholder="Neighborhood, street, or rental name"
-              className="border-divider bg-surface flex h-11 w-full rounded-lg border py-2 pr-10 pl-10 text-xs shadow-2xs transition-colors placeholder:text-zinc-400 focus:border-purple-600 focus:ring-2 focus:ring-purple-500/20 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-purple-400"
+              className="border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:outline-ring flex min-h-[46px] w-full rounded-lg border py-2 pr-10 pl-[39px] text-[0.9375rem] transition-colors focus-visible:outline-2 max-[639px]:text-base"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={clearSearchWords}
                 aria-label="Clear search query"
-                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-full p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
+                className="text-muted-foreground hover:bg-subtle hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1.5"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="size-3.5" />
               </button>
             )}
           </div>
@@ -991,12 +995,10 @@ export default function PublicListingsView({
           <button
             type="submit"
             disabled={lookupStatus === "searching"}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-xs transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-5"
+            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-wait disabled:opacity-70"
           >
-            {lookupStatus === "searching" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4" />
+            {lookupStatus === "searching" && (
+              <Loader2 className="size-4 animate-spin" />
             )}
             <span>Search</span>
           </button>
@@ -1009,131 +1011,102 @@ export default function PublicListingsView({
                 setViewMode((prev) => (prev === "map" ? "grid" : "map"))
               }
               aria-pressed={viewMode === "map"}
-              className={`ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold shadow-2xs transition-all sm:ml-0 sm:gap-2 sm:px-4 lg:hidden ${
+              className={`ml-auto inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px sm:ml-0 lg:hidden ${
                 viewMode === "map"
-                  ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
               }`}
             >
-              <MapIcon className="h-4 w-4" />
+              {viewMode === "map" ? (
+                <List className="size-4" aria-hidden="true" />
+              ) : (
+                <MapIcon className="size-4" aria-hidden="true" />
+              )}
               <span>{viewMode === "map" ? "List" : "Map"}</span>
             </button>
           )}
         </form>
 
-        {/* 2nd Pic: This part of the UI ONLY appears if and only if there are active filters */}
+        {/* Active filters bar: appears only when filters are active */}
         {activeFilterCount > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-purple-200/80 bg-white px-4 py-2.5 shadow-2xs dark:border-purple-900/50 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Filters active ({activeFilterCount}) • Showing{" "}
-                {filteredListings.length}{" "}
-                {filteredListings.length === 1 ? "match" : "matches"}:
-              </span>
-              {(minRentLimit !== undefined || maxRentLimit !== undefined) && (
-                <FilterPill
-                  label={`Rent: ₱${minRentLimit ?? 0} - ₱${maxRentLimit ?? "Any"}`}
-                  onRemove={() => {
-                    setMinRent("");
-                    setMaxRent("");
-                  }}
-                />
-              )}
-              {searchCenter && (
-                <FilterPill
-                  label={`Within ${formatRadius(radiusKm)} of ${searchCenter.label ?? "the pin"}`}
-                  onRemove={() => changeSearchCenter(null)}
-                />
-              )}
-              {selectedPropertyTypes.map((t) => (
-                <FilterPill
-                  key={t}
-                  label={t}
-                  onRemove={() => toggleItem(setSelectedPropertyTypes, t)}
-                />
-              ))}
-              {selectedOccupancyTypes.map((t) => (
-                <FilterPill
-                  key={t}
-                  label={t}
-                  onRemove={() => toggleItem(setSelectedOccupancyTypes, t)}
-                />
-              ))}
-              {selectedGenders.map((g) => (
-                <FilterPill
-                  key={g}
-                  label={g}
-                  onRemove={() => toggleItem(setSelectedGenders, g)}
-                />
-              ))}
-              {selectedFeatures.map((feature) => (
-                <FilterPill
-                  key={`feature:${feature}`}
-                  label={feature}
-                  onRemove={() => toggleItem(setSelectedFeatures, feature)}
-                />
-              ))}
-              {selectedHouseRules.map((rule) => (
-                <FilterPill
-                  key={`rule:${rule}`}
-                  label={rule}
-                  onRemove={() => toggleItem(setSelectedHouseRules, rule)}
-                />
-              ))}
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                className="ml-1 cursor-pointer text-xs font-bold text-purple-600 underline-offset-2 hover:underline dark:text-purple-400"
-              >
-                Reset all
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* Below lg: opens the filters drawer (#316) */}
-              <button
-                type="button"
-                onClick={openFilterDrawer}
-                aria-haspopup="dialog"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold text-purple-600 transition-colors hover:bg-purple-50 lg:hidden dark:text-purple-400 dark:hover:bg-purple-950/40"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Open Filters
-              </button>
-              {/* From lg up: shows and hides the sidebar */}
-              <button
-                type="button"
-                onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-                className="hidden cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold text-purple-600 transition-colors hover:bg-purple-50 lg:inline-flex dark:text-purple-400 dark:hover:bg-purple-950/40"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                {isFilterPanelOpen
-                  ? "Hide Filters Panel"
-                  : "Open Filters Panel"}
-              </button>
-            </div>
+          <div className="border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
+            <strong className="text-foreground">
+              Filters active ({activeFilterCount})
+            </strong>
+            {(minRentLimit !== undefined || maxRentLimit !== undefined) && (
+              <FilterPill
+                label={`Rent: ₱${minRentLimit ?? 0} – ${maxRentLimit ? `₱${maxRentLimit}` : "Any"}`}
+                onRemove={() => {
+                  setMinRent("");
+                  setMaxRent("");
+                }}
+              />
+            )}
+            {searchCenter && (
+              <FilterPill
+                label={`Within ${formatRadius(radiusKm)} of ${searchCenter.label ?? "the pin"}`}
+                onRemove={() => changeSearchCenter(null)}
+              />
+            )}
+            {selectedPropertyTypes.map((t) => (
+              <FilterPill
+                key={t}
+                label={t}
+                onRemove={() => toggleItem(setSelectedPropertyTypes, t)}
+              />
+            ))}
+            {selectedOccupancyTypes.map((t) => (
+              <FilterPill
+                key={t}
+                label={t}
+                onRemove={() => toggleItem(setSelectedOccupancyTypes, t)}
+              />
+            ))}
+            {selectedGenders.map((g) => (
+              <FilterPill
+                key={g}
+                label={g}
+                onRemove={() => toggleItem(setSelectedGenders, g)}
+              />
+            ))}
+            {selectedFeatures.map((feature) => (
+              <FilterPill
+                key={`feature:${feature}`}
+                label={feature}
+                onRemove={() => toggleItem(setSelectedFeatures, feature)}
+              />
+            ))}
+            {selectedHouseRules.map((rule) => (
+              <FilterPill
+                key={`rule:${rule}`}
+                label={rule}
+                onRemove={() => toggleItem(setSelectedHouseRules, rule)}
+              />
+            ))}
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-8 cursor-pointer items-center justify-center rounded-lg border px-2 py-1 text-[0.82rem] font-[710] transition-colors max-[639px]:min-h-11"
+            >
+              Reset all
+            </button>
           </div>
         )}
       </div>
 
-      {/* Main Layout: 2 Fixed-Height Panels with Independent Scrolling */}
-      <div className="flex min-h-0 w-full flex-1 items-stretch gap-6 overflow-hidden">
-        {/* Area 2: Collapsible Filters Sidebar (Independent Scroll, Fixed
-            Width, Fixed Height), from lg (1024px) up only. Below lg the
-            filters are in the drawer after it, so the listings get the
-            whole width (#316). */}
+      {/* Main Layout: 2 Panels with Independent Scrolling on Desktop */}
+      <div className="flex min-h-0 w-full flex-1 items-stretch gap-5 pb-3 max-[1023px]:pb-[21px]">
+        {/* Area 2: Collapsible Filters Sidebar, from lg (1024px) up only */}
         {isFilterPanelOpen && (
           <aside
             id="renter-filter-sidebar"
             aria-label="Property filters"
             className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-[clamp(202px,18vw,240px)]"
           >
-            {/* Outer Card: owns rounded-3xl border and clips inner scrollbar cleanly inside */}
             <div className="border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
-              {/* Panel Header with Title, Count, Reset, and Collapse Icon (Pinned at top of card) */}
-              <div className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+              <div className="border-divider flex min-h-[51px] shrink-0 items-center justify-between gap-2 border-b px-[13px] py-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                  <h2 className="text-foreground text-base font-[750]">
                     Filters
                   </h2>
                   {filterCountBadge}
@@ -1145,47 +1118,28 @@ export default function PublicListingsView({
                     onClick={() => setIsFilterPanelOpen(false)}
                     title="Collapse filter panel"
                     aria-label="Collapse filter panel"
-                    className="cursor-pointer rounded-lg p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    className="border-divider bg-surface text-muted-foreground hover:border-accent-foreground hover:bg-subtle hover:text-foreground inline-grid size-[34px] cursor-pointer place-items-center rounded-lg border transition-colors"
                   >
-                    <PanelLeft className="h-4 w-4" />
+                    <PanelLeft className="size-4" />
                   </button>
                 </div>
               </div>
 
               {filterControls}
-              <div className="border-divider flex shrink-0 items-center gap-2 border-t p-3">
-                <button
-                  type="button"
-                  onClick={() => resultsRef.current?.focus()}
-                  className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold"
-                >
-                  View results
-                </button>
-                {filterResetButton}
-              </div>
             </div>
           </aside>
         )}
 
-        {/* Below lg: the filters drawer, over the listings (#316). The
-            Filters buttons open it; its X, Escape, a tap outside it and
-            Show N listings close it. */}
+        {/* Below lg: the filters drawer, over the listings (#316) */}
         <Sheet open={isFilterDrawerOpen} onOpenChange={setIsFilterDrawerOpen}>
           <SheetContent
             side="left"
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => {
-              // Focus the drawer itself, not its first box: on a phone,
-              // focusing the rent box would open the keyboard over the
-              // filters. Screen readers still start at the drawer.
               event.preventDefault();
               (event.currentTarget as HTMLElement | null)?.focus();
             }}
             onCloseAutoFocus={(event) => {
-              // Radix gives the focus back to a SheetTrigger, and our
-              // buttons aren't one. Give it to the button that opened the
-              // drawer, or to the toolbar's Filters if that one is gone
-              // (the "Filters active" bar goes when the filters are reset).
               event.preventDefault();
               const opener = filterDrawerOpenerRef.current;
               const focusTarget = opener?.isConnected
@@ -1193,12 +1147,12 @@ export default function PublicListingsView({
                 : filtersButtonRef.current;
               focusTarget?.focus();
             }}
-            className="w-[85vw] max-w-sm gap-0 border-zinc-200 bg-white p-0 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+            className="border-divider bg-surface w-[85vw] max-w-[355px] gap-0 rounded-r-2xl p-0 focus:outline-none"
           >
             {/* pr-12 leaves room for the drawer's own X, top right */}
-            <SheetHeader className="flex-row items-center justify-between gap-2 border-b border-zinc-100 py-3.5 pr-12 pl-5 dark:border-zinc-800">
+            <SheetHeader className="border-divider flex min-h-[51px] flex-row items-center justify-between gap-2 border-b py-2 pr-12 pl-3.5">
               <div className="flex items-center gap-2">
-                <SheetTitle className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                <SheetTitle className="text-foreground text-base font-[750]">
                   Filters
                 </SheetTitle>
                 {filterCountBadge}
@@ -1208,11 +1162,11 @@ export default function PublicListingsView({
 
             {filterControls}
 
-            <SheetFooter className="border-t border-zinc-100 p-4 dark:border-zinc-800">
+            <SheetFooter className="border-divider border-t px-3.5 py-3">
               <button
                 type="button"
                 onClick={() => setIsFilterDrawerOpen(false)}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover w-full cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
+                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover min-h-11 w-full cursor-pointer rounded-lg border px-4 py-2.5 text-[0.82rem] font-[710] transition-colors"
               >
                 Show {filteredListings.length}{" "}
                 {filteredListings.length === 1 ? "listing" : "listings"}
@@ -1302,11 +1256,14 @@ export default function PublicListingsView({
                       ? "fully_occupied"
                       : listing.availability_status,
                   );
-                  const roomsLeft = `${listing.available_rooms} ${
-                    listing.available_rooms === 1 ? "room" : "rooms"
-                  } left`;
+                  const roomsLabel =
+                    listing.available_rooms === 1
+                      ? "1 room left"
+                      : `${listing.available_rooms} rooms available`;
                   const isFull = statusView.group === "occupied";
-                  const isAlmostFull = statusView.status === "almost_full";
+                  const isLastOrAlmostFull =
+                    listing.available_rooms === 1 ||
+                    statusView.status === "almost_full";
                   const coverImage =
                     listing.cover_image ||
                     (listing.images && listing.images.length > 0
@@ -1324,7 +1281,7 @@ export default function PublicListingsView({
                   return (
                     <article
                       key={listing.id}
-                      className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-colors"
+                      className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow,transform] duration-150 hover:shadow-[0_4px_12px_#2a193215] motion-safe:hover:-translate-y-0.5"
                     >
                       <div className="bg-subtle relative aspect-[2.15] w-full overflow-hidden">
                         <Link
@@ -1340,7 +1297,7 @@ export default function PublicListingsView({
                               alt=""
                               fill
                               unoptimized
-                              className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
+                              className="object-cover motion-safe:transition-transform motion-safe:duration-180 motion-safe:group-hover:scale-[1.025]"
                             />
                           ) : (
                             <div className="text-accent-foreground grid size-full place-items-center">
@@ -1370,29 +1327,29 @@ export default function PublicListingsView({
                           />
                         </div>
                       </div>
-                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-                        <p className="text-muted-foreground text-xs font-semibold">
+                      <div className="flex flex-1 flex-col px-[13px] pt-2.5 pb-[11px]">
+                        <p className="text-muted-foreground text-[0.76rem] font-[640]">
                           {[listing.property_type, listing.occupancy_type]
                             .filter(Boolean)
                             .join(" · ")}
                         </p>
-                        <h3 className="text-base leading-tight font-bold wrap-anywhere">
+                        <h3 className="my-1 text-[1.08rem] leading-snug font-[740] wrap-anywhere">
                           <Link
                             href={listingPage}
                             onNavigate={rememberResultsPosition}
-                            className="hover:text-accent-foreground focus-visible:outline-ring flex items-start justify-between gap-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="text-foreground hover:text-accent-foreground focus-visible:outline-ring flex items-baseline justify-between gap-2 hover:underline hover:underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
                             <span>{listing.title}</span>
-                            <ArrowRight
+                            <ArrowUpRight
                               aria-hidden="true"
-                              className="text-accent-foreground mt-1 size-3.5 shrink-0"
+                              className="text-accent-foreground size-[15px] shrink-0 self-center"
                             />
                           </Link>
                         </h3>
-                        <p className="text-muted-foreground flex items-start gap-1.5 text-sm">
+                        <p className="text-muted-foreground mb-2 flex items-baseline gap-[5px] text-[0.8rem]">
                           <MapPin
                             aria-hidden="true"
-                            className="text-accent-foreground mt-0.5 size-3.5 shrink-0"
+                            className="text-accent-foreground size-3.5 shrink-0 self-center"
                           />
                           <span className="min-w-0 wrap-anywhere">
                             {[listing.address, listing.city]
@@ -1405,30 +1362,26 @@ export default function PublicListingsView({
                             )}
                           </span>
                         </p>
-                        <div className="border-divider mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-2">
-                          <p className="font-bold tabular-nums">
-                            <span className="text-xl">
+                        <div className="border-divider mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-[5px] border-t pt-2">
+                          <p className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums">
+                            <strong className="text-foreground text-[1.29rem] leading-[1.2] font-[780] tracking-[-0.02em]">
                               ₱{listing.monthly_rent.toLocaleString("en-PH")}
-                            </span>
-                            <span className="text-muted-foreground ml-1 text-xs font-medium">
+                            </strong>
+                            <small className="text-muted-foreground text-[0.72rem] font-semibold">
                               / month
-                            </span>
+                            </small>
                           </p>
                           <span
                             className={
-                              "rounded-sm px-2 py-1 text-xs font-semibold " +
+                              "inline-flex w-fit rounded-[5px] px-[7px] py-1 text-[0.72rem] font-[710] tabular-nums " +
                               (isFull
-                                ? "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200"
-                                : isAlmostFull
-                                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                                  : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200")
+                                ? "bg-error-bg text-error-text"
+                                : isLastOrAlmostFull
+                                  ? "bg-warn-bg text-warn"
+                                  : "bg-good-bg text-good")
                             }
                           >
-                            {isFull
-                              ? "Fully occupied"
-                              : isAlmostFull
-                                ? statusView.label + " · " + roomsLeft
-                                : roomsLeft}
+                            {isFull ? "Fully occupied" : roomsLabel}
                           </span>
                         </div>
                       </div>
@@ -1459,7 +1412,7 @@ export default function PublicListingsView({
           className={
             variant === "dashboard"
               ? "fixed right-3 bottom-3 z-30 sm:right-6 sm:bottom-6"
-              : "fixed right-6 bottom-6 z-30 hidden md:right-8 lg:block"
+              : "fixed right-6 bottom-[72px] z-30 hidden lg:block"
           }
         >
           <button
@@ -1467,7 +1420,7 @@ export default function PublicListingsView({
             onClick={() => setViewMode("map")}
             aria-label="Show map view"
             title="Show map view"
-            className="group border-surface bg-brand hover:border-primary focus-visible:outline-ring relative flex h-[70px] w-[100px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-20 sm:w-[110px]"
+            className="group border-surface bg-surface hover:border-primary focus-visible:outline-ring relative flex h-20 w-[110px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-[0_4px_14px_#130e1c44] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {/* Background image preview - Philippines default or chosen location */}
             <Image
@@ -1479,9 +1432,8 @@ export default function PublicListingsView({
               unoptimized
             />
 
-            <span className="bg-brand text-on-brand relative z-10 flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-bold">
-              <MapIcon aria-hidden="true" className="text-primary size-4" />{" "}
-              View map
+            <span className="relative z-10 flex w-full items-center justify-center gap-[5px] bg-[#28203a] py-[5px] text-[0.8rem] font-[750] text-[#faf8f5]">
+              <MapIcon aria-hidden="true" className="text-primary size-4" /> Map
             </span>
           </button>
         </div>
@@ -1578,16 +1530,14 @@ function FilterPill({
   onRemove: () => void;
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-white px-2.5 py-0.5 text-xs font-medium text-purple-800 shadow-2xs dark:border-purple-800 dark:bg-zinc-900 dark:text-purple-200">
-      {label}
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${label} filter`}
-        className="cursor-pointer rounded-full p-0.5 text-purple-500 hover:bg-purple-100 hover:text-purple-800 dark:hover:bg-purple-950"
-      >
-        <X className="h-3 w-3" />
-      </button>
-    </span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove ${label} filter`}
+      className="border-divider bg-accent text-accent-foreground hover:border-accent-foreground focus-visible:outline-ring inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg border px-[7px] py-1 text-start text-[0.8rem] font-[650] wrap-anywhere transition-colors focus-visible:outline-2 max-[639px]:min-h-11"
+    >
+      <span>{label}</span>
+      <X className="size-3.5 shrink-0" aria-hidden="true" />
+    </button>
   );
 }

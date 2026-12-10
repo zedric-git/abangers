@@ -6,12 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  BookmarkCheck,
-  Building,
-  Calendar,
-  ExternalLink,
+  ArrowUpRight,
+  Building2,
+  CalendarDays,
+  CheckSquare,
   Loader2,
-  MapPin,
   MessageSquare,
   Search,
   XCircle,
@@ -42,16 +41,15 @@ const TAB_EMPTY_COPY: Record<
 > = {
   active: {
     title: "No active bookings",
-    description:
-      "You don't have any reserved rooms or current stays right now.",
+    description: "Choose another status to see your other reservations.",
   },
   completed: {
     title: "No completed bookings",
-    description: "Stays you've finished will appear here.",
+    description: "Choose another status to see your other reservations.",
   },
   cancelled: {
     title: "No cancelled bookings",
-    description: "Reservations you cancel will appear here.",
+    description: "Choose another status to see your other reservations.",
   },
 };
 
@@ -67,23 +65,13 @@ function formatBookedDate(createdAt: string): string {
 }
 
 function statusBadgeClasses(status: string): string {
-  if (status === "active") {
-    return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300";
+  if (status === "active" || status === "completed") {
+    return "bg-good-bg text-good";
   }
   if (status === "cancelled") {
-    return "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-400";
+    return "bg-subtle text-muted-foreground";
   }
-  if (status === "completed") {
-    return "bg-blue-50 text-blue-700 ring-1 ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300";
-  }
-  return "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20 dark:bg-purple-950/60 dark:text-purple-300";
-}
-
-function statusDotClasses(status: string): string {
-  if (status === "active") return "bg-emerald-500";
-  if (status === "cancelled") return "bg-zinc-400";
-  if (status === "completed") return "bg-blue-500";
-  return "bg-purple-600";
+  return "bg-accent text-accent-foreground";
 }
 
 export default function RenterBookingsView({
@@ -138,16 +126,16 @@ export default function RenterBookingsView({
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full">
       <h1 className="sr-only">My Bookings</h1>
 
-      {/* Status Filter Tabs (matching My Visits) */}
+      {/* Status Filter Tabs (matching prototypes/renter/workflows.css) */}
       {!loadError && (
-        <div className="border-divider bg-surface space-y-2 rounded-xl border p-2.5">
+        <div className="mb-[18px] flex flex-wrap items-center gap-3">
           <div
             role="group"
-            aria-label="Booking statuses"
-            className="flex flex-wrap gap-1"
+            aria-label="Filter by booking status"
+            className="flex flex-wrap gap-1.5 max-[530px]:w-full"
           >
             {RENTER_BOOKING_TABS.map((tab) => {
               const isSelected = activeTab === tab.id;
@@ -159,10 +147,20 @@ export default function RenterBookingsView({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setActiveTab(tab.id)}
-                  className="workspace-filter-button"
+                  className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border px-[11px] py-1 text-[0.82rem] font-[650] whitespace-nowrap transition-colors focus-visible:outline-2 max-[530px]:min-h-10 max-[530px]:flex-1 max-[530px]:justify-center max-[530px]:gap-1 max-[530px]:px-1 ${
+                    isSelected
+                      ? "border-ring bg-accent text-accent-foreground"
+                      : "border-divider bg-surface text-foreground hover:bg-subtle"
+                  }`}
                 >
                   <span>{tab.label}</span>
-                  <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
+                  <span
+                    className={`min-w-5 rounded-full px-1 py-px text-center text-xs tabular-nums max-[530px]:min-w-4 ${
+                      isSelected
+                        ? "bg-surface text-accent-foreground"
+                        : "bg-accent text-accent-foreground"
+                    }`}
+                  >
                     {count}
                   </span>
                 </button>
@@ -173,42 +171,38 @@ export default function RenterBookingsView({
       )}
 
       {/* Bookings List */}
-      <div className="space-y-4">
+      <div aria-live="polite">
         {loadError ? (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+            className="border-divider bg-error-bg text-error-text flex items-start gap-3 rounded-xl border p-5 text-sm"
           >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <AlertCircle className="mt-0.5 size-5 shrink-0" />
             <div className="space-y-1">
               <p className="font-semibold">Couldn&apos;t load your bookings</p>
-              <p className="text-xs text-rose-600 dark:text-rose-400">
-                Please refresh the page to try again.
-              </p>
+              <p className="text-xs">Please refresh the page to try again.</p>
             </div>
           </div>
         ) : initialBookings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-200 bg-zinc-50/50 py-16 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-              <BookmarkCheck className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              No bookings yet
-            </h2>
-            <p className="mt-1 max-w-xs text-xs text-zinc-500 dark:text-zinc-400">
-              When you confirm a room reservation from a listing, it will appear
-              here.
+          <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
+            <CheckSquare
+              className="text-accent-foreground size-7"
+              aria-hidden="true"
+            />
+            <h2 className="text-base font-bold">No bookings yet</h2>
+            <p className="text-muted-foreground max-w-sm text-sm">
+              Confirm a room reservation from a listing and it will appear here.
             </p>
             <Link
               href="/dashboard/renter"
-              className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-colors"
+              className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors"
             >
-              <Search className="h-3.5 w-3.5" />
-              <span>Find a Place</span>
+              <Search className="size-4" aria-hidden="true" />
+              Find a Place
             </Link>
           </div>
         ) : filteredBookings.length > 0 ? (
-          <div className="workflow-list">
+          <section className="workflow-list" aria-label="Room reservations">
             {filteredBookings.map((booking) => {
               const listing = booking.listing;
               const fullLocation = listing
@@ -217,137 +211,141 @@ export default function RenterBookingsView({
               const canCancel = booking.status === "reserved";
 
               return (
-                <article key={booking.id} className="min-w-0 px-4 py-3.5">
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center">
-                      {/* Listing Cover Photo */}
-                      <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-zinc-100 sm:h-28 sm:w-40 dark:bg-zinc-800">
-                        {listing?.coverPhoto ? (
-                          <Image
-                            src={listing.coverPhoto}
-                            alt={listing.title}
-                            fill
-                            sizes="(max-width: 640px) 100vw, 160px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
-                            <Building className="h-8 w-8 stroke-[1.5]" />
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Booking Details */}
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                          {listing ? (
-                            <Link
-                              href={`/dashboard/renter/listings/${listing.id}`}
-                              className="min-w-0 text-base font-bold text-zinc-900 transition-colors hover:text-purple-600 sm:truncate dark:text-zinc-50 dark:hover:text-purple-400"
-                            >
-                              {listing.title}
-                            </Link>
-                          ) : (
-                            <span className="min-w-0 text-base font-bold text-zinc-500 sm:truncate dark:text-zinc-400">
-                              No longer listed
-                            </span>
-                          )}
-
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadgeClasses(
-                              booking.status,
-                            )}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${statusDotClasses(
-                                booking.status,
-                              )}`}
-                            />
-                            {booking.statusLabel}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                          {listing && (
-                            <span className="font-bold text-purple-600 dark:text-purple-400">
-                              ₱{listing.monthlyRent.toLocaleString("en-PH")} /
-                              mo
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1.5 font-medium text-zinc-600 dark:text-zinc-300">
-                            <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                            Booked on {formatBookedDate(booking.bookedAt)}
-                          </span>
-                        </div>
-
-                        {fullLocation && (
-                          <p className="flex items-start gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                            <span>{fullLocation}</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    {(listing || canCancel) && (
-                      <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-                        {listing && (
-                          <>
-                            <Link
-                              href={`/dashboard/renter/listings/${listing.id}`}
-                              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              <span>View Listing</span>
-                            </Link>
-                            <Link
-                              href={`/dashboard/renter/messages?listing=${listing.id}`}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                            >
-                              <MessageSquare className="h-3.5 w-3.5 text-purple-500" />
-                              <span>Chat Landlord</span>
-                            </Link>
-                          </>
-                        )}
-                        {canCancel && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActionError(null);
-                              setPendingCancel(booking);
-                            }}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-700/70 dark:bg-rose-950/70 dark:text-rose-200 dark:hover:bg-rose-900/70"
-                          >
-                            <XCircle className="h-3.5 w-3.5" />
-                            <span>Cancel Reservation</span>
-                          </button>
-                        )}
-                      </div>
+                <article
+                  key={booking.id}
+                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[18px] px-5 py-[18px] max-[1050px]:grid-cols-[auto_minmax(0,1fr)] max-[1050px]:items-start max-[530px]:gap-2.5 max-[530px]:px-3 max-[530px]:py-3.5"
+                >
+                  {/* Compact 4:3 Cover Photo */}
+                  <div className="bg-accent text-accent-foreground relative grid aspect-[4/3] w-[112px] shrink-0 place-items-center overflow-hidden rounded-lg max-[530px]:w-[78px]">
+                    {listing?.coverPhoto ? (
+                      <Image
+                        src={listing.coverPhoto}
+                        alt=""
+                        fill
+                        sizes="112px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <Building2 className="size-7" strokeWidth={1.5} />
                     )}
                   </div>
+
+                  {/* Booking Copy */}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                      <h2 className="text-[1.05rem] leading-snug font-bold wrap-anywhere">
+                        {listing ? (
+                          <Link
+                            href={`/dashboard/renter/listings/${listing.id}`}
+                            className="hover:text-accent-foreground hover:underline"
+                          >
+                            {listing.title}
+                          </Link>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Listing unavailable
+                          </span>
+                        )}
+                      </h2>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-[3px] text-[0.72rem] font-bold whitespace-nowrap ${statusBadgeClasses(
+                          booking.status,
+                        )}`}
+                      >
+                        {booking.statusLabel}
+                      </span>
+                    </div>
+
+                    {fullLocation && (
+                      <p className="text-muted-foreground mt-[5px] text-[0.86rem]">
+                        {fullLocation}
+                      </p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.82rem] tabular-nums max-[530px]:gap-x-[9px] max-[530px]:gap-y-[5px]">
+                      {listing && (
+                        <div className="whitespace-nowrap">
+                          <strong className="text-accent-foreground text-[1.06rem] font-bold">
+                            ₱{listing.monthlyRent.toLocaleString("en-PH")}
+                          </strong>{" "}
+                          <span className="text-muted-foreground">/ month</span>
+                        </div>
+                      )}
+                      <span className="inline-flex items-center gap-[5px]">
+                        <CalendarDays
+                          className="text-accent-foreground size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        Booked {formatBookedDate(booking.bookedAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Row Actions */}
+                  {(listing || canCancel) && (
+                    <div className="flex min-w-0 flex-wrap justify-end gap-[5px] max-[1050px]:col-start-2 max-[1050px]:-mt-2 max-[1050px]:justify-start max-[530px]:col-span-full max-[530px]:mt-0">
+                      {listing && (
+                        <>
+                          <Link
+                            href={`/dashboard/renter/listings/${listing.id}`}
+                            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                          >
+                            <ArrowUpRight
+                              className="text-accent-foreground size-4"
+                              aria-hidden="true"
+                            />
+                            View Listing
+                          </Link>
+                          <Link
+                            href={`/dashboard/renter/messages?listing=${listing.id}`}
+                            className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                          >
+                            <MessageSquare
+                              className="text-accent-foreground size-4"
+                              aria-hidden="true"
+                            />
+                            Chat Landlord
+                          </Link>
+                        </>
+                      )}
+                      {canCancel && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionError(null);
+                            setPendingCancel(booking);
+                          }}
+                          className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                        >
+                          <XCircle className="size-4" aria-hidden="true" />
+                          Cancel Reservation
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}
-          </div>
+          </section>
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-200 bg-zinc-50/50 py-14 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-              <BookmarkCheck className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+          <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
+            <CheckSquare
+              className="text-accent-foreground size-7"
+              aria-hidden="true"
+            />
+            <h2 className="text-base font-bold">
               {TAB_EMPTY_COPY[activeTab].title}
             </h2>
-            <p className="mt-1 max-w-xs text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-muted-foreground max-w-sm text-sm">
               {TAB_EMPTY_COPY[activeTab].description}
             </p>
             {activeTab === "active" && (
               <Link
                 href="/dashboard/renter"
-                className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-colors"
+                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors"
               >
-                <Search className="h-3.5 w-3.5" />
-                <span>Find a Place</span>
+                <Search className="size-4" aria-hidden="true" />
+                Find a Place
               </Link>
             )}
           </div>
@@ -364,44 +362,38 @@ export default function RenterBookingsView({
           }
         }}
       >
-        <AlertDialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900">
+        <AlertDialogContent className="border-divider bg-surface rounded-xl border p-5 shadow-2xl sm:max-w-md">
           {pendingCancel && (
             <>
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                  <XCircle className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                    Cancel Reservation?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Cancel your reservation for{" "}
-                    <strong className="text-zinc-800 dark:text-zinc-200">
-                      {pendingCancel.listing?.title ?? "this listing"}
-                    </strong>
-                    ? Cancelling before move-in gives 1 room back to the
-                    listing, and you can reserve it again later if rooms are
-                    available.
-                  </AlertDialogDescription>
-                </div>
+              <div className="space-y-1.5">
+                <AlertDialogTitle className="text-base font-bold">
+                  Cancel Reservation?
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-muted-foreground text-sm">
+                  Cancel your reservation for{" "}
+                  <strong className="text-foreground">
+                    {pendingCancel.listing?.title ?? "this listing"}
+                  </strong>
+                  ? Cancelling before move-in gives 1 room back to the listing,
+                  and you can reserve it again later if rooms are available.
+                </AlertDialogDescription>
               </div>
 
               {actionError && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+                  className="border-divider bg-error-bg text-error-text mt-3 flex items-start gap-2 rounded-lg border p-3 text-xs"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <p>{actionError}</p>
                 </div>
               )}
 
-              <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
                 <AlertDialogCancel
                   variant="ghost"
                   disabled={saving}
-                  className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  className="border-divider bg-surface text-foreground hover:bg-subtle min-h-10 rounded-lg border px-3.5 text-[0.82rem] font-[710] disabled:opacity-50"
                 >
                   Keep Reservation
                 </AlertDialogCancel>
@@ -409,14 +401,14 @@ export default function RenterBookingsView({
                   type="button"
                   disabled={saving}
                   onClick={handleConfirmCancel}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+                  className="bg-error-bg text-error-text border-divider inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-[710] hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="size-4 animate-spin" />
                   ) : (
-                    <XCircle className="h-3.5 w-3.5" />
+                    <XCircle className="size-4" />
                   )}
-                  <span>Cancel Reservation</span>
+                  Cancel Reservation
                 </button>
               </div>
             </>

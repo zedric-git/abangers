@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertCircle, ArrowLeft } from "lucide-react";
+import { AlertCircle, ArrowLeft, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { dashboardFor, parseRole } from "@/lib/auth/post-login";
 import type { Role } from "@/lib/validations/auth";
@@ -124,16 +124,16 @@ export default async function ListingDetailPage({
   const backLink = (
     <Link
       href={backHref}
-      className="text-accent-foreground hover:bg-accent focus-visible:outline-ring inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold focus-visible:outline-2"
+      className="text-accent-foreground focus-visible:outline-ring mt-0.5 mb-2.5 inline-flex min-h-10 items-center gap-1.5 text-sm font-[750] hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] max-[639px]:min-h-11"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
-      Back to listings
+      Back to Listings
     </Link>
   );
 
   // The same frame for the listing and for the error: the top bar of
   // /listings (Log In / Sign Up, or My Dashboard / Log Out), then the page.
-  const frame = (content: React.ReactNode) => (
+  const frame = (content: React.ReactNode, breadcrumbTitle?: string) => (
     <div className="bg-background flex min-h-dvh flex-col">
       {/* Signed out (e.g. Back after logging out) → home page (#252). Only
           in the signed-in version: a guest's copy of the page can stay. */}
@@ -147,13 +147,37 @@ export default async function ListingDetailPage({
       <main
         id="public-content"
         tabIndex={-1}
-        className="public-frame py-4 sm:py-6"
+        className="public-frame flex-1 pt-4 pb-[34px] max-[639px]:pt-2.5"
       >
-        <div className="mx-auto max-w-[1050px] space-y-3">
+        <div className="mx-auto max-w-[1050px]">
+          {breadcrumbTitle && (
+            <nav
+              aria-label="Breadcrumb"
+              className="text-muted-foreground flex flex-wrap items-center gap-[5px] text-[0.8125rem]"
+            >
+              <Link
+                href={backHref}
+                className="text-accent-foreground hover:underline"
+              >
+                Listings
+              </Link>
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+              <span aria-current="page" className="wrap-anywhere">
+                {breadcrumbTitle}
+              </span>
+            </nav>
+          )}
           {backLink}
           {content}
         </div>
       </main>
+
+      <footer className="border-divider bg-surface text-muted-foreground mt-auto shrink-0 border-t text-[0.8rem]">
+        <div className="public-frame flex min-h-[54px] flex-wrap items-center justify-between gap-3 py-1.5 max-[639px]:min-h-12">
+          <span>Abangers</span>
+          <span>Boarding house listings in Cebu</span>
+        </div>
+      </footer>
     </div>
   );
 
@@ -175,7 +199,7 @@ export default async function ListingDetailPage({
 
   return frame(
     // Reusable Listing Detail View (#93)
-    <div className="border-divider bg-surface rounded-xl border p-2.5 sm:p-4">
+    <div className="border-divider bg-surface rounded-xl border p-4 max-[639px]:p-[9px]">
       <ListingDetailView
         listing={listingRowToFormValues(listing)}
         // Share (#334): this page's own link. Hidden on a landlord's own
@@ -188,5 +212,6 @@ export default async function ListingDetailPage({
         }
       />
     </div>,
+    listing.title,
   );
 }
