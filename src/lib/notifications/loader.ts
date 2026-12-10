@@ -55,13 +55,26 @@ export async function loadNotifications(
   supabase: SupabaseClient<Database>,
   userId: string,
   limit?: number,
+  before?: { id: string; createdAt: string },
 ): Promise<{ ok: boolean; notifications: NotificationItem[] }> {
   try {
-    const query = supabase
+    let query = supabase
       .from("notifications")
       .select("*")
       .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
+    if (before) {
+      query = query.or(
+        "created_at.lt." +
+          before.createdAt +
+          ",and(created_at.eq." +
+          before.createdAt +
+          ",id.lt." +
+          before.id +
+          ")",
+      );
+    }
     const { data, error } = await (limit === undefined
       ? query
       : query.limit(limit));

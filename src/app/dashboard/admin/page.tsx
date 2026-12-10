@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AdminDashboardView from "@/components/AdminDashboardView";
+import { loadRecentVerificationDecisions } from "@/lib/auth/review-verification";
 import { loadAdminOverview } from "@/lib/admin-overview";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,7 +22,16 @@ export default async function AdminDashboardPage() {
     redirect("/");
   }
 
-  const { overview, pending } = await loadAdminOverview(supabase);
+  const [{ overview, pending }, decisions] = await Promise.all([
+    loadAdminOverview(supabase),
+    loadRecentVerificationDecisions(supabase),
+  ]);
 
-  return <AdminDashboardView overview={overview} pending={pending} />;
+  return (
+    <AdminDashboardView
+      overview={overview}
+      pending={pending}
+      decisions={decisions}
+    />
+  );
 }

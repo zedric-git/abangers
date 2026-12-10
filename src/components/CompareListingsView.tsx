@@ -237,7 +237,7 @@ export default function CompareListingsView({
     [bestMatch, maxRent, mustHaveFeatures, mustHaveRules, center],
   );
 
-  // "Only show differences" hides the rows that are the same for every
+  // "Show differences only" hides the rows that are the same for every
   // place, except a must-have: "none of these has it" is worth seeing.
   const isHidden = (row: CompareRow) =>
     onlyDifferences && row.same && !row.mustHave;
@@ -279,25 +279,13 @@ export default function CompareListingsView({
 
   return (
     <div className="w-full space-y-6">
-      {/* Header, like Favorites' */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Compare places
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {listings.length} saved places side by side.
-          </p>
-        </div>
-
-        <Link
-          href={FAVORITES_PATH}
-          className="inline-flex h-10 items-center gap-2 self-start rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 sm:self-auto dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Favorites
-        </Link>
-      </div>
+      <h1 className="sr-only">Compare places</h1>
+      <Link
+        href={FAVORITES_PATH}
+        className="text-accent-foreground focus-visible:outline-ring inline-flex items-center gap-2 rounded-sm py-1 text-sm font-semibold hover:underline focus-visible:outline-2"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" /> Back to favorites
+      </Link>
 
       {/* Picked places that couldn't be loaded */}
       {droppedCount > 0 && (
@@ -317,7 +305,7 @@ export default function CompareListingsView({
       {/* What matters to you */}
       <section
         aria-labelledby={`${panelBodyId}-heading`}
-        className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-5 dark:border-zinc-800 dark:bg-zinc-900"
+        className="border-divider bg-surface rounded-xl border p-4 sm:p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -327,9 +315,6 @@ export default function CompareListingsView({
             >
               What matters to you
             </h2>
-            <p className="mt-0.5 hidden text-xs text-zinc-500 md:block dark:text-zinc-400">
-              The best match and the table follow what you set here.
-            </p>
             {!isPanelOpen && (
               <p className="mt-0.5 truncate text-xs text-zinc-500 md:hidden dark:text-zinc-400">
                 {panelSummary}
@@ -487,7 +472,7 @@ export default function CompareListingsView({
                 )}
               />
             </span>
-            Only show differences
+            Show differences only
           </button>
         </div>
 

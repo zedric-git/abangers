@@ -19,6 +19,8 @@ export default async function HomePage() {
     cover: listing.cover_image || listing.images?.[0] || null,
     monthlyRent: listing.monthly_rent,
     availableRooms: listing.available_rooms,
+    description: listing.description,
+    amenities: listing.amenities ?? [],
   }));
 
   return (

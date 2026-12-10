@@ -101,8 +101,9 @@ export default async function LandlordListingDetailPage({
       {/* Reusable Public Listing Detail View */}
       <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
         <ListingDetailView
-          listing={listingRowToFormValues(listing)}
           audience="landlord"
+          listing={listingRowToFormValues(listing)}
+
           // Share (#334): the listing's public page, for renters and
           // guests. Hidden while it's a draft or archived.
           shareButton={<ShareListingButton listing={listing} />}

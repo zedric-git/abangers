@@ -287,12 +287,9 @@ export default function LandlordProfileForm({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
-            Landlord Profile
-          </h1>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Manage your personal details, contact number, and social media
-            verification accounts.
+          <h1 className="sr-only">Landlord profile</h1>
+          <p className="text-lg font-bold">
+            {fullName.trim() || "Landlord account"}
           </p>
         </div>
 
@@ -333,10 +330,10 @@ export default function LandlordProfileForm({
       {/* Profile Form Container */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+        className="border-divider bg-surface divide-divider space-y-4 divide-y rounded-xl border p-4 sm:p-5"
       >
         {/* Account Details Section */}
-        <div className="space-y-4">
+        <div className="space-y-3 pb-4">
           <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
             <User className="h-5 w-5 text-purple-600" />
             Account Information

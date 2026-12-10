@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BookmarkCheck,
-  Building2,
   Calendar,
   CheckCircle2,
   Clock,
@@ -210,11 +208,6 @@ export default function LandlordRentersView({
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const occupiedPropertyCount = useMemo(
-    () => new Set(tenants.map((t) => t.listingId)).size,
-    [tenants],
-  );
-
   const propertyOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of reservedRenters) {
@@ -310,48 +303,7 @@ export default function LandlordRentersView({
 
   return (
     <div className="flex min-h-full flex-col gap-6">
-      {/* Breadcrumbs & Header */}
-      <div className="space-y-1.5">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400"
-        >
-          <Link
-            href="/dashboard/landlord"
-            className="hover:text-zinc-900 dark:hover:text-zinc-200"
-          >
-            Landlord
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-purple-600 dark:text-purple-400">
-            Renter Management
-          </span>
-        </nav>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100">
-              Renter Management
-            </h1>
-            {!loadError && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />
-                {tenants.length} {tenants.length === 1 ? "Tenant" : "Tenants"}
-              </span>
-            )}
-          </div>
-          {!loadError && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-              <Building2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              {occupiedPropertyCount}{" "}
-              {occupiedPropertyCount === 1
-                ? "Occupied Property"
-                : "Occupied Properties"}
-            </span>
-          )}
-        </div>
-      </div>
-
+      <h1 className="sr-only">Renter management</h1>
       {/* Verification Banner below header (for unverified/pending landlords) */}
       {verificationBanner}
 
@@ -373,20 +325,6 @@ export default function LandlordRentersView({
       {!loadError && (
         <div className="flex flex-1 flex-col gap-4">
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                Filter by Category / Metric
-              </span>
-              <span className="font-semibold text-purple-600 dark:text-purple-400">
-                Viewing:{" "}
-                {activeTab === "reserved"
-                  ? `Reserved (${filteredReserved.length})`
-                  : activeTab === "tenants"
-                    ? `Current Tenants (${filteredTenants.length})`
-                    : `Interested Renters (${filteredInterested.length})`}
-              </span>
-            </div>
-
             <div
               role="tablist"
               aria-label="Renter categories"
@@ -397,11 +335,7 @@ export default function LandlordRentersView({
                 role="tab"
                 aria-selected={activeTab === "reserved"}
                 onClick={() => setActiveTab("reserved")}
-                className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-                  activeTab === "reserved"
-                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
-                    : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
-                }`}
+                className="workspace-filter-button"
               >
                 <span>Reserved</span>
                 <span
@@ -420,11 +354,7 @@ export default function LandlordRentersView({
                 role="tab"
                 aria-selected={activeTab === "tenants"}
                 onClick={() => setActiveTab("tenants")}
-                className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-                  activeTab === "tenants"
-                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
-                    : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
-                }`}
+                className="workspace-filter-button"
               >
                 <span>Current Tenants</span>
                 <span
@@ -443,11 +373,7 @@ export default function LandlordRentersView({
                 role="tab"
                 aria-selected={activeTab === "interested"}
                 onClick={() => setActiveTab("interested")}
-                className={`inline-flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all ${
-                  activeTab === "interested"
-                    ? "bg-primary text-primary-foreground border-purple-600 shadow-sm"
-                    : "border-purple-200 bg-white text-purple-700 hover:border-purple-300 hover:bg-purple-50/50 dark:border-purple-900/60 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/30"
-                }`}
+                className="workspace-filter-button"
               >
                 <span>Interested Renters</span>
                 <span

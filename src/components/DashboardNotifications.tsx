@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import Link from "next/link";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Popover, DropdownMenu } from "radix-ui";
 import {
@@ -10,8 +9,11 @@ import {
   CheckCheck,
   Ellipsis,
   MessageSquare,
+  X,
 } from "lucide-react";
 import {
+  deleteNotificationAction,
+  loadOlderNotificationsAction,
   markAllNotificationsAsReadAction,
   markNotificationAsReadAction,
 } from "@/lib/notifications/actions";
@@ -28,10 +30,8 @@ const filters = ["All", "Unread"] as const;
 
 export default function DashboardNotifications({
   preview,
-  href,
 }: {
   preview: NotificationPreview;
-  href: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -39,16 +39,79 @@ export default function DashboardNotifications({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { items, unreadCount, loadFailed } = preview;
+  const [olderItems, setOlderItems] = useState<NotificationItem[]>([]);
+  const [moreHistory, setMoreHistory] = useState(true);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const loadingOlder = useRef(false);
+  const knownIds = new Set(items.map((item) => item.id));
+  const history = [
+    ...items,
+    ...olderItems.filter((item) => !knownIds.has(item.id)),
+  ];
   const visible =
-    filter === "Unread" ? items.filter((item) => item.unread) : items;
+    filter === "Unread" ? history.filter((item) => item.unread) : history;
+  const hasMore = moreHistory && !loadFailed && items.length >= 30;
+
+  function loadOlder() {
+    const last = history.at(-1);
+    if (!hasMore || !last || loadingOlder.current || pending) return;
+    loadingOlder.current = true;
+    startTransition(async () => {
+      setError(null);
+      try {
+        const result = await loadOlderNotificationsAction({
+          id: last.id,
+          createdAt: last.createdAt,
+        });
+        if (!result.ok) {
+          setError("Could not load older notifications. Try again.");
+          return;
+        }
+        setOlderItems((current) => {
+          const loaded = new Set(current.map((item) => item.id));
+          return [
+            ...current,
+            ...result.items.filter((item) => !loaded.has(item.id)),
+          ];
+        });
+        setMoreHistory(result.hasMore);
+      } catch {
+        setError("Could not load older notifications. Try again.");
+      } finally {
+        loadingOlder.current = false;
+      }
+    });
+  }
+
+  function dismissNotification(id: string) {
+    startTransition(async () => {
+      setError(null);
+      try {
+        const result = await deleteNotificationAction(id);
+        if (!result.ok) {
+          setError(result.message ?? "Could not dismiss the notification.");
+          return;
+        }
+        setOlderItems((current) => current.filter((item) => item.id !== id));
+        historyRef.current?.focus({ preventScroll: true });
+      } catch {
+        setError("Could not reach the server. Try again.");
+      }
+    });
+  }
 
   function markAllRead() {
     startTransition(async () => {
       setError(null);
       try {
         const result = await markAllNotificationsAsReadAction();
-        if (!result.ok)
+        if (!result.ok) {
           setError(result.message ?? "Could not mark notifications as read.");
+          return;
+        }
+        setOlderItems((current) =>
+          current.map((item) => ({ ...item, unread: false })),
+        );
       } catch {
         setError("Could not reach the server. Try again.");
       }
@@ -68,6 +131,11 @@ export default function DashboardNotifications({
             return;
           }
         }
+        setOlderItems((current) =>
+          current.map((row) =>
+            row.id === item.id ? { ...row, unread: false } : row,
+          ),
+        );
         if (item.actionUrl) {
           setOpen(false);
           router.push(item.actionUrl);
@@ -138,7 +206,10 @@ export default function DashboardNotifications({
                 key={value}
                 type="button"
                 aria-pressed={value === filter}
-                onClick={() => setFilter(value)}
+                onClick={() => {
+                  setFilter(value);
+                  if (historyRef.current) historyRef.current.scrollTop = 0;
+                }}
                 className="text-muted-foreground hover:bg-subtle aria-pressed:bg-accent aria-pressed:text-accent-foreground focus-visible:outline-ring min-h-9 cursor-pointer rounded-full px-3 text-sm font-semibold focus-visible:outline-2 pointer-coarse:min-h-11"
               >
                 {value}
@@ -159,21 +230,34 @@ export default function DashboardNotifications({
               {error}
             </p>
           )}
-          <div className="custom-scrollbar min-h-0 overflow-y-auto overscroll-contain">
+          <div
+            ref={historyRef}
+            tabIndex={0}
+            aria-label="Notification history"
+            className="custom-scrollbar focus-visible:outline-ring min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2"
+            onScroll={(event) => {
+              const area = event.currentTarget;
+              if (area.scrollHeight - area.scrollTop - area.clientHeight < 48)
+                loadOlder();
+            }}
+          >
             {visible.length > 0 ? (
               <ul className="divide-divider divide-y">
                 {visible.map((item) => {
                   const Icon =
                     item.category === "message" ? MessageSquare : CalendarCheck;
                   return (
-                    <li key={item.id}>
+                    <li
+                      key={item.id}
+                      className={cn(
+                        "group flex items-start gap-1",
+                        item.unread && "bg-accent/50",
+                      )}
+                    >
                       <button
                         type="button"
                         disabled={pending}
-                        className={cn(
-                          "hover:bg-subtle focus-visible:outline-ring grid w-full cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_0.5rem] gap-2.5 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2",
-                          item.unread && "bg-accent/50",
-                        )}
+                        className="hover:bg-subtle focus-visible:outline-ring grid min-w-0 flex-1 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)_0.5rem] gap-2.5 py-3 pl-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
                         onClick={() => openNotification(item)}
                       >
                         <Icon
@@ -198,6 +282,15 @@ export default function DashboardNotifications({
                           </span>
                         )}
                       </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        aria-label={"Dismiss " + item.title}
+                        onClick={() => dismissNotification(item.id)}
+                        className="text-muted-foreground hover:bg-subtle focus-visible:outline-ring mt-1.5 mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:outline-2 pointer-coarse:size-11"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
                     </li>
                   );
                 })}
@@ -207,18 +300,23 @@ export default function DashboardNotifications({
                 {loadFailed
                   ? "Could not load notifications."
                   : filter === "Unread"
-                    ? "No recent unread notifications."
+                    ? hasMore
+                      ? "No unread notifications in this part of your history."
+                      : "You are all caught up."
                     : "No notifications yet."}
               </p>
             )}
+            {hasMore && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={loadOlder}
+                className="border-divider text-accent-foreground hover:bg-subtle w-full cursor-pointer border-t px-4 py-2.5 text-left text-sm font-semibold disabled:opacity-60"
+              >
+                {pending ? "Please wait…" : "Load older notifications"}
+              </button>
+            )}
           </div>
-          <Link
-            href={href}
-            onClick={() => setOpen(false)}
-            className="border-divider text-accent-foreground hover:bg-subtle focus-visible:outline-ring shrink-0 border-t px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2"
-          >
-            View all notifications
-          </Link>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

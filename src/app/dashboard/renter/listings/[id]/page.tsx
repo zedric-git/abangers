@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import FavoriteButton from "@/components/FavoriteButton";
@@ -12,6 +12,7 @@ import { getActiveVisitRequestForListing } from "@/lib/create-visit-request";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
+  listingResultsHref,
   missingRenterListingRedirectPath,
 } from "@/lib/listing-lookup";
 import { recordListingView } from "@/lib/listings/views";
@@ -36,6 +37,11 @@ export default async function RenterListingDetailPage({
     typeof resolvedSearchParams.from === "string"
       ? resolvedSearchParams.from
       : undefined;
+
+  const backHref =
+    from === "favorites"
+      ? "/dashboard/renter/favorites"
+      : listingResultsHref("/dashboard/renter", resolvedSearchParams.results);
 
   const supabase = await createClient();
 
@@ -129,41 +135,40 @@ export default async function RenterListingDetailPage({
     <div className="space-y-6 pb-12">
       <SignedInOnly />
 
-      {/* The way back, Chat Landlord, Book Visit (#108), and Confirm Reservation (#128) */}
-      <RenterListingDetailHeader
-        listingId={listing.id}
-        title={listing.title}
-        from={from}
-        landlordContact={listing.contact_info}
-        monthlyRent={listing.monthly_rent}
-        availableRooms={listing.available_rooms}
-        availabilityStatus={listing.availability_status}
-        visitAvailability={availResult.availability}
-        visitAvailabilityLoadError={!availResult.ok}
-        activeVisitRequest={activeVisitRequest}
-        activeBooking={activeBooking}
+      <Link
+        href={backHref}
+        className="text-accent-foreground hover:bg-accent focus-visible:outline-ring inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold focus-visible:outline-2"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {from === "favorites" ? "Back to favorites" : "Back to results"}
+      </Link>
+      <ListingDetailView
+        listing={formValues}
+        rentalActions={
+          <RenterListingDetailHeader
+            listingId={listing.id}
+            title={listing.title}
+            monthlyRent={listing.monthly_rent}
+            availableRooms={listing.available_rooms}
+            availabilityStatus={listing.availability_status}
+            visitAvailability={availResult.availability}
+            visitAvailabilityLoadError={!availResult.ok}
+            activeVisitRequest={activeVisitRequest}
+            activeBooking={activeBooking}
+          />
+        }
+        action={
+          <FavoriteButton
+            listingId={listing.id}
+            initialFavorited={favoriteRes.data !== null}
+            userRole="renter"
+            variant="detail"
+          />
+        }
+        // Share (#334), before Save: it shares /listings/<id>, which
+        // anyone can open, not this dashboard page.
+        shareButton={<ShareListingButton listing={listing} />}
       />
-
-      {/* The listing: its title (shown once, #309), photos and details.
-          Save sits next to its tags: the one save button (#96), which
-          shows an error and puts the heart back if saving fails. */}
-      <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <ListingDetailView
-          listing={formValues}
-          audience="renter"
-          action={
-            <FavoriteButton
-              listingId={listing.id}
-              initialFavorited={favoriteRes.data !== null}
-              userRole="renter"
-              variant="detail"
-            />
-          }
-          // Share (#334), before Save: it shares /listings/<id>, which
-          // anyone can open, not this dashboard page.
-          shareButton={<ShareListingButton listing={listing} />}
-        />
-      </div>
     </div>
   );
 }

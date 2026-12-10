@@ -74,7 +74,7 @@ export default async function ReviewVerificationPage({
   // The read failed: it may well be there, so don't say it isn't.
   if (data.kind === "failed") {
     return (
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-4">
         {backLink}
         <div
           role="alert"
@@ -93,7 +93,7 @@ export default async function ReviewVerificationPage({
   const socialLinks = socialLinksOf(landlord);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-4">
       {backLink}
 
       {/* Page Header */}
@@ -107,11 +107,11 @@ export default async function ReviewVerificationPage({
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* The photos */}
         <section
           aria-labelledby="photos-heading"
-          className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface rounded-xl border p-4"
         >
           <h2
             id="photos-heading"
@@ -139,17 +139,17 @@ export default async function ReviewVerificationPage({
           </div>
         </section>
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* The landlord's profile */}
           <section
             aria-labelledby="landlord-heading"
-            className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+            className="border-divider bg-surface rounded-xl border p-4"
           >
             <h2
               id="landlord-heading"
               className="text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400"
             >
-              Name on the profile
+              Landlord profile
             </h2>
             <p className="mt-1 text-lg font-extrabold break-words text-zinc-950 dark:text-zinc-50">
               {landlord.fullName ?? "No name on their profile"}
@@ -205,14 +205,14 @@ export default async function ReviewVerificationPage({
           {/* What to check, then the decision */}
           <section
             aria-labelledby="decision-heading"
-            className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+            className="border-divider bg-surface rounded-xl border p-4"
           >
             <h2
               id="decision-heading"
               className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100"
             >
               <ListChecks className="h-4 w-4 text-purple-700 dark:text-purple-400" />
-              Before you decide
+              What to check
             </h2>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-xs text-zinc-600 dark:text-zinc-400">
               {WHAT_TO_CHECK.map((check) => (

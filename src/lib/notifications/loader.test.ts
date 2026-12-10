@@ -62,7 +62,9 @@ describe("loadNotifications", () => {
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue({ data: fakeData, error: null }),
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockResolvedValue({ data: fakeData, error: null }),
+            }),
           }),
         }),
       }),
@@ -86,9 +88,11 @@ describe("loadNotifications", () => {
       from: vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue({
-              data: null,
-              error: { message: "Network error", code: "500" },
+            order: vi.fn().mockReturnValue({
+              order: vi.fn().mockResolvedValue({
+                data: null,
+                error: { message: "Network error", code: "500" },
+              }),
             }),
           }),
         }),

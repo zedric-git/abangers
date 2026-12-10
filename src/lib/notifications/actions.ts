@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { loadNotifications } from "./loader";
 import { createClient } from "@/lib/supabase/server";
-import { notificationIdSchema } from "@/lib/validations/notification";
+import {
+  notificationCursorSchema,
+  notificationIdSchema,
+} from "@/lib/validations/notification";
 
 /**
  * Marks a single notification as read for the current authenticated user (S3-06, #120).
@@ -115,4 +119,27 @@ export async function deleteNotificationAction(
   revalidatePath("/dashboard/landlord", "layout");
 
   return { ok: true };
+}
+
+/** Fetch one page before the oldest item in the current user's bell. */
+export async function loadOlderNotificationsAction(cursor: {
+  id: string;
+  createdAt: string;
+}) {
+  const parsed = notificationCursorSchema.safeParse(cursor);
+  if (!parsed.success) return { ok: false as const };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false as const };
+
+  const result = await loadNotifications(supabase, user.id, 31, parsed.data);
+  if (!result.ok) return { ok: false as const };
+  return {
+    ok: true as const,
+    items: result.notifications.slice(0, 30),
+    hasMore: result.notifications.length > 30,
+  };
 }

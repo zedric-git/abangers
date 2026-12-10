@@ -43,7 +43,7 @@ export default function AdminListingManagementView({
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="sr-only">Listing Management</h1>
           {listings && (
-            <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
+            <span className="inline-flex items-center rounded-sm bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
               {listings.length} published
             </span>
           )}
@@ -169,7 +169,7 @@ export default function AdminListingManagementView({
                         </td>
                         <td role="cell" data-label="Availability">
                           <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.badgeClassName}`}
+                            className={`inline-flex rounded-sm border px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.badgeClassName}`}
                           >
                             {status.label}
                           </span>

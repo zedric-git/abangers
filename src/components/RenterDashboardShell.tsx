@@ -115,9 +115,9 @@ export default function RenterDashboardShell({
           tabIndex={-1}
           className={`bg-background min-h-0 min-w-0 flex-1 ${
             isMessagesPage
-              ? "overflow-hidden p-3 md:p-4"
+              ? "flex flex-col overflow-hidden p-2.5 sm:p-4 lg:px-6"
               : isFindPlacePage
-                ? "flex flex-col overflow-hidden p-4 md:px-6 md:pt-6 md:pb-4"
+                ? "flex flex-col overflow-hidden p-4 md:px-6 md:pt-6 md:pb-4 xl:px-12 xl:pt-8"
                 : "custom-scrollbar overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
           }`}
         >

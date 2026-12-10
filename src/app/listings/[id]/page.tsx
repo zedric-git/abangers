@@ -14,6 +14,7 @@ import SignedInOnly from "@/components/SignedInOnly";
 import {
   LISTING_LOAD_ERROR_MESSAGE,
   lookupListing,
+  listingResultsHref,
   MISSING_PUBLIC_LISTING_REDIRECT_PATH,
   type ListingLookup,
 } from "@/lib/listing-lookup";
@@ -40,6 +41,7 @@ import type { Listing } from "@/types/listing";
 
 interface ListingPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /**
@@ -71,8 +73,13 @@ export async function generateMetadata({
   return listingLinkPreview(lookup.listing);
 }
 
-export default async function ListingDetailPage({ params }: ListingPageProps) {
+export default async function ListingDetailPage({
+  params,
+  searchParams,
+}: ListingPageProps) {
   const { id } = await params;
+  const results = (await searchParams).results;
+  const backHref = listingResultsHref("/listings", results);
   const supabase = await createClient();
 
   const {
@@ -115,34 +122,13 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
   }
 
   const backLink = (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5 text-xs font-medium">
-        <Link
-          href="/listings"
-          className="text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          Listings
-        </Link>
-        {lookup.kind === "found" && (
-          <>
-            <span className="text-zinc-400 dark:text-zinc-600">/</span>
-            <span className="truncate font-semibold text-purple-600 dark:text-purple-400">
-              {lookup.listing.title}
-            </span>
-          </>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between pt-1">
-        <Link
-          href="/listings"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Listings
-        </Link>
-      </div>
-    </div>
+    <Link
+      href={backHref}
+      className="text-accent-foreground hover:bg-accent focus-visible:outline-ring inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold focus-visible:outline-2"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      Back to listings
+    </Link>
   );
 
   // The same frame for the listing and for the error: the top bar of
@@ -189,10 +175,9 @@ export default async function ListingDetailPage({ params }: ListingPageProps) {
 
   return frame(
     // Reusable Listing Detail View (#93)
-    <div className="border-divider bg-surface rounded-xl border p-3 sm:p-4">
+    <div className="border-divider bg-surface rounded-xl border p-2.5 sm:p-4">
       <ListingDetailView
         listing={listingRowToFormValues(listing)}
-        audience="renter"
         // Share (#334): this page's own link. Hidden on a landlord's own
         // draft or archived listing, which only they can open.
         shareButton={<ShareListingButton listing={listing} />}

@@ -4,6 +4,12 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Building2, MapPin } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 export interface FeaturedRental {
   id: string;
@@ -13,6 +19,8 @@ export interface FeaturedRental {
   cover: string | null;
   monthlyRent: number;
   availableRooms: number;
+  description: string | null;
+  amenities: string[];
 }
 
 export default function FeaturedRentals({
@@ -77,56 +85,135 @@ export default function FeaturedRentals({
       >
         {visible.map((listing) => (
           <li key={listing.id}>
-            <Link
-              href={"/listings/" + listing.id}
-              className="group border-divider bg-surface hover:border-ring focus-visible:outline-ring flex h-full flex-col overflow-hidden rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <div className="bg-accent text-accent-foreground relative grid aspect-[1.7] place-items-center overflow-hidden">
-                {listing.cover ? (
-                  <Image
-                    src={listing.cover}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                    className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
-                  />
-                ) : (
-                  <Building2 aria-hidden="true" className="size-9" />
-                )}
-              </div>
-              <div className="flex flex-1 items-start justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <h3 className="font-bold wrap-anywhere">{listing.title}</h3>
-                  {(listing.address || listing.city) && (
-                    <p className="text-muted-foreground mt-1 flex items-start gap-1.5 text-sm">
-                      <MapPin
-                        aria-hidden="true"
-                        className="mt-0.5 size-3.5 shrink-0"
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={"Preview " + listing.title}
+                  className="group border-divider bg-surface hover:border-ring focus-visible:outline-ring flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-sm border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <span className="bg-accent text-accent-foreground relative grid aspect-[1.7] w-full place-items-center overflow-hidden">
+                    {listing.cover ? (
+                      <Image
+                        src={listing.cover}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
                       />
-                      {[listing.address, listing.city]
-                        .filter(Boolean)
-                        .join(", ")}
+                    ) : (
+                      <Building2 aria-hidden="true" className="size-9" />
+                    )}
+                  </span>
+                  <span className="flex w-full flex-1 items-start justify-between gap-3 p-4">
+                    <span className="min-w-0">
+                      <span className="block font-bold wrap-anywhere">
+                        {listing.title}
+                      </span>
+                      {(listing.address || listing.city) && (
+                        <span className="text-muted-foreground mt-1 flex items-start gap-1.5 text-sm">
+                          <MapPin
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0"
+                          />
+                          {[listing.address, listing.city]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </span>
+                      )}
+                    </span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="text-accent-foreground mt-0.5 size-4 shrink-0"
+                    />
+                  </span>
+                  <span className="border-divider flex w-full flex-wrap items-baseline justify-between gap-2 border-t px-4 py-3">
+                    <span className="text-muted-foreground text-sm">
+                      <strong className="text-foreground text-lg font-bold tabular-nums">
+                        ₱{listing.monthlyRent.toLocaleString("en-PH")}
+                      </strong>
+                      {" / month"}
+                    </span>
+                    <span className="text-accent-foreground text-sm font-semibold">
+                      {listing.availableRooms}{" "}
+                      {listing.availableRooms === 1 ? "room" : "rooms"}{" "}
+                      available
+                    </span>
+                  </span>
+                </button>
+              </DialogTrigger>
+              <DialogContent
+                aria-describedby={undefined}
+                className="border-divider bg-surface max-h-[calc(100dvh-2rem)] max-w-lg gap-0 overflow-y-auto rounded-lg p-0"
+              >
+                <DialogTitle className="border-divider border-b px-5 py-4 pr-12 text-lg wrap-anywhere">
+                  {listing.title}
+                </DialogTitle>
+                <div className="grid gap-4 p-5">
+                  {listing.cover && (
+                    <div className="bg-subtle relative aspect-[1.7] overflow-hidden rounded-sm">
+                      <Image
+                        src={listing.cover}
+                        alt={listing.title}
+                        fill
+                        sizes="(min-width: 512px) 470px, 90vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
+                  <p className="text-muted-foreground flex items-start gap-2 text-sm">
+                    <MapPin
+                      aria-hidden="true"
+                      className="text-accent-foreground mt-0.5 size-4 shrink-0"
+                    />
+                    {[listing.address, listing.city].filter(Boolean).join(", ")}
+                  </p>
+                  <div className="border-divider flex flex-wrap items-baseline justify-between gap-2 border-y py-3 text-sm">
+                    <p>
+                      <strong className="text-lg tabular-nums">
+                        ₱{listing.monthlyRent.toLocaleString("en-PH")}
+                      </strong>{" "}
+                      / month
+                    </p>
+                    <p className="font-semibold">
+                      {listing.availableRooms
+                        ? listing.availableRooms +
+                          (listing.availableRooms === 1
+                            ? " room available"
+                            : " rooms available")
+                        : "No rooms available"}
+                    </p>
+                  </div>
+                  {listing.description && (
+                    <p className="text-sm wrap-anywhere whitespace-pre-wrap">
+                      {listing.description}
                     </p>
                   )}
+                  {listing.amenities.length > 0 && (
+                    <div className="grid gap-2">
+                      <h3 className="font-semibold">Amenities</h3>
+                      <ul className="flex flex-wrap gap-2">
+                        {listing.amenities.map((amenity, index) => (
+                          <li
+                            key={index}
+                            className="bg-subtle rounded-sm px-2 py-1 text-xs"
+                          >
+                            {amenity}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <Link
+                    href={"/listings/" + listing.id}
+                    className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex w-fit items-center gap-2 rounded-sm px-3 py-2 text-sm font-semibold"
+                  >
+                    View full listing{" "}
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </Link>
                 </div>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-accent-foreground mt-0.5 size-4 shrink-0"
-                />
-              </div>
-              <div className="border-divider flex flex-wrap items-baseline justify-between gap-2 border-t px-4 py-3">
-                <p className="text-muted-foreground text-sm">
-                  <strong className="text-foreground text-lg font-bold tabular-nums">
-                    ₱{listing.monthlyRent.toLocaleString("en-PH")}
-                  </strong>
-                  {" / month"}
-                </p>
-                <p className="text-accent-foreground text-sm font-semibold">
-                  {listing.availableRooms}{" "}
-                  {listing.availableRooms === 1 ? "room" : "rooms"} available
-                </p>
-              </div>
-            </Link>
+              </DialogContent>
+            </Dialog>
           </li>
         ))}
       </ul>

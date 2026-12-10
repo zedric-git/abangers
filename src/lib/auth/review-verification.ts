@@ -82,6 +82,42 @@ export async function loadPendingVerifications(
   };
 }
 
+/** The latest actual decisions, with their landlord and Philippine review time. */
+export async function loadRecentVerificationDecisions(
+  supabase: SupabaseClient<Database>,
+) {
+  const { data, error } = await supabase
+    .from("landlord_verifications")
+    .select(`id, status, reviewed_at, landlord:${LANDLORD}(full_name)`)
+    .in("status", ["approved", "rejected"])
+    .not("reviewed_at", "is", null)
+    .order("reviewed_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(4);
+
+  if (error) {
+    console.error("Recent verification decisions read error:", error);
+    return null;
+  }
+
+  return data.flatMap((row) =>
+    row.reviewed_at && (row.status === "approved" || row.status === "rejected")
+      ? [
+          {
+            id: row.id,
+            status: row.status as "approved" | "rejected",
+            reviewedAt: row.reviewed_at,
+            landlordName: row.landlord?.full_name?.trim() || null,
+          },
+        ]
+      : [],
+  );
+}
+
+export type RecentVerificationDecisions = Awaited<
+  ReturnType<typeof loadRecentVerificationDecisions>
+>;
+
 /**
  * How many submissions are waiting for review, for the admin sidebar's
  * Verifications badge (#309: it used to be a made-up 3). Counts without
