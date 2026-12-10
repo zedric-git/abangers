@@ -40,18 +40,15 @@ const STATUS_CHIP_CONFIG: Record<
 > = {
   paid: {
     label: "Paid",
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
+    className: "border-transparent bg-good-bg text-good",
   },
   unpaid: {
     label: "Unpaid",
-    className:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+    className: "border-transparent bg-warn-bg text-warn",
   },
   overdue: {
     label: "Overdue",
-    className:
-      "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300",
+    className: "border-transparent bg-error-bg text-error-text",
   },
   void: {
     label: "Void",
@@ -164,8 +161,8 @@ export function BillList({
                     >
                       {bill.label}
                     </p>
-                    <span className="text-muted-foreground text-xs">
-                      · {BILL_CATEGORY_LABELS[bill.category]}
+                    <span className="bg-subtle text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px] font-medium">
+                      {BILL_CATEGORY_LABELS[bill.category]}
                     </span>
                   </div>
 
@@ -184,7 +181,7 @@ export function BillList({
                   )}
 
                   {bill.status === "paid" && bill.paymentMethod && (
-                    <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    <p className="text-good text-xs font-medium">
                       Paid via {PAYMENT_METHOD_LABELS[bill.paymentMethod]}
                       {bill.paymentReference
                         ? ` (${bill.paymentReference})`

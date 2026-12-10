@@ -1,8 +1,14 @@
-import type {
-  BillCategory,
-  BillStatus,
-  PaymentMethod,
+import {
+  billCategorySchema,
+  billStatusSchema,
+  paymentMethodSchema,
+  type BillCategory,
+  type BillStatus,
+  type PaymentMethod,
 } from "@/lib/validations/bill";
+import type { Database } from "@/types/database";
+
+type BookingBillRow = Database["public"]["Tables"]["booking_bills"]["Row"];
 
 export interface BillRecord {
   id: string;
@@ -158,6 +164,77 @@ export function summarizeBills(
     overdueCount,
     unpaidCount,
   };
+}
+
+/** Sums all `paid` bills (excluding `void` and `unpaid` bills) (#385). */
+export function sumPaidBills(
+  bills: readonly Pick<BillRecord, "status" | "amount">[],
+): number {
+  let total = 0;
+  for (const bill of bills) {
+    if (bill.status === "paid") {
+      total += bill.amount;
+    }
+  }
+  return roundPeso(total);
+}
+
+/** Normalizes a `booking_bills` row from Supabase into a `BillRecord` (#384, #385). */
+export function normalizeBookingBillRow(
+  row: Pick<
+    BookingBillRow,
+    | "id"
+    | "booking_id"
+    | "category"
+    | "label"
+    | "amount"
+    | "due_date"
+    | "note"
+    | "status"
+    | "paid_at"
+    | "payment_method"
+    | "payment_reference"
+    | "created_at"
+    | "updated_at"
+  >,
+): BillRecord {
+  const parsedCategory = billCategorySchema.safeParse(row.category);
+  const parsedStatus = billStatusSchema.safeParse(row.status);
+  const parsedMethod = row.payment_method
+    ? paymentMethodSchema.safeParse(row.payment_method)
+    : null;
+
+  return {
+    id: row.id,
+    bookingId: row.booking_id,
+    category: parsedCategory.success ? parsedCategory.data : "other",
+    label: row.label,
+    amount: Number(row.amount),
+    dueDate: row.due_date,
+    note: row.note ?? null,
+    status: parsedStatus.success ? parsedStatus.data : "unpaid",
+    paidAt: row.paid_at ?? null,
+    paymentMethod: parsedMethod?.success ? parsedMethod.data : null,
+    paymentReference: row.payment_reference ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Groups normalized bills by `bookingId` (#384, #385). */
+export function groupBillsByBookingId(
+  bills: readonly BillRecord[],
+): Map<string, BillRecord[]> {
+  const grouped = new Map<string, BillRecord[]>();
+  for (const bill of bills) {
+    const existing = grouped.get(bill.bookingId);
+    if (existing) {
+      existing.push(bill);
+    } else {
+      grouped.set(bill.bookingId, [bill]);
+    }
+  }
+  return grouped;
 }
 
 /** Formats a peso amount with up to 2 decimal places when fractional centavos exist. */

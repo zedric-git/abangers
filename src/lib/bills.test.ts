@@ -6,6 +6,7 @@ import {
   isBillOverdue,
   isBillPaidThisMonth,
   sortBillsByDueDateDesc,
+  sumPaidBills,
   summarizeBills,
   type BillRecord,
 } from "./bills";
@@ -176,6 +177,17 @@ describe("isBillPaidThisMonth & summarizeBills (Manila month boundaries)", () =>
       overdueCount: 1,
       unpaidCount: 2,
     });
+  });
+
+  it("sums paid bills across months while excluding unpaid and void bills", () => {
+    expect(
+      sumPaidBills([
+        makeBill({ id: "p1", amount: 4500, status: "paid" }),
+        makeBill({ id: "p2", amount: 350.5, status: "paid" }),
+        makeBill({ id: "u1", amount: 850, status: "unpaid" }),
+        makeBill({ id: "v1", amount: 9999, status: "void" }),
+      ]),
+    ).toBe(4850.5);
   });
 });
 

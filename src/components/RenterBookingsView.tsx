@@ -12,6 +12,7 @@ import {
   CheckSquare,
   Loader2,
   MessageSquare,
+  Receipt,
   Search,
   XCircle,
 } from "lucide-react";
@@ -22,7 +23,9 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { RenterBillsSheet } from "@/components/RenterBillsSheet";
 import { cancelRenterBookingAction } from "@/app/dashboard/renter/bookings/actions";
+import { formatPeso, summarizeBills } from "@/lib/bills";
 import {
   filterRenterBookingsByTab,
   RENTER_BOOKING_TABS,
@@ -80,6 +83,9 @@ export default function RenterBookingsView({
 }: RenterBookingsViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<RenterBookingTab>("active");
+  const [selectedBillsBookingId, setSelectedBillsBookingId] = useState<
+    string | null
+  >(null);
   const [pendingCancel, setPendingCancel] = useState<RenterBookingItem | null>(
     null,
   );
@@ -99,6 +105,11 @@ export default function RenterBookingsView({
     () => filterRenterBookingsByTab(initialBookings, activeTab),
     [initialBookings, activeTab],
   );
+
+  const selectedBillsBooking = useMemo(() => {
+    if (!selectedBillsBookingId) return null;
+    return initialBookings.find((b) => b.id === selectedBillsBookingId) ?? null;
+  }, [initialBookings, selectedBillsBookingId]);
 
   async function handleConfirmCancel() {
     if (!pendingCancel) return;
@@ -209,6 +220,7 @@ export default function RenterBookingsView({
                 ? [listing.address, listing.city].filter(Boolean).join(", ")
                 : "";
               const canCancel = booking.status === "reserved";
+              const billSummary = summarizeBills(booking.bills);
 
               return (
                 <article
@@ -278,51 +290,83 @@ export default function RenterBookingsView({
                         />
                         Booked {formatBookedDate(booking.bookedAt)}
                       </span>
+                      {billSummary.unpaidCount > 0 && (
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <span>
+                            {formatPeso(billSummary.outstanding)} owed
+                          </span>
+                          {billSummary.overdue > 0 && (
+                            <span className="text-error-text">
+                              ({formatPeso(billSummary.overdue)} overdue)
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   {/* Row Actions */}
-                  {(listing || canCancel) && (
-                    <div className="flex min-w-0 flex-wrap justify-end gap-[5px] max-[1050px]:col-start-2 max-[1050px]:-mt-2 max-[1050px]:justify-start max-[530px]:col-span-full max-[530px]:mt-0">
-                      {listing && (
-                        <>
-                          <Link
-                            href={`/dashboard/renter/listings/${listing.id}`}
-                            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
-                          >
-                            <ArrowUpRight
-                              className="text-accent-foreground size-4"
-                              aria-hidden="true"
-                            />
-                            View Listing
-                          </Link>
-                          <Link
-                            href={`/dashboard/renter/messages?listing=${listing.id}`}
-                            className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
-                          >
-                            <MessageSquare
-                              className="text-accent-foreground size-4"
-                              aria-hidden="true"
-                            />
-                            Chat Landlord
-                          </Link>
-                        </>
+                  <div className="flex min-w-0 flex-wrap justify-end gap-[5px] max-[1050px]:col-start-2 max-[1050px]:-mt-2 max-[1050px]:justify-start max-[530px]:col-span-full max-[530px]:mt-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBillsBookingId(booking.id)}
+                      className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 pointer-coarse:min-h-11"
+                    >
+                      <Receipt
+                        className="text-accent-foreground size-4"
+                        aria-hidden="true"
+                      />
+                      <span>Bills</span>
+                      {billSummary.overdueCount > 0 ? (
+                        <span className="bg-error-bg text-error-text rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                          {billSummary.overdueCount} overdue
+                        </span>
+                      ) : (
+                        billSummary.unpaidCount > 0 && (
+                          <span className="bg-subtle text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+                            {billSummary.unpaidCount}
+                          </span>
+                        )
                       )}
-                      {canCancel && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActionError(null);
-                            setPendingCancel(booking);
-                          }}
-                          className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                    </button>
+                    {listing && (
+                      <>
+                        <Link
+                          href={`/dashboard/renter/listings/${listing.id}`}
+                          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
                         >
-                          <XCircle className="size-4" aria-hidden="true" />
-                          Cancel Reservation
-                        </button>
-                      )}
-                    </div>
-                  )}
+                          <ArrowUpRight
+                            className="text-accent-foreground size-4"
+                            aria-hidden="true"
+                          />
+                          View Listing
+                        </Link>
+                        <Link
+                          href={`/dashboard/renter/messages?listing=${listing.id}`}
+                          className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                        >
+                          <MessageSquare
+                            className="text-accent-foreground size-4"
+                            aria-hidden="true"
+                          />
+                          Chat Landlord
+                        </Link>
+                      </>
+                    )}
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionError(null);
+                          setPendingCancel(booking);
+                        }}
+                        className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                      >
+                        <XCircle className="size-4" aria-hidden="true" />
+                        Cancel Reservation
+                      </button>
+                    )}
+                  </div>
                 </article>
               );
             })}
@@ -415,6 +459,21 @@ export default function RenterBookingsView({
           )}
         </AlertDialogContent>
       </AlertDialog>
+      {/* Read-only Renter Bills Sheet (#385) */}
+      {selectedBillsBooking && (
+        <RenterBillsSheet
+          open={true}
+          onOpenChange={(next) => {
+            if (!next) setSelectedBillsBookingId(null);
+          }}
+          listingId={selectedBillsBooking.listing?.id ?? null}
+          listingTitle={
+            selectedBillsBooking.listing?.title ?? "Listing unavailable"
+          }
+          bookingStatusLabel={selectedBillsBooking.statusLabel}
+          bills={selectedBillsBooking.bills}
+        />
+      )}
     </div>
   );
 }
