@@ -20,7 +20,7 @@ export default function PublicTopBar({
       >
         Skip to content
       </a>
-      <header className="border-divider bg-surface text-foreground sticky top-0 z-30 shrink-0 border-b">
+      <header className="surface-glass-bar border-divider text-foreground sticky top-0 z-30 shrink-0 border-b">
         <div className="public-frame flex min-h-16 items-center justify-between gap-3 max-[639px]:min-h-[61px] max-[639px]:gap-1.5">
           <SiteBrand />
           <nav

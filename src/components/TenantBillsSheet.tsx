@@ -273,7 +273,7 @@ export function TenantBillsSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="bg-surface border-divider flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+          className="surface-elevated bg-surface border-divider flex w-full flex-col gap-0 p-0 sm:max-w-lg"
         >
           <SheetHeader className="border-divider bg-subtle/40 border-b px-5 py-4 pr-12">
             <SheetTitle className="text-foreground text-base font-extrabold">
@@ -285,7 +285,7 @@ export function TenantBillsSheet({
 
             {/* Totals Summary Strip */}
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="border-divider bg-surface rounded-xl border p-2.5">
+              <div className="surface-depth border-divider bg-surface rounded-xl border p-2.5">
                 <span className="text-muted-foreground block text-xs font-medium">
                   Outstanding
                 </span>
@@ -293,7 +293,7 @@ export function TenantBillsSheet({
                   {formatPeso(summary.outstanding)}
                 </span>
               </div>
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 dark:border-rose-900/60 dark:bg-rose-950/40">
+              <div className="surface-depth rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 dark:border-rose-900/60 dark:bg-rose-950/40">
                 <span className="block text-xs font-medium text-rose-700 dark:text-rose-300">
                   Overdue
                 </span>
@@ -301,7 +301,7 @@ export function TenantBillsSheet({
                   {formatPeso(summary.overdue)}
                 </span>
               </div>
-              <div className="border-divider bg-surface rounded-xl border p-2.5">
+              <div className="surface-depth border-divider bg-surface rounded-xl border p-2.5">
                 <span className="text-muted-foreground block text-xs font-medium">
                   Paid this month
                 </span>

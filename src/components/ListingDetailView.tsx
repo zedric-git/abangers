@@ -85,7 +85,7 @@ export default function ListingDetailView({
   const gallery = (
     <div className="min-w-0">
       {/* Featured Large Photo Display */}
-      <div className="group border-divider bg-subtle relative aspect-[1.87] max-h-[454px] w-full overflow-hidden rounded-xl border max-[639px]:aspect-[1.55]">
+      <div className="surface-depth group border-divider bg-subtle relative aspect-[1.87] max-h-[454px] w-full overflow-hidden rounded-xl border max-[639px]:aspect-[1.55]">
         {currentPhoto ? (
           <Image
             src={currentPhoto}
@@ -196,7 +196,8 @@ export default function ListingDetailView({
       availabilityBadge =
         "bg-lime-100 text-lime-950 dark:bg-lime-950 dark:text-lime-200";
   }
-  const panel = "border-divider bg-surface grid gap-2 rounded-xl border p-4";
+  const panel =
+    "surface-depth border-divider bg-surface grid gap-2 rounded-xl border p-4";
   const title = (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="grid gap-1">
@@ -384,7 +385,7 @@ export default function ListingDetailView({
         <Button
           asChild
           variant="outline"
-          className="border-divider bg-surface h-11 rounded-lg font-semibold shadow-none"
+          className="btn-surface-depth border-divider bg-surface h-11 rounded-lg font-semibold"
         >
           <Link href={renterLandlord.chatHref}>
             <MessageSquare aria-hidden="true" /> Chat landlord
@@ -478,7 +479,7 @@ export default function ListingDetailView({
           </div>
         </dl>
 
-        <section className="border-divider bg-surface min-w-0 rounded-xl border p-4">
+        <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
           <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
             Location
           </h2>
@@ -499,7 +500,7 @@ export default function ListingDetailView({
           )}
         </section>
 
-        <section className="border-divider bg-surface min-w-0 rounded-xl border p-4">
+        <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
           <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
             Amenities
           </h2>
@@ -526,7 +527,7 @@ export default function ListingDetailView({
         </section>
 
         <div className="grid gap-2.5 md:grid-cols-2">
-          <section className="border-divider bg-surface min-w-0 rounded-xl border p-4">
+          <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
             <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
               Description
             </h2>
@@ -535,7 +536,7 @@ export default function ListingDetailView({
             </p>
           </section>
 
-          <section className="border-divider bg-surface min-w-0 rounded-xl border p-4">
+          <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
             <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
               House rules
             </h2>

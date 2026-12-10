@@ -33,7 +33,7 @@ export default function AdminDashboardView({
       <h1 className="sr-only">Admin dashboard</h1>
       <section
         aria-labelledby="pending-heading"
-        className="border-divider bg-surface overflow-hidden rounded-sm border"
+        className="surface-depth border-divider bg-surface overflow-hidden rounded-sm border"
       >
         <header className="border-divider-strong flex min-h-14 items-center justify-between gap-2.5 border-b px-[15px] py-2.5">
           <div>
@@ -82,7 +82,7 @@ export default function AdminDashboardView({
       <RecentVerificationDecisions decisions={decisions} />
       <section
         aria-labelledby="marketplace-totals"
-        className="border-divider bg-surface overflow-hidden rounded-sm border"
+        className="surface-depth border-divider bg-surface overflow-hidden rounded-sm border"
       >
         <header className="border-divider-strong flex min-h-14 items-center justify-between gap-2.5 border-b px-[15px] py-2.5">
           <div>

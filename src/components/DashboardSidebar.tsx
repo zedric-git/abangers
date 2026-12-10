@@ -246,7 +246,7 @@ export default function DashboardSidebar({
                 isAdmin ? "Abangers admin dashboard" : "Abangers home"
               }
               className={cn(
-                "grid size-9 place-items-center border border-white/15 bg-[#28203a] p-1.5",
+                "grid size-9 place-items-center border border-white/15 bg-[#28203a] p-1.5 shadow-[0_2px_10px_rgba(12,8,20,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] transition-transform duration-200 hover:scale-[1.04]",
                 isAdmin ? "rounded-sm" : "rounded-[10px]",
               )}
             >
@@ -262,7 +262,7 @@ export default function DashboardSidebar({
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "border-on-brand/20 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center border focus-visible:outline-2",
+              "border-on-brand/20 text-on-brand hover:bg-on-brand/12 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center border transition-all duration-150 focus-visible:outline-2 active:scale-95",
               isAdmin ? "rounded-sm" : "rounded-lg",
             )}
             onClick={() => setManualCollapsed(!collapsed)}
@@ -363,7 +363,7 @@ export default function DashboardSidebar({
                 }
                 title={trimmedName ? `Profile for ${trimmedName}` : "Profile"}
                 className={cn(
-                  "bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center text-xs font-bold hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11",
+                  "bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-150 hover:-translate-y-px hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 active:scale-95 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] pointer-coarse:size-11",
                   isAdmin ? "rounded-sm" : "rounded-full",
                 )}
               >

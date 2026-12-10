@@ -150,7 +150,7 @@ export default function DashboardNotifications({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         type="button"
-        className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring data-[state=open]:bg-accent relative grid size-10 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
+        className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring data-[state=open]:bg-accent relative grid size-10 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
         aria-label={
           unreadCount
             ? "Notifications (" + unreadCount + " unread)"
@@ -171,7 +171,7 @@ export default function DashboardNotifications({
           align="end"
           sideOffset={9}
           collisionPadding={12}
-          className="border-divider bg-surface text-foreground z-40 flex max-h-[min(510px,var(--radix-popover-content-available-height))] w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border shadow-xl"
+          className="surface-elevated ab-popover-enter border-divider bg-surface text-foreground z-40 flex max-h-[min(510px,var(--radix-popover-content-available-height))] w-[min(392px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2.5 pb-1">
             <h2 className="text-lg font-bold">Notifications</h2>

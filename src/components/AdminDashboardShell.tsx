@@ -103,7 +103,9 @@ export default function AdminDashboardShell({
           tabIndex={-1}
           className="bg-background min-h-0 min-w-0 flex-1 overflow-y-auto px-[clamp(18px,3.6vw,53px)] pt-[25px] pb-11 max-[720px]:px-[13px] max-[720px]:pt-5 max-[720px]:pb-8"
         >
-          <div className="mx-auto w-full max-w-[1450px]">{children}</div>
+          <div className="workspace-enter mx-auto w-full max-w-[1450px]">
+            {children}
+          </div>
         </main>
       </DashboardSidebar>
 

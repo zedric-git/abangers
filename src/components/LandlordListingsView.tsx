@@ -100,7 +100,7 @@ export default function LandlordListingsView({
       ) : (
         <section
           aria-label="Rental listings"
-          className="border-divider bg-surface rounded-xl border"
+          className="surface-depth border-divider bg-surface rounded-xl border"
         >
           <div className="border-divider flex flex-wrap items-center justify-between gap-2.5 border-b px-3 py-2.5">
             <div

@@ -50,6 +50,25 @@
   --danger-bg: #f8e8ee;
   --selected-nav-icon: currentColor;
   --font-interface: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --specular-top: rgba(255, 254, 250, 0.92);
+  --surface-glass: rgba(255, 254, 250, 0.84);
+  --shadow-surface:
+    0 1px 2px rgba(40, 32, 58, 0.045), 0 4px 14px -3px rgba(40, 32, 58, 0.055),
+    inset 0 1px 0 var(--specular-top);
+  --shadow-surface-hover:
+    0 2px 6px rgba(40, 32, 58, 0.06), 0 14px 30px -8px rgba(40, 32, 58, 0.13),
+    inset 0 1px 0 var(--specular-top);
+  --shadow-elevated:
+    0 4px 12px rgba(40, 32, 58, 0.08), 0 24px 56px -14px rgba(24, 16, 40, 0.28),
+    inset 0 1px 0 var(--specular-top);
+  --shadow-lime-btn:
+    0 1px 2px rgba(36, 45, 23, 0.14), 0 6px 16px -4px rgba(173, 198, 92, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58);
+  --shadow-lime-btn-hover:
+    0 2px 5px rgba(36, 45, 23, 0.18), 0 10px 22px -4px rgba(173, 198, 92, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --shadow-surface-btn:
+    0 1px 2px rgba(40, 32, 58, 0.05), inset 0 1px 0 rgba(255, 254, 250, 0.9);
   transition: --background 250ms ease;
 }
 
@@ -78,6 +97,25 @@
   --danger: #ffc6d7;
   --danger-bg: #542c3d;
   --selected-nav-icon: var(--lime);
+  --specular-top: rgba(255, 255, 255, 0.075);
+  --surface-glass: rgba(44, 37, 56, 0.84);
+  --shadow-surface:
+    0 1px 2px rgba(10, 7, 18, 0.45), 0 6px 18px -4px rgba(10, 7, 18, 0.4),
+    inset 0 1px 0 var(--specular-top);
+  --shadow-surface-hover:
+    0 3px 8px rgba(10, 7, 18, 0.52), 0 16px 34px -8px rgba(10, 7, 18, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-elevated:
+    0 6px 16px rgba(8, 5, 14, 0.55), 0 28px 64px -12px rgba(6, 4, 12, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --shadow-lime-btn:
+    0 1px 2px rgba(10, 7, 18, 0.45), 0 6px 18px -4px rgba(221, 243, 152, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --shadow-lime-btn-hover:
+    0 2px 6px rgba(10, 7, 18, 0.5), 0 10px 24px -4px rgba(221, 243, 152, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --shadow-surface-btn:
+    0 1px 2px rgba(10, 7, 18, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 @theme inline {
@@ -344,7 +382,49 @@ input:-webkit-autofill:active {
   width: 244px;
   padding: 24px var(--nav-inset) 18px;
   scrollbar-width: none;
-  transition: width 180ms ease;
+  background-color: var(--brand);
+  background-image:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
+    radial-gradient(
+      circle at 0% 0%,
+      rgba(221, 243, 152, 0.08),
+      transparent 48%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand) 90%, #584578) 0%,
+      var(--brand) 52%,
+      color-mix(in srgb, var(--brand) 86%, #130d1f) 100%
+    );
+  background-size:
+    180px 180px,
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-drawer {
+  background-color: var(--brand);
+  background-image:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
+    radial-gradient(
+      circle at 0% 0%,
+      rgba(221, 243, 152, 0.08),
+      transparent 48%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand) 90%, #584578) 0%,
+      var(--brand) 52%,
+      color-mix(in srgb, var(--brand) 86%, #130d1f) 100%
+    );
+  background-size:
+    180px 180px,
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
 }
 
 .workspace-sidebar[data-collapsed="true"] {
@@ -360,8 +440,21 @@ input:-webkit-autofill:active {
   justify-content: space-between;
   gap: 0.75rem;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow:
+    0 1px 2px rgba(40, 32, 58, 0.03),
+    inset 0 1px 0 var(--specular-top);
   padding: 9px clamp(18px, 3.6vw, 53px);
+  position: relative;
+  z-index: 20;
+}
+
+.dark .workspace-topbar {
+  box-shadow:
+    0 2px 10px rgba(8, 5, 16, 0.32),
+    inset 0 1px 0 var(--specular-top);
 }
 
 @media (max-width: 720px) {
@@ -385,11 +478,19 @@ input:-webkit-autofill:active {
   text-align: start;
   font-size: 0.875rem;
   font-weight: 600;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .workspace-nav-item:hover {
-  background: rgb(255 255 255 / 9%);
+  background: rgb(255 255 255 / 11%);
   color: var(--on-brand);
+}
+
+.workspace-nav-item:not([aria-current="page"]):active {
+  transform: scale(0.985);
 }
 
 .workspace-nav-item:focus-visible {
@@ -529,6 +630,9 @@ input:-webkit-autofill:active {
 }
 .landlord-listings-table tbody > tr:last-child td {
   border-bottom: none;
+}
+.landlord-listings-table tbody > tr {
+  transition: background-color 150ms ease;
 }
 .landlord-listings-table tbody > tr:hover {
   background: color-mix(in srgb, var(--background) 62%, transparent);
@@ -675,6 +779,7 @@ input:-webkit-autofill:active {
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--surface);
+  box-shadow: var(--shadow-surface);
   overflow: clip;
 }
 
@@ -778,6 +883,10 @@ input:-webkit-autofill:active {
   --line-strong: #c8c2cb;
   --admin-table-head: #eeecef;
   --admin-radius: 4px;
+  --surface-glass: rgba(251, 250, 248, 0.88);
+  --shadow-surface:
+    0 1px 2px rgba(28, 22, 38, 0.04), 0 2px 6px -2px rgba(28, 22, 38, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
 .dark [data-workspace="admin"] {
@@ -792,6 +901,10 @@ input:-webkit-autofill:active {
   --warn: #e5c38b;
   --error: #edb0bc;
   --error-bg: #402b35;
+  --surface-glass: rgba(35, 31, 41, 0.88);
+  --shadow-surface:
+    0 1px 2px rgba(8, 6, 14, 0.42), 0 3px 10px -3px rgba(8, 6, 14, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 [data-workspace="admin"] .workspace-sidebar {
@@ -874,6 +987,10 @@ input:-webkit-autofill:active {
 .admin-table tbody :is(th, td) {
   border-top: 1px solid var(--line);
   font-size: 0.8rem;
+}
+
+.admin-table tbody tr {
+  transition: background-color 140ms ease;
 }
 
 .admin-table tbody tr:hover {
@@ -996,6 +1113,10 @@ input:-webkit-autofill:active {
   font-weight: 650;
 }
 
+.admin-management tbody tr {
+  transition: background-color 140ms ease;
+}
+
 .admin-management tbody tr:hover {
   background: color-mix(in srgb, var(--subtle) 38%, var(--surface));
 }
@@ -1049,5 +1170,351 @@ input:-webkit-autofill:active {
 
   .admin-management tbody .admin-management-value {
     text-align: start;
+  }
+}
+
+/* ==========================================================================
+   Layered Surface Depth, Tactile Textures & Subtle Motion
+   ========================================================================== */
+
+/* Elevated warm-paper surface with hairline border & top specular catch */
+.surface-depth {
+  box-shadow: var(--shadow-surface);
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Interactive card elevation (2px lift + warm shadow expansion on hover) */
+.surface-interactive {
+  box-shadow: var(--shadow-surface);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.surface-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-surface-hover);
+}
+
+.surface-elevated {
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Frosted glass sticky header */
+.surface-glass-bar {
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow:
+    0 1px 2px rgba(40, 32, 58, 0.04),
+    inset 0 1px 0 var(--specular-top);
+}
+
+.dark .surface-glass-bar {
+  box-shadow:
+    0 2px 10px rgba(8, 5, 16, 0.35),
+    inset 0 1px 0 var(--specular-top);
+}
+
+/* Tactile lime primary CTA depth */
+.btn-lime-depth {
+  box-shadow: var(--shadow-lime-btn);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.btn-lime-depth:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lime-btn-hover);
+}
+
+.btn-lime-depth:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Tactile surface secondary CTA depth */
+.btn-surface-depth {
+  box-shadow: var(--shadow-surface-btn);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.btn-surface-depth:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-surface-depth:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Subtle workspace page entrance */
+@keyframes ab-workspace-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.workspace-enter {
+  animation: ab-workspace-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Real CSS animations for Radix Dialog, AlertDialog, Sheet, Dropdown & tooltips */
+@keyframes ab-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ab-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ab-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ab-dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+
+@keyframes ab-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ab-popover-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+}
+
+@keyframes ab-sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ab-sheet-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ab-sheet-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ab-sheet-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes ab-sheet-in-top {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ab-sheet-out-top {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes ab-sheet-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ab-sheet-out-bottom {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.ab-overlay-enter {
+  animation: ab-overlay-in 180ms ease-out both;
+}
+
+.ab-dialog-enter {
+  animation: ab-dialog-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ab-popover-enter {
+  animation: ab-popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="alert-dialog-overlay"][data-state="open"],
+[data-slot="sheet-overlay"][data-state="open"] {
+  animation: ab-overlay-in 180ms ease-out both;
+}
+
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="alert-dialog-overlay"][data-state="closed"],
+[data-slot="sheet-overlay"][data-state="closed"] {
+  animation: ab-overlay-out 150ms ease-in both;
+}
+
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="alert-dialog-content"][data-state="open"] {
+  animation: ab-dialog-in 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"] {
+  animation: ab-dialog-out 150ms ease-in both;
+}
+
+[data-slot="dropdown-menu-content"][data-state="open"],
+[data-slot="dropdown-menu-sub-content"][data-state="open"] {
+  animation: ab-popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="dropdown-menu-content"][data-state="closed"],
+[data-slot="dropdown-menu-sub-content"][data-state="closed"] {
+  animation: ab-popover-out 120ms ease-in both;
+}
+
+[data-slot="sheet-content"].right-0:not(.left-0)[data-state="open"] {
+  animation: ab-sheet-in-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="sheet-content"].right-0:not(.left-0)[data-state="closed"] {
+  animation: ab-sheet-out-right 200ms ease-in both;
+}
+
+[data-slot="sheet-content"].left-0:not(.right-0)[data-state="open"] {
+  animation: ab-sheet-in-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="sheet-content"].left-0:not(.right-0)[data-state="closed"] {
+  animation: ab-sheet-out-left 200ms ease-in both;
+}
+
+[data-slot="sheet-content"].top-0:not(.bottom-0)[data-state="open"] {
+  animation: ab-sheet-in-top 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="sheet-content"].top-0:not(.bottom-0)[data-state="closed"] {
+  animation: ab-sheet-out-top 190ms ease-in both;
+}
+
+[data-slot="sheet-content"].bottom-0:not(.top-0)[data-state="open"] {
+  animation: ab-sheet-in-bottom 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-slot="sheet-content"].bottom-0:not(.top-0)[data-state="closed"] {
+  animation: ab-sheet-out-bottom 190ms ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-enter,
+  .ab-overlay-enter,
+  .ab-dialog-enter,
+  .ab-popover-enter,
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="sheet-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="sheet-content"] {
+    animation: none !important;
+  }
+
+  .surface-interactive:hover,
+  .btn-lime-depth:hover:not(:disabled),
+  .btn-lime-depth:active:not(:disabled),
+  .btn-surface-depth:hover:not(:disabled),
+  .btn-surface-depth:active:not(:disabled),
+  .workspace-nav-item:not([aria-current="page"]):active {
+    transform: none !important;
   }
 }
