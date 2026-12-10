@@ -9,6 +9,7 @@ import {
   Loader2,
   Mail,
   Phone,
+  Receipt,
   Search,
   X,
 } from "lucide-react";
@@ -27,23 +28,48 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  TenantBillsSheet,
+  type BillMutationResult as SheetBillMutationResult,
+} from "@/components/TenantBillsSheet";
+import {
+  addBillAction,
   cancelReservationAction,
   confirmMoveInAction,
+  editBillAction,
   endStayAction,
+  markBillPaidAction,
+  undoBillPaidAction,
+  voidBillAction,
 } from "@/app/dashboard/landlord/renter-management/actions";
+import {
+  formatPeso as formatBillsPeso,
+  summarizeBills,
+  type BillSummary,
+} from "@/lib/bills";
 import type {
   InterestedRenterRecord,
   LandlordTenantRecord,
 } from "@/lib/renters/load-landlord-renters";
 import type { UpdateBookingStatusResult } from "@/lib/update-booking-status";
+import type { BillInput, MarkBillPaidInput } from "@/lib/validations/bill";
 
 interface LandlordRentersViewProps {
   reservedRenters: LandlordTenantRecord[];
   tenants: LandlordTenantRecord[];
+  endedWithUnpaidBills?: LandlordTenantRecord[];
+  billSummary?: BillSummary;
   interestedRenters: InterestedRenterRecord[];
   loadError: boolean;
   verificationBanner?: ReactNode;
 }
+
+const EMPTY_BILL_SUMMARY: BillSummary = {
+  outstanding: 0,
+  overdue: 0,
+  paidThisMonth: 0,
+  overdueCount: 0,
+  unpaidCount: 0,
+};
 
 type ActiveTab = "reserved" | "tenants" | "interested";
 type ViewMode = "grid" | "list";
@@ -57,6 +83,8 @@ interface PendingBookingAction {
 const BOOKING_STATUS_LABELS: Record<LandlordTenantRecord["status"], string> = {
   reserved: "Reserved",
   active: "Active",
+  completed: "Ended",
+  cancelled: "Cancelled",
 };
 
 const ACTION_DIALOG_CONFIG: Record<
@@ -167,6 +195,8 @@ function formatTime12(time24: string): string {
 export default function LandlordRentersView({
   reservedRenters,
   tenants,
+  endedWithUnpaidBills = [],
+  billSummary = EMPTY_BILL_SUMMARY,
   interestedRenters,
   loadError,
   verificationBanner,
@@ -176,6 +206,9 @@ export default function LandlordRentersView({
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>("all");
+  const [selectedBillsBookingId, setSelectedBillsBookingId] = useState<
+    string | null
+  >(null);
   const [pendingAction, setPendingAction] =
     useState<PendingBookingAction | null>(null);
   const [saving, setSaving] = useState(false);
@@ -189,13 +222,16 @@ export default function LandlordRentersView({
     for (const t of tenants) {
       map.set(t.listingId, t.listing.title);
     }
+    for (const e of endedWithUnpaidBills) {
+      map.set(e.listingId, e.listing.title);
+    }
     for (const r of interestedRenters) {
       map.set(r.listingId, r.listing.title);
     }
     return Array.from(map.entries())
       .map(([id, title]) => ({ id, title }))
       .sort((a, b) => a.title.localeCompare(b.title));
-  }, [reservedRenters, tenants, interestedRenters]);
+  }, [reservedRenters, tenants, endedWithUnpaidBills, interestedRenters]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -221,6 +257,20 @@ export default function LandlordRentersView({
     () => tenants.filter(matchesBookingFilters),
     [tenants, matchesBookingFilters],
   );
+
+  const filteredEndedWithUnpaidBills = useMemo(
+    () => endedWithUnpaidBills.filter(matchesBookingFilters),
+    [endedWithUnpaidBills, matchesBookingFilters],
+  );
+
+  const selectedBillsBooking = useMemo(() => {
+    if (!selectedBillsBookingId) return null;
+    return (
+      [...reservedRenters, ...tenants, ...endedWithUnpaidBills].find(
+        (b) => b.id === selectedBillsBookingId,
+      ) ?? null
+    );
+  }, [selectedBillsBookingId, reservedRenters, tenants, endedWithUnpaidBills]);
 
   const filteredInterested = useMemo(() => {
     return interestedRenters.filter((r) => {
@@ -274,6 +324,44 @@ export default function LandlordRentersView({
     }
   }
 
+  async function runSheetMutation(
+    run: () => Promise<
+      { ok: true } | { ok: false; reason: string; error: string }
+    >,
+  ): Promise<SheetBillMutationResult> {
+    try {
+      const res = await run();
+      if (res.ok) {
+        router.refresh();
+        return { ok: true };
+      }
+      if (res.reason === "already_changed") {
+        router.refresh();
+      }
+      return { ok: false, error: res.error };
+    } catch {
+      return {
+        ok: false,
+        error: "We couldn't save this bill. Please try again.",
+      };
+    }
+  }
+
+  const handleAddBill = (input: BillInput & { bookingId: string }) =>
+    runSheetMutation(() => addBillAction(input));
+
+  const handleEditBill = (input: BillInput & { billId: string }) =>
+    runSheetMutation(() => editBillAction(input));
+
+  const handleMarkPaid = (input: MarkBillPaidInput) =>
+    runSheetMutation(() => markBillPaidAction(input));
+
+  const handleUndoBill = (billId: string) =>
+    runSheetMutation(() => undoBillPaidAction({ billId }));
+
+  const handleVoidBill = (billId: string) =>
+    runSheetMutation(() => voidBillAction({ billId }));
+
   const secondaryBtn =
     "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
   const primaryBtn =
@@ -307,6 +395,37 @@ export default function LandlordRentersView({
             again.
           </p>
         </div>
+      )}
+
+      {!loadError && (
+        <section
+          aria-label="Bills summary"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        >
+          <div className="border-divider bg-surface rounded-xl border px-4 py-3">
+            <span className="text-muted-foreground block text-xs font-medium">
+              Collected this month
+            </span>
+            <span className="text-lg font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300">
+              {formatBillsPeso(billSummary.paidThisMonth)}
+            </span>
+          </div>
+          <div className="border-divider bg-surface rounded-xl border px-4 py-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground text-xs font-medium">
+                Outstanding
+              </span>
+              {billSummary.overdue > 0 && (
+                <span className="text-xs font-bold text-rose-700 tabular-nums dark:text-rose-300">
+                  {formatBillsPeso(billSummary.overdue)} overdue
+                </span>
+              )}
+            </div>
+            <span className="text-foreground text-lg font-extrabold tabular-nums">
+              {formatBillsPeso(billSummary.outstanding)}
+            </span>
+          </div>
+        </section>
       )}
 
       {!loadError && (
@@ -466,6 +585,10 @@ export default function LandlordRentersView({
                       viewMode={viewMode}
                       actions={
                         <>
+                          <BillsButton
+                            booking={booking}
+                            onOpen={() => setSelectedBillsBookingId(booking.id)}
+                          />
                           <button
                             type="button"
                             onClick={() =>
@@ -496,7 +619,7 @@ export default function LandlordRentersView({
           {/* Tab 2: Current Tenants */}
           {activeTab === "tenants" && (
             <div role="tabpanel" aria-label="Current Tenants">
-              {tenants.length === 0 ? (
+              {tenants.length === 0 && endedWithUnpaidBills.length === 0 ? (
                 <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
                   <h3 className="text-base font-bold">No active tenants yet</h3>
                   <p className="text-muted-foreground max-w-md text-sm">
@@ -504,7 +627,8 @@ export default function LandlordRentersView({
                     appear here.
                   </p>
                 </div>
-              ) : filteredTenants.length === 0 ? (
+              ) : filteredTenants.length === 0 &&
+                filteredEndedWithUnpaidBills.length === 0 ? (
                 <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
                   <h3 className="text-base font-bold">No matching renters</h3>
                   <p className="text-muted-foreground text-sm">
@@ -521,30 +645,81 @@ export default function LandlordRentersView({
                   )}
                 </div>
               ) : (
-                <div
-                  className={
-                    viewMode === "grid"
-                      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3 px-4 pb-4"
-                      : "divide-divider border-divider grid divide-y border-t"
-                  }
-                >
-                  {filteredTenants.map((tenant) => (
-                    <BookingRenterCard
-                      key={tenant.id}
-                      booking={tenant}
-                      viewMode={viewMode}
-                      actions={
-                        <button
-                          type="button"
-                          onClick={() => openBookingDialog("end_stay", tenant)}
-                          className={secondaryBtn}
-                        >
-                          End stay
-                        </button>
+                <>
+                  {filteredTenants.length > 0 && (
+                    <div
+                      className={
+                        viewMode === "grid"
+                          ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3 px-4 pb-4"
+                          : "divide-divider border-divider grid divide-y border-t"
                       }
-                    />
-                  ))}
-                </div>
+                    >
+                      {filteredTenants.map((tenant) => (
+                        <BookingRenterCard
+                          key={tenant.id}
+                          booking={tenant}
+                          viewMode={viewMode}
+                          actions={
+                            <>
+                              <BillsButton
+                                booking={tenant}
+                                onOpen={() =>
+                                  setSelectedBillsBookingId(tenant.id)
+                                }
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openBookingDialog("end_stay", tenant)
+                                }
+                                className={secondaryBtn}
+                              >
+                                End stay
+                              </button>
+                            </>
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {filteredEndedWithUnpaidBills.length > 0 && (
+                    <div className="border-divider border-t px-4 py-4">
+                      <div className="mb-3 space-y-0.5">
+                        <h3 className="text-foreground text-sm font-bold">
+                          Ended, still owes
+                        </h3>
+                        <p className="text-muted-foreground text-xs">
+                          Completed or cancelled stays with unpaid bills — you
+                          can still settle, edit, or void existing bills.
+                        </p>
+                      </div>
+                      <div
+                        className={
+                          viewMode === "grid"
+                            ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3"
+                            : "divide-divider border-divider grid divide-y rounded-lg border"
+                        }
+                      >
+                        {filteredEndedWithUnpaidBills.map((endedBooking) => (
+                          <BookingRenterCard
+                            key={endedBooking.id}
+                            booking={endedBooking}
+                            viewMode={viewMode}
+                            actions={
+                              <BillsButton
+                                booking={endedBooking}
+                                onOpen={() =>
+                                  setSelectedBillsBookingId(endedBooking.id)
+                                }
+                              />
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -726,7 +901,60 @@ export default function LandlordRentersView({
             })()}
         </AlertDialogContent>
       </AlertDialog>
+      {/* Tenant Bills Slide-Over (#384) */}
+      {selectedBillsBooking && (
+        <TenantBillsSheet
+          open={true}
+          onOpenChange={(next) => {
+            if (!next) setSelectedBillsBookingId(null);
+          }}
+          bookingId={selectedBillsBooking.id}
+          renterName={selectedBillsBooking.renter.fullName}
+          listingTitle={selectedBillsBooking.listing.title}
+          canAddBills={
+            selectedBillsBooking.status === "reserved" ||
+            selectedBillsBooking.status === "active"
+          }
+          bills={selectedBillsBooking.bills}
+          onAddBill={handleAddBill}
+          onEditBill={handleEditBill}
+          onMarkPaid={handleMarkPaid}
+          onUndoBill={handleUndoBill}
+          onVoidBill={handleVoidBill}
+        />
+      )}
     </div>
+  );
+}
+
+function BillsButton({
+  booking,
+  onOpen,
+}: {
+  booking: LandlordTenantRecord;
+  onOpen: () => void;
+}) {
+  const summary = summarizeBills(booking.bills);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11"
+    >
+      <Receipt className="size-3.5" aria-hidden="true" />
+      <span>Bills</span>
+      {summary.overdueCount > 0 ? (
+        <span className="rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-bold text-rose-700 tabular-nums dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+          {summary.overdueCount} overdue
+        </span>
+      ) : (
+        summary.unpaidCount > 0 && (
+          <span className="bg-subtle text-muted-foreground rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+            {summary.unpaidCount}
+          </span>
+        )
+      )}
+    </button>
   );
 }
 
@@ -742,7 +970,9 @@ function BookingRenterCard({
   const badgeClasses =
     booking.status === "active"
       ? "bg-good-bg text-good"
-      : "bg-accent text-accent-foreground";
+      : booking.status === "reserved"
+        ? "bg-accent text-accent-foreground"
+        : "bg-subtle text-muted-foreground";
   const contactBtn =
     "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors focus-visible:outline-2";
 

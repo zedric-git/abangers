@@ -11,6 +11,7 @@ interface FakeQueryResult {
 function makeFakeClient(
   bookingsResult: FakeQueryResult,
   visitsResult: FakeQueryResult,
+  billsResult: FakeQueryResult = { data: [], error: null },
 ): SupabaseClient<Database> {
   const from = vi.fn((table: string) => {
     if (table === "bookings") {
@@ -37,6 +38,15 @@ function makeFakeClient(
         }),
       };
     }
+    if (table === "booking_bills") {
+      return {
+        select: () => ({
+          eq: () => ({
+            order: async () => billsResult,
+          }),
+        }),
+      };
+    }
     throw new Error(`Unexpected table: ${table}`);
   });
 
@@ -44,7 +54,9 @@ function makeFakeClient(
 }
 
 describe("loadLandlordRenters", () => {
-  it("splits reserved and active bookings and maps active visit requests", async () => {
+  it("splits reserved, active, and ended-with-unpaid-bills bookings and computes totals", async () => {
+    const nowIso = new Date().toISOString();
+
     const client = makeFakeClient(
       {
         data: [
@@ -86,6 +98,44 @@ describe("loadLandlordRenters", () => {
               landlord_id: "landlord-1",
             },
           },
+          {
+            id: "booking-3",
+            listing_id: "listing-1",
+            renter_id: "renter-3",
+            status: "completed",
+            created_at: "2026-11-01T08:00:00Z",
+            profiles: {
+              id: "renter-3",
+              full_name: "Carla Cruz",
+              email: "carla@abangers.test",
+              contact_number: null,
+            },
+            listings: {
+              id: "listing-1",
+              title: "Santos Boarding House",
+              monthly_rent: 5500,
+              landlord_id: "landlord-1",
+            },
+          },
+          {
+            id: "booking-4",
+            listing_id: "listing-2",
+            renter_id: "renter-4",
+            status: "cancelled",
+            created_at: "2026-11-02T08:00:00Z",
+            profiles: {
+              id: "renter-4",
+              full_name: "Marco Lim",
+              email: null,
+              contact_number: null,
+            },
+            listings: {
+              id: "listing-2",
+              title: "Lahug Bedspace",
+              monthly_rent: 4500,
+              landlord_id: "landlord-1",
+            },
+          },
         ],
         error: null,
       },
@@ -118,6 +168,56 @@ describe("loadLandlordRenters", () => {
         ],
         error: null,
       },
+      {
+        data: [
+          {
+            id: "bill-1",
+            booking_id: "booking-1",
+            category: "rent",
+            label: "Monthly Rent",
+            amount: 5500,
+            due_date: "2026-12-05",
+            note: null,
+            status: "paid",
+            paid_at: nowIso,
+            payment_method: "gcash",
+            payment_reference: "REF-1",
+            created_at: "2026-12-01T08:00:00Z",
+            updated_at: "2026-12-02T08:00:00Z",
+          },
+          {
+            id: "bill-2",
+            booking_id: "booking-3",
+            category: "electricity",
+            label: "Final Electricity",
+            amount: 620,
+            due_date: "2026-12-01",
+            note: "Final reading",
+            status: "unpaid",
+            paid_at: null,
+            payment_method: null,
+            payment_reference: null,
+            created_at: "2026-12-01T08:00:00Z",
+            updated_at: "2026-12-01T08:00:00Z",
+          },
+          {
+            id: "bill-3",
+            booking_id: "booking-4",
+            category: "deposit",
+            label: "Deposit",
+            amount: 1000,
+            due_date: "2026-11-10",
+            note: null,
+            status: "void",
+            paid_at: null,
+            payment_method: null,
+            payment_reference: null,
+            created_at: "2026-11-02T08:00:00Z",
+            updated_at: "2026-11-02T08:00:00Z",
+          },
+        ],
+        error: null,
+      },
     );
 
     const result = await loadLandlordRenters(client, "landlord-1");
@@ -144,6 +244,13 @@ describe("loadLandlordRenters", () => {
         monthlyRent: 5500,
       },
     });
+    expect(result.tenants[0].bills).toHaveLength(1);
+
+    // Only completed booking-3 has an unpaid bill; cancelled booking-4 only has a void bill.
+    expect(result.endedWithUnpaidBills.map((b) => b.id)).toEqual(["booking-3"]);
+    expect(result.billSummary.paidThisMonth).toBe(5500);
+    expect(result.billSummary.outstanding).toBe(620);
+
     expect(result.interestedRenters).toHaveLength(1);
     expect(result.interestedRenters[0]).toMatchObject({
       id: "visit-1",
@@ -169,21 +276,38 @@ describe("loadLandlordRenters", () => {
     expect(result.ok).toBe(false);
     expect(result.reservedRenters).toEqual([]);
     expect(result.tenants).toEqual([]);
+    expect(result.endedWithUnpaidBills).toEqual([]);
     expect(result.interestedRenters).toEqual([]);
     expect(result.error?.code).toBe("42501");
     spy.mockRestore();
   });
 
-  it("returns ok: false when visit_requests query fails", async () => {
+  it("returns ok: false when visit_requests or booking_bills query fails", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const client = makeFakeClient(
+    const visitErrClient = makeFakeClient(
       { data: [], error: null },
       { data: null, error: { code: "500", message: "db error" } },
     );
 
-    const result = await loadLandlordRenters(client, "landlord-1");
-    expect(result.ok).toBe(false);
-    expect(result.error?.code).toBe("500");
+    const visitErrResult = await loadLandlordRenters(
+      visitErrClient,
+      "landlord-1",
+    );
+    expect(visitErrResult.ok).toBe(false);
+    expect(visitErrResult.error?.code).toBe("500");
+
+    const billsErrClient = makeFakeClient(
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: null, error: { code: "42501", message: "bills denied" } },
+    );
+
+    const billsErrResult = await loadLandlordRenters(
+      billsErrClient,
+      "landlord-1",
+    );
+    expect(billsErrResult.ok).toBe(false);
+    expect(billsErrResult.error?.code).toBe("42501");
     spy.mockRestore();
   });
 });

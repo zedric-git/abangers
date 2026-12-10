@@ -28,6 +28,8 @@ export default async function RenterManagementPage() {
       <LandlordRentersView
         reservedRenters={result.reservedRenters}
         tenants={result.tenants}
+        endedWithUnpaidBills={result.endedWithUnpaidBills}
+        billSummary={result.billSummary}
         interestedRenters={result.interestedRenters}
         loadError={!result.ok}
         verificationBanner={<VerificationBanner status={status} />}
