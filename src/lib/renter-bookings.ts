@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  groupBillsByBookingId,
+  normalizeBookingBillRow,
+  type BillRecord,
+} from "@/lib/bills";
+import {
   bookingStatusSchema,
   type BookingStatus,
 } from "@/lib/validations/booking";
@@ -21,6 +26,7 @@ export interface RenterBookingItem {
   statusLabel: string;
   bookedAt: string;
   listing: RenterBookingListing | null;
+  bills: BillRecord[];
 }
 
 export type LoadRenterBookingsResult =
@@ -66,7 +72,7 @@ export function filterRenterBookingsByTab(
 }
 
 /**
- * Loads all bookings for `renterId` (#358), newest first.
+ * Loads all bookings and their bills for `renterId` (#358, #385), newest first.
  *
  * Embeds `listings` without `!inner` so a booking whose listing is archived
  * or turned back into a draft (0025 RLS) stays in the list with `listing: null`
@@ -76,34 +82,64 @@ export async function loadRenterBookings(
   supabase: SupabaseClient<Database>,
   renterId: string,
 ): Promise<LoadRenterBookingsResult> {
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(
-      `
-        id,
-        listing_id,
-        status,
-        created_at,
-        listings (
+  const [bookingsRes, billsRes] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(
+        `
           id,
-          title,
-          address,
-          city,
-          monthly_rent,
-          cover_image,
-          images
-        )
-      `,
-    )
-    .eq("renter_id", renterId)
-    .order("created_at", { ascending: false });
+          listing_id,
+          status,
+          created_at,
+          listings (
+            id,
+            title,
+            address,
+            city,
+            monthly_rent,
+            cover_image,
+            images
+          )
+        `,
+      )
+      .eq("renter_id", renterId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("booking_bills")
+      .select(
+        `
+          id,
+          booking_id,
+          category,
+          label,
+          amount,
+          due_date,
+          note,
+          status,
+          paid_at,
+          payment_method,
+          payment_reference,
+          created_at,
+          updated_at
+        `,
+      )
+      .eq("renter_id", renterId)
+      .order("due_date", { ascending: false }),
+  ]);
 
-  if (error) {
-    console.error("Failed to load renter bookings:", error);
+  if (bookingsRes.error || billsRes.error) {
+    console.error(
+      "Failed to load renter bookings:",
+      bookingsRes.error ?? billsRes.error,
+    );
     return { ok: false, bookings: [] };
   }
 
-  const bookings: RenterBookingItem[] = (data ?? []).map((row) => {
+  const billsByBookingId = groupBillsByBookingId(
+    (billsRes.data ?? []).map(normalizeBookingBillRow),
+  );
+
+  const bookings: RenterBookingItem[] = (bookingsRes.data ?? []).map((row) => {
     const parsedStatus = bookingStatusSchema.safeParse(row.status);
     const status: BookingStatus = parsedStatus.success
       ? parsedStatus.data
@@ -126,6 +162,7 @@ export async function loadRenterBookings(
               row.listings.cover_image || row.listings.images?.[0] || null,
           }
         : null,
+      bills: billsByBookingId.get(row.id) ?? [],
     };
   });
 
