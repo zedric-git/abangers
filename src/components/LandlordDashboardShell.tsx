@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Building2,
-  CalendarCheck,
-  Users,
-  MessageSquare,
+  CalendarDays,
+  UsersRound,
+  MessagesSquare,
   Bell,
-  User,
+  CircleUser,
   LogOut,
 } from "lucide-react";
 import DashboardSidebar, { type NavItem } from "@/components/DashboardSidebar";
@@ -19,11 +19,15 @@ import { logOut } from "@/lib/auth/log-out";
 
 interface LandlordDashboardShellProps {
   children: React.ReactNode;
+  userName?: string;
+  unreadMessagesCount?: number;
   notificationPreview: NotificationPreview;
 }
 
 export default function LandlordDashboardShell({
   children,
+  userName,
+  unreadMessagesCount = 0,
   notificationPreview,
 }: LandlordDashboardShellProps) {
   const pathname = usePathname();
@@ -45,19 +49,20 @@ export default function LandlordDashboardShell({
     {
       label: "Visit Requests",
       href: "/dashboard/landlord/visit-requests",
-      icon: CalendarCheck,
+      icon: CalendarDays,
       description: "Scheduled visits and inquiries",
     },
     {
       label: "Renter Management",
       href: "/dashboard/landlord/renter-management",
-      icon: Users,
+      icon: UsersRound,
       description: "Current and prospective tenants",
     },
     {
       label: "Messages",
       href: "/dashboard/landlord/messages",
-      icon: MessageSquare,
+      icon: MessagesSquare,
+      badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
       description: "Direct chat with renters",
     },
 
@@ -72,12 +77,12 @@ export default function LandlordDashboardShell({
     {
       label: "Profile",
       href: "/dashboard/landlord/profile",
-      icon: User,
+      icon: CircleUser,
       position: "bottom",
       description: "Personal and verification details",
     },
     {
-      label: "Log Out",
+      label: "Log out",
       icon: LogOut,
       onClick: () => setIsLogoutOpen(true),
       isDanger: true,
@@ -93,7 +98,8 @@ export default function LandlordDashboardShell({
       <SignedInOnly />
       <DashboardSidebar
         items={landlordNavItems}
-        userRoleLabel="Landlord Dashboard"
+        userRoleLabel="Landlord workspace"
+        userName={userName}
         notifications={notificationPreview}
       >
         <main
@@ -101,11 +107,19 @@ export default function LandlordDashboardShell({
           tabIndex={-1}
           className={`bg-background min-h-0 min-w-0 flex-1 ${
             isMessagesRoute
-              ? "flex flex-col overflow-hidden p-2.5 sm:p-4 lg:px-6"
-              : "overflow-y-auto px-4 py-6 md:px-8 md:py-8"
+              ? "flex flex-col overflow-hidden px-[clamp(13px,3.6vw,53px)] py-[clamp(10px,2dvh,18px)]"
+              : "overflow-y-auto px-[clamp(13px,3.6vw,53px)] py-5 md:py-8"
           }`}
         >
-          {children}
+          <div
+            className={
+              isMessagesRoute
+                ? "mx-auto flex min-h-0 w-full max-w-[1450px] flex-1 flex-col"
+                : "mx-auto w-full max-w-[1450px]"
+            }
+          >
+            {children}
+          </div>
         </main>
       </DashboardSidebar>
 

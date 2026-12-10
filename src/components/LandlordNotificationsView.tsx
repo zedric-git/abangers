@@ -6,11 +6,9 @@ import { useRouter } from "next/navigation";
 import {
   CalendarCheck,
   MessageSquare,
-  CheckCircle2,
-  Trash2,
-  Clock,
+  CheckCheck,
+  X,
   ArrowRight,
-  Bell,
   AlertCircle,
 } from "lucide-react";
 import type { NotificationItem } from "@/types/notifications";
@@ -133,18 +131,16 @@ export default function LandlordNotificationsView({
   const getCategoryIcon = (category: NotificationItem["category"]) => {
     switch (category) {
       case "visit":
-        return <CalendarCheck className="h-5 w-5" />;
+        return (
+          <CalendarCheck className="text-good size-4" aria-hidden="true" />
+        );
       case "message":
-        return <MessageSquare className="h-5 w-5" />;
-    }
-  };
-
-  const getCategoryStyle = (category: NotificationItem["category"]) => {
-    switch (category) {
-      case "visit":
-        return "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300";
-      case "message":
-        return "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300";
+        return (
+          <MessageSquare
+            className="text-accent-foreground size-4"
+            aria-hidden="true"
+          />
+        );
     }
   };
 
@@ -177,170 +173,163 @@ export default function LandlordNotificationsView({
   const emptyContent = getEmptyStateContent();
 
   return (
-    <div className="w-full space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Notifications & Alerts
-            </h1>
-            {unreadCount > 0 && (
-              <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-bold text-blue-600 dark:text-blue-400">
-                {unreadCount} Unread
-              </span>
-            )}
-          </div>
+    <div className="w-full space-y-4">
+      <h1 className="sr-only">Notifications</h1>
+
+      {unreadCount > 0 && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleMarkAllAsRead}
+            disabled={isProcessing}
+            className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
+          >
+            <CheckCheck className="size-4" aria-hidden="true" />
+            Mark all as read
+          </button>
         </div>
+      )}
 
-        {/* Global Action Button */}
-        {unreadCount > 0 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleMarkAllAsRead}
-              disabled={isProcessing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              Mark all as read
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Action Error Banner */}
       {actionError && (
-        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+        <div
+          role="alert"
+          className="bg-danger-bg text-danger flex items-center justify-between gap-2.5 rounded-lg px-4 py-3 text-sm"
+        >
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="text-xs font-semibold hover:underline"
+            className="cursor-pointer text-xs font-bold hover:underline"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Load Error Banner */}
       {loadError && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <div
+          role="alert"
+          className="bg-warn-bg text-warn flex items-center gap-2.5 rounded-lg px-4 py-3 text-sm"
+        >
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>Unable to load notifications right now.</span>
         </div>
       )}
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {[
-          { id: "all", label: "All" },
-          { id: "unread", label: "Unread" },
-          { id: "visit", label: "Visits" },
-          { id: "message", label: "Messages" },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id as typeof filter)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              filter === f.id
-                ? "bg-blue-600 text-white"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-            }`}
+      <section
+        aria-label="Notification history"
+        className="border-divider bg-surface rounded-xl border"
+      >
+        <div className="border-divider flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2.5">
+          <div
+            role="group"
+            aria-label="Filter notifications"
+            className="flex flex-wrap items-center gap-1"
           >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Notifications List (Suppressed on Load Error) */}
-      {!loadError &&
-        (filtered.length > 0 ? (
-          <div className="space-y-3">
-            {filtered.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => handleNotificationClick(item)}
-                className={`group relative flex cursor-pointer flex-col gap-3 rounded-2xl border p-4.5 transition-all sm:flex-row sm:items-center sm:justify-between ${
-                  item.unread
-                    ? "border-blue-200 bg-blue-50/20 hover:border-blue-300 dark:border-blue-900/40 dark:bg-blue-950/15 dark:hover:border-blue-800"
-                    : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-                }`}
+            {[
+              { id: "all", label: "All" },
+              { id: "unread", label: "Unread" },
+              { id: "visit", label: "Visits" },
+              { id: "message", label: "Messages" },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id as typeof filter)}
+                className="text-muted-foreground hover:bg-subtle hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground focus-visible:outline-ring min-h-9 cursor-pointer rounded-full px-3 text-[0.81rem] font-semibold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11"
               >
-                <div className="flex items-start gap-3.5">
-                  {/* Category Icon */}
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${getCategoryStyle(
-                      item.category,
-                    )}`}
-                  >
-                    {getCategoryIcon(item.category)}
-                  </div>
-
-                  {/* Content */}
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
-                        {item.title}
-                      </h3>
-                      {item.unread && (
-                        <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
-                      )}
-                    </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                      {item.description}
-                    </p>
-                    <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                      <Clock className="h-3 w-3" />
-                      {item.time}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  {item.actionUrl && (
-                    <Link
-                      href={item.actionUrl}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void markAsRead(item);
-                      }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
-                    >
-                      {item.actionLabel || "View"}
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    title="Delete notification"
-                    onClick={(e) => handleDelete(item.id, e)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-400 shadow-2xs hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-rose-900/40 dark:hover:bg-rose-950/20 dark:hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+                {f.label}
+              </button>
             ))}
           </div>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-200 bg-white py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
-              <Bell className="h-6 w-6" />
+          <span
+            className="text-muted-foreground text-xs tabular-nums"
+            aria-live="polite"
+          >
+            {unreadCount} unread
+          </span>
+        </div>
+
+        {!loadError &&
+          (filtered.length > 0 ? (
+            <ul className="divide-divider divide-y">
+              {filtered.map((item) => (
+                <li
+                  key={item.id}
+                  onClick={() => handleNotificationClick(item)}
+                  className={`group flex cursor-pointer flex-col gap-3 px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                    item.unread
+                      ? "bg-accent/45 hover:bg-accent/65"
+                      : "hover:bg-subtle/60"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 grid size-7 shrink-0 place-items-center">
+                      {getCategoryIcon(item.category)}
+                    </span>
+
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-sm font-bold">{item.title}</h2>
+                        {item.unread && (
+                          <span
+                            className="bg-ring size-2 shrink-0 rounded-full"
+                            aria-label="Unread"
+                          />
+                        )}
+                      </div>
+                      <p className="text-muted-foreground text-xs">
+                        {item.description}
+                      </p>
+                      <time
+                        dateTime={item.createdAt}
+                        className="text-muted-foreground block text-[0.72rem]"
+                      >
+                        {item.time}
+                      </time>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                    {item.actionUrl && (
+                      <Link
+                        href={item.actionUrl}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void markAsRead(item);
+                        }}
+                        className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors focus-visible:outline-2"
+                      >
+                        {item.actionLabel || "View"}
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      title="Dismiss notification"
+                      aria-label={"Dismiss " + item.title}
+                      onClick={(e) => handleDelete(item.id, e)}
+                      className="text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg transition-colors focus-visible:outline-2 pointer-coarse:size-11"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="grid justify-items-center gap-1.5 px-4 py-10 text-center">
+              <h3 className="text-base font-bold">{emptyContent.title}</h3>
+              <p className="text-muted-foreground text-sm">
+                {emptyContent.description}
+              </p>
             </div>
-            <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              {emptyContent.title}
-            </h3>
-            <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
-              {emptyContent.description}
-            </p>
-          </div>
-        ))}
+          ))}
+      </section>
     </div>
   );
 }

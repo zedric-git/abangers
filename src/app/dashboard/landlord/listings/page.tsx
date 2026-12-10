@@ -82,9 +82,9 @@ export default async function LandlordListingsPage({
       {showMissingListingNote && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+          className="bg-warn-bg text-warn flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-sm"
         >
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-purple-700 dark:text-purple-400" />
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>{MISSING_LISTING_NOTE}</p>
         </div>
       )}

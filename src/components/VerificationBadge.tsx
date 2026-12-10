@@ -9,23 +9,19 @@ type Icon = React.ComponentType<{ className?: string }>;
 const STYLES: Record<VerificationStatus, { icon: Icon; className: string }> = {
   not_verified: {
     icon: ShieldAlert,
-    className:
-      "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    className: "bg-accent text-accent-foreground",
   },
   pending: {
     icon: Clock,
-    className:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300",
+    className: "bg-warn-bg text-warn",
   },
   rejected: {
     icon: XCircle,
-    className:
-      "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300",
+    className: "bg-warn-bg text-warn",
   },
   verified: {
     icon: BadgeCheck,
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300",
+    className: "bg-good-bg text-good",
   },
 };
 
@@ -59,7 +55,7 @@ export default function VerificationBadge({
         type="button"
         onClick={onClick}
         className={cn(
-          "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border px-3.5 text-xs font-bold transition-opacity hover:opacity-80 sm:self-auto",
+          "inline-flex min-h-[26px] shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-xs font-bold transition-opacity hover:opacity-85 sm:self-auto",
           className,
         )}
       >
@@ -69,11 +65,9 @@ export default function VerificationBadge({
   }
 
   return (
-    // self-start: on a phone the header is a column, and the badge would
-    // otherwise stretch across it.
     <span
       className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full border px-3.5 text-xs font-bold sm:self-auto",
+        "inline-flex min-h-[26px] shrink-0 items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-xs font-bold sm:self-auto",
         className,
       )}
     >

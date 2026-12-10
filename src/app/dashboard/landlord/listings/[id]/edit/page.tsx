@@ -56,19 +56,19 @@ export default async function EditListingPage({
   if (lookup.kind === "failed") {
     console.error("Error fetching listing:", lookup.error);
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="space-y-4">
         <Link
           href="/dashboard/landlord"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-[0.83rem] font-semibold hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to my listings
         </Link>
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="bg-danger-bg text-danger flex items-start gap-2.5 rounded-lg px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>{LISTING_LOAD_ERROR_MESSAGE}</p>
         </div>
       </div>
@@ -89,13 +89,13 @@ export default async function EditListingPage({
       {showCompleteToPublishNote && (
         <div
           role="status"
-          className="mx-auto flex max-w-6xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900 sm:text-sm dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+          className="bg-warn-bg text-warn flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
             This draft needs all required details (such as city, photos, and map
             pin) before it can be published. Complete the form and click Preview
-            Listing to publish.
+            listing to publish.
           </p>
         </div>
       )}
