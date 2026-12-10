@@ -32,12 +32,12 @@
 -- signing up in the app) is left alone.
 --
 -- TEST ACCOUNTS — every account uses the same password: Abangers123!
---   landlord1@abangers.test   Maria Santos      (landlord, verified)
---   landlord2@abangers.test   Jun Dela Cruz     (landlord, NOT verified)
---   landlord3@abangers.test   Rosa Villanueva   (landlord, verification
+--   landlord1@abangers.test   Liza Abellana     (landlord, verified)
+--   landlord2@abangers.test   Ramon Cabahug     (landlord, NOT verified)
+--   landlord3@abangers.test   Teresa Alcoseba   (landlord, verification
 --                                                waiting for review)
---   renter1@abangers.test     Ana Reyes         (renter)
---   renter2@abangers.test     Paolo Garcia      (renter)
+--   renter1@abangers.test     Bea Lim           (renter)
+--   renter2@abangers.test     Kyle Mendoza      (renter)
 --   admin@abangers.test       Abangers Admin    (admin)
 --
 -- All three landlords have a complete profile. landlord1 is also verified,
@@ -72,11 +72,11 @@ begin
     select *
     from (
       values
-        ('landlord1@abangers.test', 'Maria Santos',    'landlord'),
-        ('landlord2@abangers.test', 'Jun Dela Cruz',   'landlord'),
-        ('landlord3@abangers.test', 'Rosa Villanueva', 'landlord'),
-        ('renter1@abangers.test',   'Ana Reyes',       'renter'),
-        ('renter2@abangers.test',   'Paolo Garcia',    'renter'),
+        ('landlord1@abangers.test', 'Liza Abellana',   'landlord'),
+        ('landlord2@abangers.test', 'Ramon Cabahug',   'landlord'),
+        ('landlord3@abangers.test', 'Teresa Alcoseba', 'landlord'),
+        ('renter1@abangers.test',   'Bea Lim',         'renter'),
+        ('renter2@abangers.test',   'Kyle Mendoza',    'renter'),
         ('admin@abangers.test',     'Abangers Admin',  'admin')
     ) as t (email, full_name, role)
   loop
@@ -155,12 +155,12 @@ set contact_number    = v.contact_number,
     profile_completed = true
 from (
   values
-    ('landlord1@abangers.test', '09175550101',
-     'https://www.facebook.com/abangers.test.landlord1', null::text, null::text),
-    ('landlord2@abangers.test', '09285550202',
-     null::text, 'https://www.instagram.com/abangers.test.landlord2', null::text),
-    ('landlord3@abangers.test', '09395550303',
-     null::text, null::text, 'https://x.com/abangers_test_landlord3')
+    ('landlord1@abangers.test', '09171230011',
+     'https://www.facebook.com/abangers.test.liza.abellana', null::text, null::text),
+    ('landlord2@abangers.test', '09281230022',
+     null::text, 'https://www.instagram.com/abangers.test.ramon.cabahug', null::text),
+    ('landlord3@abangers.test', '09391230033',
+     null::text, null::text, 'https://x.com/abangers_test_teresa')
 ) as v (email, contact_number, facebook_url, instagram_url, x_url)
 join auth.users as u on u.email = v.email
 where p.id = u.id;
@@ -178,8 +178,8 @@ set contact_number    = v.contact_number,
     profile_completed = true
 from (
   values
-    ('renter1@abangers.test', '09185550404', 'Female', 'Student'),
-    ('renter2@abangers.test', '09295550505', 'Male',   'Worker')
+    ('renter1@abangers.test', '09181230044', 'Female', 'Student'),
+    ('renter2@abangers.test', '09291230055', 'Male',   'Worker')
 ) as v (email, contact_number, gender, occupation_status)
 join auth.users as u on u.email = v.email
 where p.id = u.id;
@@ -292,73 +292,83 @@ end $$;
 --     GENDER_POLICIES in src/components/LandlordListingForm.tsx), so Edit
 --     shows the right choice instead of the form's default.
 -- The photos (images, cover_image) aren't set here: SQL can't upload the
--- file, and it doesn't know the project's URL. supabase/seed-storage.mjs
--- uploads a sample photo and sets them (npm run db:seed runs it after
--- this file).
+-- files, and it doesn't know the project's URL. supabase/seed-storage.mjs
+-- uploads one photo per listing and sets them (npm run db:seed runs it
+-- after this file).
+--
+-- There are five published listings (#391): three of landlord1's and two
+-- of landlord2's, plus landlord1's archived and draft ones in section 10.
+-- An older seed had a sixth, ...0005; it's deleted here so databases
+-- seeded before #391 lose it too. Everything that pointed at it (its
+-- visit requests, bookings, conversations, favorites and views) goes with
+-- it (on delete cascade).
+delete from public.listings
+where id = 'a1b2c3d4-0000-4000-8000-000000000005';
+
 insert into public.listings (
   id, landlord_id, title, monthly_rent, available_rooms, total_rooms,
   city, property_type, occupancy_type, allowed_gender, amenities,
-  house_rules, address, latitude, longitude, contact_info, availability_status
+  description, house_rules, address, latitude, longitude, contact_info,
+  availability_status
 )
 select
   v.id::uuid, u.id, v.title, v.monthly_rent, v.available_rooms, v.total_rooms,
   v.city, v.property_type, v.occupancy_type, v.allowed_gender, v.amenities,
-  v.house_rules, v.address, v.latitude, v.longitude, v.contact_info, v.availability_status
+  v.description, v.house_rules, v.address, v.latitude, v.longitude,
+  v.contact_info, v.availability_status
 from (
   values
-    -- Maria Santos (landlord1)
+    -- Liza Abellana (landlord1)
     ('a1b2c3d4-0000-4000-8000-000000000001', 'landlord1@abangers.test',
-     'Santos Boarding House near USC Talamban', 3500, 4, 6,
+     'Abellana Bunk House near USC Talamban', 3200, 4, 6,
      'Cebu City', 'Boarding House', 'Bedspace', 'Any / Co-ed',
      array['WiFi', 'Shared kitchen', 'Laundry area', 'Study area'],
-     'Curfew 10 PM. No visitors of the opposite sex in rooms. Keep common areas clean.',
-     'Nasipit Rd, Talamban, Cebu City', 10.3530, 123.9125,
-     'Maria Santos — 0917 555 0101', 'available'),
+     'Bright bunk-bed rooms a short jeepney ride from USC Talamban. Each bedspace has its own locker, and the rooms share a hot-and-cold shower.',
+     'Curfew 10 PM. No visitors in the rooms. Keep the kitchen and the study area clean.',
+     'Gov. M. Cuenco Ave, Talamban, Cebu City', 10.3586, 123.9118,
+     'Liza Abellana — 0917 123 0011', 'available'),
 
     ('a1b2c3d4-0000-4000-8000-000000000002', 'landlord1@abangers.test',
-     'Air-conditioned Bedspace in Lahug (near UP Cebu)', 4500, 1, 4,
+     'Air-conditioned Bedspace in Banilad', 4200, 1, 4,
      'Cebu City', 'Boarding House', 'Bedspace', 'Any / Co-ed',
      array['WiFi', 'Air conditioning', 'Private CR', 'Water included'],
+     'Quiet, air-conditioned room for four, a short walk from the Banilad malls. Water is included; electricity is split by sub-meter.',
      'No smoking. No pets. Quiet hours from 10 PM to 6 AM.',
-     'Gorordo Ave, Lahug, Cebu City', 10.3229, 123.8990,
-     'Maria Santos — 0917 555 0101', 'almost_full'),
+     'Paseo Saturnino, Banilad, Cebu City', 10.3440, 123.9140,
+     'Liza Abellana — 0917 123 0011', 'almost_full'),
 
     ('a1b2c3d4-0000-4000-8000-000000000003', 'landlord1@abangers.test',
-     'IT Park Studio Rooms for Working Professionals', 7000, 0, 5,
+     'Modern Studio Units near Cebu IT Park', 7500, 0, 5,
      'Cebu City', 'Apartment', 'Studio', 'Any / Co-ed',
      array['WiFi', 'Air conditioning', 'Private CR', 'Kitchenette', '24/7 security'],
+     'Furnished studios for working professionals, five minutes on foot from Cebu IT Park. Each unit has a kitchenette, a wardrobe and its own CR.',
      'No curfew. No loud parties. Electricity billed separately per sub-meter.',
-     'Salinas Dr, Apas, Cebu City', 10.3302, 123.9060,
-     'Maria Santos — 0917 555 0101', 'fully_occupied'),
+     'W. Geonzon St, Apas, Cebu City', 10.3307, 123.9050,
+     'Liza Abellana — 0917 123 0011', 'fully_occupied'),
 
-    -- Jun Dela Cruz (landlord2)
+    -- Ramon Cabahug (landlord2)
     ('a1b2c3d4-0000-4000-8000-000000000004', 'landlord2@abangers.test',
-     'Dela Cruz Dorm — walking distance to UC Main', 2800, 6, 10,
+     'Cabahug Student Dorm near CIT-U', 2700, 6, 10,
      'Cebu City', 'Dormitory', 'Shared Room', 'Any / Co-ed',
      array['WiFi', 'Shared CR', 'Water included', 'Electricity included'],
+     'Affordable shared rooms for students, walking distance to CIT-U. Water and electricity are included in the rent.',
      'Curfew 11 PM. Cooking allowed in the shared kitchen only.',
-     'Sanciangko St, Cebu City', 10.2978, 123.8978,
-     'Jun Dela Cruz — 0928 555 0202', 'available'),
-
-    ('a1b2c3d4-0000-4000-8000-000000000005', 'landlord2@abangers.test',
-     'Female-only Boarding House near CIT-U', 3200, 2, 8,
-     'Cebu City', 'Boarding House', 'Shared Room', 'Female Only',
-     array['WiFi', 'Shared kitchen', 'Laundry area', 'CCTV'],
-     'Female tenants only. Curfew 9 PM. Visitors allowed in the lobby until 8 PM.',
-     'N. Bacalso Ave, Labangon, Cebu City', 10.2950, 123.8815,
-     'Jun Dela Cruz — 0928 555 0202', 'almost_full'),
+     'N. Bacalso Ave, Labangon, Cebu City', 10.2945, 123.8812,
+     'Ramon Cabahug — 0928 123 0022', 'available'),
 
     ('a1b2c3d4-0000-4000-8000-000000000006', 'landlord2@abangers.test',
-     'Budget Rooms near USJ-R Main', 2500, 3, 5,
+     'Quiet Single Rooms in Mabolo', 3000, 3, 5,
      'Cebu City', 'Boarding House', 'Single Room', 'Any / Co-ed',
      array['Shared CR', 'Water included', 'Study area'],
+     'Private single rooms with a window and a study desk, near SM City Cebu and the Mabolo jeepney routes.',
      'Curfew 10 PM. One-month advance and one-month deposit required.',
-     'P. Del Rosario St, Cebu City', 10.2936, 123.8997,
-     'Jun Dela Cruz — 0928 555 0202', 'available')
+     'Pope John Paul II Ave, Mabolo, Cebu City', 10.3175, 123.9165,
+     'Ramon Cabahug — 0928 123 0022', 'available')
 ) as v (
   id, landlord_email, title, monthly_rent, available_rooms, total_rooms,
   city, property_type, occupancy_type, allowed_gender, amenities,
-  house_rules, address, latitude, longitude, contact_info, availability_status
+  description, house_rules, address, latitude, longitude, contact_info,
+  availability_status
 )
 join auth.users u on u.email = v.landlord_email
 on conflict (id) do update
@@ -372,6 +382,7 @@ on conflict (id) do update
       occupancy_type      = excluded.occupancy_type,
       allowed_gender      = excluded.allowed_gender,
       amenities           = excluded.amenities,
+      description         = excluded.description,
       house_rules         = excluded.house_rules,
       address             = excluded.address,
       latitude            = excluded.latitude,
@@ -380,25 +391,25 @@ on conflict (id) do update
       availability_status = excluded.availability_status;
 
 -- ── 5. Visit requests ───────────────────────────────────────────────
--- Seven requests from the seed renters (0017, #107; renamed in 0018,
+-- Nine requests from the seed renters (0017, #107; renamed in 0018,
 -- #321), in every status and on both landlord1's and landlord2's
 -- listings, so the visit pages (#110, #113) and Renter Management (#284)
 -- have something to show, and the DB tests
 -- (src/__tests__/rls-visit-requests.db.test.ts) have rows to check
 -- against:
 --
---   1  renter2  Santos Boarding House (landlord1)     pending    in 3 days, 10:00
---   2  renter1  Lahug bedspace (landlord1)            confirmed  yesterday, 15:00
+--   1  renter2  Abellana Bunk House (landlord1)       pending    in 3 days, 10:00
+--   2  renter1  Banilad bedspace (landlord1)          confirmed  yesterday, 15:00
 --                                                     (ready to mark completed)
---   3  renter1  Santos Boarding House                 completed  a week ago, 10:00
---   4  renter2  Lahug bedspace                        declined   in 5 days, 13:00,
+--   3  renter1  Abellana Bunk House                   completed  a week ago, 10:00
+--   4  renter2  Banilad bedspace                      declined   in 5 days, 13:00,
 --                                                     with a reason
---   5  renter1  Santos Boarding House                 cancelled  in 4 days, 11:00
---   6  renter1  Dela Cruz Dorm (landlord2)            pending    in 3 days, 14:00
---   7  renter2  Budget Rooms near USJ-R (landlord2)   confirmed  in 2 days, 16:00
+--   5  renter1  Abellana Bunk House                   cancelled  in 4 days, 11:00
+--   6  renter1  Cabahug Student Dorm (landlord2)      pending    in 3 days, 14:00
+--   7  renter2  Mabolo single rooms (landlord2)       confirmed  in 2 days, 16:00
 --                                                     (too early to mark completed)
---   8  renter2  Santos Boarding House (landlord1)     no_show    3 days ago, 12:00
---   9  renter2  Dela Cruz Dorm (landlord2)            pending    2 days ago, 11:00
+--   8  renter2  Abellana Bunk House (landlord1)       no_show    3 days ago, 12:00
+--   9  renter2  Cabahug Student Dorm (landlord2)      pending    2 days ago, 11:00
 --                                                     (passed "No response")
 --
 -- The days count from today on the Philippine clock, the time zone 0017
@@ -458,13 +469,13 @@ from (
     ('c1b2c3d4-0000-4000-8000-000000000001',
      'a1b2c3d4-0000-4000-8000-000000000001', 'renter2@abangers.test',
      3, '10:00', '11:00', 2,
-     'Hi! Can I bring my older brother along to see the room?',
+     'Hello po! Can my older sister come along to check the bunk beds?',
      'pending', null),
 
     ('c1b2c3d4-0000-4000-8000-000000000002',
      'a1b2c3d4-0000-4000-8000-000000000002', 'renter1@abangers.test',
      -1, '15:00', '16:00', 1,
-     'I would like to check the aircon and the CR first.',
+     'I would like to see the aircon and the shared CR first.',
      'confirmed', null),
 
     ('c1b2c3d4-0000-4000-8000-000000000003',
@@ -476,8 +487,8 @@ from (
     ('c1b2c3d4-0000-4000-8000-000000000004',
      'a1b2c3d4-0000-4000-8000-000000000002', 'renter2@abangers.test',
      5, '13:00', '14:00', 1,
-     'Is the bedspace still available for December?',
-     'declined', 'Sorry, that week is fully booked. Please choose another date.'),
+     'Is a bedspace still free for January?',
+     'declined', 'Sorry, I''m out of town that day. Please pick another date.'),
 
     ('c1b2c3d4-0000-4000-8000-000000000005',
      'a1b2c3d4-0000-4000-8000-000000000001', 'renter1@abangers.test',
@@ -488,7 +499,7 @@ from (
     ('c1b2c3d4-0000-4000-8000-000000000006',
      'a1b2c3d4-0000-4000-8000-000000000004', 'renter1@abangers.test',
      3, '14:00', '15:00', 2,
-     'I am coming with a classmate who is also looking for a room.',
+     'A classmate of mine is also looking for a room, can she join?',
      'pending', null),
 
     ('c1b2c3d4-0000-4000-8000-000000000007',
@@ -506,7 +517,7 @@ from (
     ('c1b2c3d4-0000-4000-8000-000000000009',
      'a1b2c3d4-0000-4000-8000-000000000004', 'renter2@abangers.test',
      -2, '11:00', '12:00', 1,
-     'Can I drop by before lunch?',
+     'Can I drop by after my morning class?',
      'pending', null)
 ) as v (
   id, listing_id, renter_email, days_from_today, start_time, end_time,
@@ -561,13 +572,13 @@ on conflict (landlord_id) do update
 -- ── 7. Bookings ─────────────────────────────────────────────────────
 -- Five fixed-id bookings covering all four stages (0028, #362) for
 -- Renter Management (#284, #285, #363) and DB tests (rls-bookings.db.test.ts):
---   1  renter1  IT Park Studio Rooms (landlord1)             active
---   2  renter2  Budget Rooms near USJ-R Main (landlord2)     reserved
---   3  renter2  IT Park Studio Rooms (landlord1)             reserved
---   4  renter1  Dela Cruz Dorm (landlord2)                   completed
---   5  renter1  Female-only Boarding House (landlord2)       cancelled
+--   1  renter1  Modern Studio Units near IT Park (landlord1)  active
+--   2  renter2  Quiet Single Rooms in Mabolo (landlord2)      reserved
+--   3  renter2  Modern Studio Units near IT Park (landlord1)  reserved
+--   4  renter1  Cabahug Student Dorm (landlord2)              completed
+--   5  renter1  Cabahug Student Dorm (landlord2)              cancelled
 --
--- Leaves Santos Boarding House (...0001) and Lahug bedspace (...0002)
+-- Leaves Abellana Bunk House (...0001) and Banilad bedspace (...0002)
 -- free for renter1 in #128/#129 tests. Any other bookings by seed
 -- renters are deleted first so re-running stays idempotent (a booking
 -- made after a cancel won't clash with putting booking 2 back to
@@ -597,7 +608,7 @@ from (
     ('d1b2c3d4-0000-4000-8000-000000000004', 'renter1@abangers.test',
      'a1b2c3d4-0000-4000-8000-000000000004', 'completed'),
     ('d1b2c3d4-0000-4000-8000-000000000005', 'renter1@abangers.test',
-     'a1b2c3d4-0000-4000-8000-000000000005', 'cancelled')
+     'a1b2c3d4-0000-4000-8000-000000000004', 'cancelled')
 ) as v (id, renter_email, listing_id, status)
 join auth.users as u on u.email = v.renter_email
 on conflict (id) do update
@@ -609,8 +620,8 @@ on conflict (id) do update
 -- ── 8. Conversations & Messages (S3-05, #22) ─────────────────────────
 -- Seed conversations and messages for in-platform messaging (#115, #116)
 -- and DB tests (rls-conversations.db.test.ts):
---   Conversation 1: renter1 <-> landlord1 on Santos Boarding House (...0001)
---   Conversation 2: renter2 <-> landlord2 on Dela Cruz Dorm (...0004)
+--   Conversation 1: renter1 <-> landlord1 on Abellana Bunk House (...0001)
+--   Conversation 2: renter2 <-> landlord2 on Cabahug Student Dorm (...0004)
 --
 -- Any other conversations by seed renters are deleted first so re-running
 -- stays idempotent. Deleting a conversation cascade-deletes its messages.
@@ -674,17 +685,17 @@ select
 from (
   values
     ('f1b2c3d4-0000-4000-8000-000000000001', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'renter1@abangers.test', 'Hi po! Is the study area open 24/7?', true, now() - interval '2 hours',
+     'renter1@abangers.test', 'Hi po! Does each bedspace come with its own locker?', true, now() - interval '2 hours',
      null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000002', 'e1b2c3d4-0000-4000-8000-000000000001',
-     'landlord1@abangers.test', 'Hello! Yes, the study area is open 24/7 with high-speed Wi-Fi.', false, now() - interval '10 minutes',
+     'landlord1@abangers.test', 'Hello! Yes, every bed has a locker. Here''s a photo of the room.', false, now() - interval '10 minutes',
      'e1b2c3d4-0000-4000-8000-000000000001/sample-attachment.jpg', 'sample-attachment.jpg'),
 
     ('f1b2c3d4-0000-4000-8000-000000000003', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'renter2@abangers.test', 'Good day! Is cooking allowed in the shared kitchen?', true, now() - interval '1 hour',
+     'renter2@abangers.test', 'Good day! Are water and electricity really included in the rent?', true, now() - interval '1 hour',
      null::text, null::text),
     ('f1b2c3d4-0000-4000-8000-000000000004', 'e1b2c3d4-0000-4000-8000-000000000002',
-     'landlord2@abangers.test', 'Yes, light cooking is permitted in the shared kitchen.', false, now() - interval '5 minutes',
+     'landlord2@abangers.test', 'Yes, both are included. No extra bills except your own load.', false, now() - interval '5 minutes',
      null::text, null::text)
 ) as v (id, conversation_id, sender_email, content, is_read, created_at, storage_path, file_name)
 join auth.users as u on u.email = v.sender_email
@@ -702,7 +713,7 @@ on conflict (id) do update
 -- Seed notifications for in-platform notifications (#119, #120, #121)
 -- and DB tests (rls-notifications.db.test.ts):
 --   renter1: 1 unread visit confirmation, 1 read message notification
---   landlord1: 1 unread visit request, 1 unread message notification, 1 read visit cancellation
+--   landlord1: 1 unread visit request, 1 unread message notification
 --   renter2: 1 read visit decline notification
 --
 -- Written from the seed visit requests and messages each notification is about,
@@ -725,8 +736,7 @@ where n.user_id = u.id
     '11b2c3d4-0000-4000-8000-000000000002',
     '11b2c3d4-0000-4000-8000-000000000003',
     '11b2c3d4-0000-4000-8000-000000000004',
-    '11b2c3d4-0000-4000-8000-000000000005',
-    '11b2c3d4-0000-4000-8000-000000000006'
+    '11b2c3d4-0000-4000-8000-000000000005'
   );
 
 -- Visit request notifications (linked to Section 5 visit_requests by fixed ID)
@@ -778,11 +788,7 @@ from (
 
     ('11b2c3d4-0000-4000-8000-000000000005', 'c1b2c3d4-0000-4000-8000-000000000004',
      'renter', 'visit_request_declined', 'Visit Request Declined',
-     '/dashboard/renter/visits', true, now() - interval '3 hours'),
-
-    ('11b2c3d4-0000-4000-8000-000000000006', 'c1b2c3d4-0000-4000-8000-000000000005',
-     'landlord', 'visit_request_cancelled', 'Visit Request Cancelled',
-     '/dashboard/landlord/visit-requests', true, now() - interval '4 hours')
+     '/dashboard/renter/visits', true, now() - interval '3 hours')
 ) as cfg (notif_id, request_id, recipient_role, notif_type, notif_title, link, is_read, created_at)
 join public.visit_requests as vr on vr.id = cfg.request_id::uuid
 join public.listings as l on l.id = vr.listing_id
@@ -839,7 +845,7 @@ on conflict (id) do update
       created_at = excluded.created_at;
 
 -- ── 10. Listing Visibility: Reset seed listings, seed draft & archived (S3-11 #275) ──
--- Explicitly reset the 6 baseline seed listings back to visibility = 'published'
+-- Explicitly reset the 5 baseline seed listings back to visibility = 'published'
 -- on every seed run so tests that archive them never leave them permanently archived.
 update public.listings
 set visibility = 'published'
@@ -848,11 +854,10 @@ where id in (
   'a1b2c3d4-0000-4000-8000-000000000002',
   'a1b2c3d4-0000-4000-8000-000000000003',
   'a1b2c3d4-0000-4000-8000-000000000004',
-  'a1b2c3d4-0000-4000-8000-000000000005',
   'a1b2c3d4-0000-4000-8000-000000000006'
 );
 
--- Seed sample archived and draft listings for Maria Santos (landlord1).
+-- Seed sample archived and draft listings for Liza Abellana (landlord1).
 -- Resets images, cover_image and description back to null on conflict so
 -- ...0008 stays an incomplete draft across re-runs (seed-storage.mjs puts the
 -- sample photo back on ...0007 right after this file).
@@ -872,20 +877,20 @@ select
 from (
   values
     ('a1b2c3d4-0000-4000-8000-000000000007', 'landlord1@abangers.test',
-     'Archived Santos Dormitory Annex', 3000, 2, 4,
+     'Talamban Bunk House Annex (closed for repairs)', 2900, 2, 4,
      'Cebu City', 'Dormitory', 'Shared Room', 'Any / Co-ed',
      array['WiFi', 'Shared kitchen'],
      'Quiet hours after 10 PM.', null::text, null::text[], null::text,
-     'Nasipit Rd, Talamban, Cebu City', 10.3540, 123.9130,
-     'Maria Santos — 0917 555 0101', 'available', 'archived'),
+     'Gov. M. Cuenco Ave, Talamban, Cebu City', 10.3592, 123.9124,
+     'Liza Abellana — 0917 123 0011', 'available', 'archived'),
 
     ('a1b2c3d4-0000-4000-8000-000000000008', 'landlord1@abangers.test',
-     'Draft Listing: Upcoming Studio Unit', 5000, 1, 1,
+     'Draft: Loft Room near Ayala Center Cebu', 5500, 1, 1,
      'Cebu City', 'Apartment', 'Studio', 'Any / Co-ed',
      array['WiFi'],
-     'Under renovation.', null::text, null::text[], null::text,
-     'Gorordo Ave, Lahug, Cebu City', 10.3235, 123.8995,
-     'Maria Santos — 0917 555 0101', 'available', 'draft')
+     'Still being furnished.', null::text, null::text[], null::text,
+     'Cardinal Rosales Ave, Cebu Business Park, Cebu City', 10.3180, 123.9050,
+     'Liza Abellana — 0917 123 0011', 'available', 'draft')
 ) as v (
   id, landlord_email, title, monthly_rent, available_rooms, total_rooms,
   city, property_type, occupancy_type, allowed_gender, amenities,
@@ -932,15 +937,15 @@ select
   v.created_at
 from (
   values
-    -- renter1 & renter2 viewed landlord1's Santos Boarding House (2 unique views)
+    -- renter1 & renter2 viewed landlord1's Abellana Bunk House (2 unique views)
     ('21b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000001',
      'renter1@abangers.test', now() - interval '2 days'),
     ('21b2c3d4-0000-4000-8000-000000000002', 'a1b2c3d4-0000-4000-8000-000000000001',
      'renter2@abangers.test', now() - interval '1 day'),
-    -- renter1 viewed landlord1's Lahug Bedspace (1 unique view)
+    -- renter1 viewed landlord1's Banilad bedspace (1 unique view)
     ('21b2c3d4-0000-4000-8000-000000000003', 'a1b2c3d4-0000-4000-8000-000000000002',
      'renter1@abangers.test', now() - interval '12 hours'),
-    -- renter1 viewed landlord2's Dela Cruz Dorm (1 unique view)
+    -- renter1 viewed landlord2's Cabahug Student Dorm (1 unique view)
     ('21b2c3d4-0000-4000-8000-000000000004', 'a1b2c3d4-0000-4000-8000-000000000004',
      'renter1@abangers.test', now() - interval '6 hours')
 ) as v (id, listing_id, viewer_email, created_at)
@@ -995,7 +1000,7 @@ from (
     -- Booking 1 (renter1, landlord1, active): paid, unpaid, overdue, void
     ('31b2c3d4-0000-4000-8000-000000000001',
      'd1b2c3d4-0000-4000-8000-000000000001',
-     'rent', 'Monthly Rent', 4500.00, -1, 'Monthly room rent',
+     'rent', 'Monthly Rent', 7500.00, -1, 'Monthly room rent',
      'paid',
      least(
        now(),
@@ -1021,7 +1026,7 @@ from (
     -- Booking 2 (renter2, landlord2, reserved): unpaid deposit
     ('31b2c3d4-0000-4000-8000-000000000005',
      'd1b2c3d4-0000-4000-8000-000000000002',
-     'deposit', 'Security Deposit', 3500.00, 3, '1 month security deposit due on move-in',
+     'deposit', 'Security Deposit', 3000.00, 3, '1 month security deposit due on move-in',
      'unpaid', null::timestamptz, null::text, null::text),
 
     -- Booking 4 (renter1, landlord2, completed): unpaid bill for "Ended, still owes"

@@ -36,9 +36,9 @@ const SEED_BOOKING_3 = "d1b2c3d4-0000-4000-8000-000000000003";
 const SEED_BOOKING_4 = "d1b2c3d4-0000-4000-8000-000000000004";
 const SEED_BOOKING_5 = "d1b2c3d4-0000-4000-8000-000000000005";
 
-const SANTOS_BOARDING_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
-const IT_PARK_STUDIO_ROOMS = "a1b2c3d4-0000-4000-8000-000000000003";
-const BUDGET_ROOMS_USJR = "a1b2c3d4-0000-4000-8000-000000000006";
+const ABELLANA_BUNK_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
+const IT_PARK_STUDIO_UNITS = "a1b2c3d4-0000-4000-8000-000000000003";
+const MABOLO_SINGLE_ROOMS = "a1b2c3d4-0000-4000-8000-000000000006";
 
 let renterA: SeedUser;
 let renterB: SeedUser;
@@ -104,7 +104,7 @@ describe("bookings: inserting and trigger", () => {
   it("blocks fully_occupied listings and anon", async () => {
     const { error: fullListing } = await renterB.client.from(TABLE).insert({
       renter_id: renterB.userId,
-      listing_id: IT_PARK_STUDIO_ROOMS,
+      listing_id: IT_PARK_STUDIO_UNITS,
     });
     expect(fullListing?.code).toBe("42501");
     expect(fullListing?.message).toContain("no rooms left");
@@ -112,7 +112,7 @@ describe("bookings: inserting and trigger", () => {
     const anon = newClient();
     const { error: anonErr } = await anon.from(TABLE).insert({
       renter_id: renterA.userId,
-      listing_id: SANTOS_BOARDING_HOUSE,
+      listing_id: ABELLANA_BUNK_HOUSE,
     });
     expect(anonErr?.code).toBe("42501");
   });
@@ -184,12 +184,12 @@ describe("bookings: inserting and trigger", () => {
     const { data: before } = await landlordB.client
       .from("listings")
       .select("available_rooms")
-      .eq("id", BUDGET_ROOMS_USJR)
+      .eq("id", MABOLO_SINGLE_ROOMS)
       .single();
 
     const { error } = await renterB.client.from(TABLE).insert({
       renter_id: renterB.userId,
-      listing_id: BUDGET_ROOMS_USJR,
+      listing_id: MABOLO_SINGLE_ROOMS,
     });
     expect(error?.code).toBe("23505");
     expect(error?.message).toContain("bookings_one_per_renter_listing");
@@ -197,7 +197,7 @@ describe("bookings: inserting and trigger", () => {
     const { data: after } = await landlordB.client
       .from("listings")
       .select("available_rooms")
-      .eq("id", BUDGET_ROOMS_USJR)
+      .eq("id", MABOLO_SINGLE_ROOMS)
       .single();
     expect(after?.available_rooms).toBe(before?.available_rooms);
   });
