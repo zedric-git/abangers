@@ -48,16 +48,19 @@ export default async function AdminVerificationsPage({
   const pendingItems = pending.ok ? pending.items : [];
 
   return (
-    <div className="space-y-4">
+    <div className="grid min-w-0 gap-4">
       <h1 className="sr-only">Verifications</h1>
 
       {/* Notice after review */}
       {reviewNotice && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-700 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+          className="border-divider-strong bg-surface flex items-start gap-2 rounded-sm border px-[13px] py-[11px] text-[0.84rem]"
         >
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-purple-700 dark:text-purple-400" />
+          <Info
+            className="text-accent-foreground mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
           <p>{REVIEW_NOTICE_TEXT[reviewNotice]}</p>
         </div>
       )}
@@ -65,18 +68,25 @@ export default async function AdminVerificationsPage({
       {isOk ? (
         <section
           aria-labelledby="queue-heading"
-          className="border-divider bg-surface rounded-xl border p-4"
+          className="border-divider bg-surface overflow-hidden rounded-sm border"
         >
-          <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
+          <header className="border-divider-strong flex min-h-14 items-center justify-between gap-2.5 border-b px-[15px] py-2.5">
             <div>
-              <h2 id="queue-heading" className="font-bold">
+              <h2
+                id="queue-heading"
+                className="text-[1.06rem] leading-tight font-bold tracking-[-0.012em]"
+              >
                 Pending verifications
               </h2>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground mt-1 text-[0.77rem]">
                 Oldest submissions first
               </p>
             </div>
-            <span className="bg-accent text-accent-foreground rounded-sm px-2 py-1 text-xs font-bold">
+            <span
+              className={`shrink-0 text-[0.79rem] font-[670] tabular-nums ${
+                pendingItems.length ? "text-warn" : "text-muted-foreground"
+              }`}
+            >
               {pendingCountLabel(pendingItems.length)}
             </span>
           </header>
@@ -85,9 +95,9 @@ export default async function AdminVerificationsPage({
       ) : (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>{PENDING_LIST_LOAD_ERROR}</p>
         </div>
       )}

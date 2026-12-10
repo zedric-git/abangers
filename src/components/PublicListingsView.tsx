@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Search,
+  SearchX,
   SlidersHorizontal,
   MapPin,
   // Renamed so it doesn't hide JavaScript's own Map, used below.
@@ -725,8 +726,8 @@ export default function PublicListingsView({
       </div>
 
       {/* Location Section: the radius search (S2-10, #102) */}
-      <div className="border-t border-zinc-200/70 pt-4 dark:border-zinc-800">
-        <p className="mb-1.5 text-xs font-bold">Location</p>
+      <div className="border-divider border-t pt-4">
+        <p className="mb-1.5 text-[0.8125rem] font-[750]">Location</p>
         <NearbySearch
           key={filtersResetCount}
           center={searchCenter}
@@ -805,20 +806,20 @@ export default function PublicListingsView({
           {AMENITIES_OPTIONS.map((option) => (
             <label
               key={option}
-              className="mb-2 flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+              className="hover:bg-subtle mb-1 flex min-h-[30px] cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors max-[1023px]:min-h-11"
             >
               <input
                 type="checkbox"
                 checked={selectedFeatures.includes(option)}
                 onChange={() => toggleItem(setSelectedFeatures, option)}
-                className="h-4 w-4 cursor-pointer rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
+                className="size-4 shrink-0 cursor-pointer rounded"
               />
               <span>{option}</span>
             </label>
           ))}
 
           {/* Accordion Categories */}
-          <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/80">
+          <div className="divide-divider divide-y">
             {/* Utilities, Room Features, Bathroom, Kitchen, Laundry,
               Safety & Security */}
             {FEATURE_ACCORDIONS.map((category) => (
@@ -864,14 +865,14 @@ export default function PublicListingsView({
       </div>
 
       {/* Clear Filters Button */}
-      <div className="border-t border-zinc-200/80 pt-4 dark:border-zinc-800">
+      <div className="border-divider border-t pt-4">
         <button
           type="button"
           onClick={clearAllFilters}
           disabled={activeFilterCount === 0 && searchQuery.trim() === ""}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs font-bold text-zinc-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300 dark:hover:border-rose-900/50 dark:hover:bg-rose-950/30 dark:hover:text-rose-400"
+          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-55 max-[1023px]:min-h-11"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <RotateCcw className="size-3.5" aria-hidden="true" />
           Clear Filters
         </button>
       </div>
@@ -1029,7 +1030,7 @@ export default function PublicListingsView({
 
         {/* Active filters bar: appears only when filters are active */}
         {activeFilterCount > 0 && (
-          <div className="border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
+          <div className="public-filter-summary border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
             <strong className="text-foreground">
               Filters active ({activeFilterCount})
             </strong>
@@ -1204,25 +1205,25 @@ export default function PublicListingsView({
             </div>
           ) : filteredListings.length === 0 ? (
             /* Empty State */
-            <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/70 px-6 py-16 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                <Building2 className="h-7 w-7" />
-              </div>
+            <div className="border-divider-strong bg-surface grid justify-items-center gap-[9px] rounded-xl border border-dashed px-4 py-[38px] text-center">
+              <SearchX
+                className="text-accent-foreground size-7"
+                aria-hidden="true"
+              />
               {/* Same reason as the map gives (src/lib/empty-results.ts) */}
-              <h3 className="mt-4 text-lg font-bold break-words text-zinc-900 dark:text-zinc-50">
+              <h3 className="text-lg font-[750] wrap-anywhere">
                 {listEmptyMessage.title}
               </h3>
-              <p className="mt-1.5 max-w-md text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-muted-foreground max-w-[62ch] text-sm">
                 {listEmptyMessage.hint}
               </p>
               {(activeFilterCount > 0 || searchQuery.trim() !== "") && (
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="bg-primary text-primary-foreground hover:bg-primary-hover mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
+                  className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring mt-1 inline-flex min-h-[41px] cursor-pointer items-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[639px]:min-h-11"
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  Reset All Filters
+                  Reset all filters
                 </button>
               )}
             </div>
@@ -1407,7 +1408,7 @@ export default function PublicListingsView({
       {/* Floating Google Maps Style Thumbnail Switcher - Shown only in Grid
           Mode. z-30 keeps it under the sign-up prompt (z-50); it used to sit
           on top of it (#309). */}
-      {viewMode === "grid" && (
+      {viewMode === "grid" && filteredListings.length > 0 && (
         <div
           className={
             variant === "dashboard"
@@ -1479,19 +1480,22 @@ function FilterAccordion({
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
-        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-2 text-left text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+        className="text-foreground hover:bg-subtle focus-visible:outline-ring flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-left text-[0.8125rem] font-[700] transition-colors focus-visible:outline-2 max-[1023px]:min-h-11"
       >
         <span className="flex items-center gap-2">
           <span>{label}</span>
           {count > 0 && (
-            <span className="py-0.2 rounded-full bg-purple-100 px-1.5 text-[10px] font-bold text-purple-700 dark:bg-purple-950/80 dark:text-purple-300">
+            <span className="bg-accent text-accent-foreground rounded-[5px] px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
               {count}
             </span>
           )}
         </span>
         <ChevronDown
-          className={`h-4 w-4 text-zinc-400 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-purple-600" : ""
+          aria-hidden="true"
+          className={`size-4 transition-transform duration-200 ${
+            isOpen
+              ? "text-accent-foreground rotate-180"
+              : "text-muted-foreground"
           }`}
         />
       </button>
@@ -1510,12 +1514,12 @@ function CheckboxOption({
   onChange: () => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-xs text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/40 dark:hover:text-zinc-200">
+    <label className="text-foreground hover:bg-subtle flex min-h-[30px] cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors max-[1023px]:min-h-11">
       <input
         type="checkbox"
         checked={checked}
         onChange={onChange}
-        className="h-3.5 w-3.5 cursor-pointer rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
+        className="size-4 shrink-0 cursor-pointer rounded"
       />
       <span>{label}</span>
     </label>

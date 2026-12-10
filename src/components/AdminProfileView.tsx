@@ -37,81 +37,77 @@ function initialsOf(name: string | null): string {
  */
 export default function AdminProfileView({ profile }: AdminProfileViewProps) {
   return (
-    <div className="w-full max-w-3xl space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="sr-only">Admin Profile</h1>
-      </div>
+    <div className="max-w-[950px] min-w-0">
+      <h1 className="sr-only">Admin Profile</h1>
 
       {profile === null ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
             We couldn&apos;t load your profile. Refresh the page to try again.
           </p>
         </div>
       ) : (
-        <div className="border-divider bg-surface max-w-3xl rounded-xl border p-4 sm:p-5">
-          <div className="border-divider flex items-center gap-4 border-b pb-4">
-            <div
+        <section
+          aria-labelledby="account-details"
+          className="border-divider bg-surface max-w-[560px] overflow-hidden rounded-sm border"
+        >
+          <header className="border-divider flex items-center gap-3 border-b px-[17px] py-[15px]">
+            <span
               aria-hidden="true"
-              className="bg-accent text-accent-foreground flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold"
+              className="bg-accent text-accent-foreground inline-grid size-[42px] shrink-0 place-items-center rounded-sm text-[0.9rem] font-[740]"
             >
               {initialsOf(profile.name)}
-            </div>
+            </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                  {profile.name ?? "No name yet"}
-                </h2>
-                <span className="rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
-                  Administrator
-                </span>
-              </div>
-              <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                {profile.email ?? "No email"}
+              <h2
+                id="account-details"
+                className="text-[1.05rem] leading-tight font-bold tracking-[-0.012em]"
+              >
+                Account details
+              </h2>
+              <p className="text-muted-foreground mt-[3px] text-[0.8rem]">
+                Administrator
               </p>
             </div>
-          </div>
+          </header>
 
-          <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                Full name
+          <dl className="divide-divider divide-y">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
+                Display name
               </dt>
-              <dd className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
+              <dd className="text-[0.84rem] font-[620] wrap-anywhere">
                 {profile.name ?? "—"}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
                 Email address
               </dt>
-              <dd className="mt-1 font-medium break-all text-zinc-900 dark:text-zinc-100">
+              <dd className="text-[0.84rem] font-[620] break-all">
                 {profile.email ?? "—"}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                Role
-              </dt>
-              <dd className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">Role</dt>
+              <dd className="text-good text-[0.79rem] font-[670]">
                 Administrator
               </dd>
             </div>
-            <div>
-              <dt className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-[17px] py-3">
+              <dt className="text-muted-foreground text-[0.84rem]">
                 Account created
               </dt>
-              <dd className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
+              <dd className="text-[0.84rem] font-[620] tabular-nums">
                 {formatJoinedAt(profile.createdAt)}
               </dd>
             </div>
           </dl>
-        </div>
+        </section>
       )}
     </div>
   );

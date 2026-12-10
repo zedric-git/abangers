@@ -23,7 +23,7 @@ import {
 
 const BUTTON_CLASS_NAMES = {
   detail:
-    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11",
+    "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 pointer-coarse:min-h-11",
   card: "border-divider bg-surface text-accent-foreground hover:bg-accent focus-visible:outline-ring flex size-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:outline-2 pointer-coarse:size-11",
   menu: "listing-menu-option",
 };
@@ -118,9 +118,7 @@ export default function ShareListingButton({
       <Share2
         aria-hidden="true"
         className={
-          variant === "detail"
-            ? "size-3.5 text-zinc-500 dark:text-zinc-400"
-            : "size-4"
+          variant === "detail" ? "text-accent-foreground size-4" : "size-4"
         }
       />
       {variant !== "card" && <span>Share</span>}
@@ -191,7 +189,7 @@ export default function ShareListingButton({
   }
 
   const itemClassName =
-    "cursor-pointer rounded-lg text-xs font-semibold focus:bg-zinc-100 focus:text-zinc-900 dark:focus:bg-zinc-800 dark:focus:text-zinc-50";
+    "cursor-pointer rounded-md text-[0.82rem] font-semibold focus:bg-subtle focus:text-foreground";
 
   return (
     <>
@@ -215,7 +213,7 @@ export default function ShareListingButton({
 
         <DropdownMenuContent
           align="end"
-          className="w-64 rounded-xl border-zinc-200 bg-white p-1.5 text-zinc-700 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+          className="border-divider bg-surface text-foreground w-64 rounded-xl border p-1.5 shadow-xl"
         >
           {showLinkBox ? (
             // The browser won't let the page copy: select the link so it
@@ -223,7 +221,7 @@ export default function ShareListingButton({
             <div className="px-2 py-1.5">
               <label
                 htmlFor={`share-link-${listing.id}`}
-                className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+                className="text-muted-foreground text-xs font-semibold"
               >
                 Copy this link:
               </label>
@@ -248,7 +246,7 @@ export default function ShareListingButton({
                     event.stopPropagation();
                   }
                 }}
-                className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                className="border-divider bg-background text-foreground mt-1 w-full rounded-lg border px-2 py-1.5 text-xs"
               />
             </div>
           ) : (
@@ -261,9 +259,9 @@ export default function ShareListingButton({
               className={itemClassName}
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Check className="text-good size-3.5" aria-hidden="true" />
               ) : (
-                <Link2 className="h-3.5 w-3.5" />
+                <Link2 className="size-3.5" aria-hidden="true" />
               )}
               {copied ? "Link copied" : "Copy link"}
             </DropdownMenuItem>

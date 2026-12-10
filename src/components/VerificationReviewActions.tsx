@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, CircleCheck, CircleX, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -40,19 +40,17 @@ interface VerificationReviewActionsProps {
   canApprove: boolean;
 }
 
-// The same card and button styles as ListingSaveErrorModal and
-// DeleteListingModal.
 const DIALOG_CARD =
-  "gap-0 rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900";
+  "border-divider-strong bg-surface text-foreground gap-0 rounded-sm border p-[19px] shadow-[0_12px_34px_#130e1c6b]";
 const SECONDARY_BUTTON =
-  "inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700";
+  "border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-sm border px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 max-[720px]:min-h-11";
 const APPROVE_BUTTON =
-  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-700";
+  "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-sm border px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 max-[720px]:min-h-11";
 const REJECT_BUTTON =
-  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-rose-700 active:bg-rose-800 disabled:opacity-50 dark:bg-rose-600 dark:hover:bg-rose-700";
-// On the page, Reject is outlined so Approve reads as the main step.
+  "border-error-text/45 text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-sm border bg-transparent px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 max-[720px]:min-h-11";
+// On the page, Reject sits on the left with secondary border + danger text.
 const REJECT_OUTLINE_BUTTON =
-  "inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white py-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:bg-zinc-900 dark:text-rose-300 dark:hover:bg-rose-950/40";
+  "border-divider-strong bg-surface text-error-text hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-sm border px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[720px]:min-h-11 max-[720px]:flex-1";
 
 /** What went wrong saving, shown in the open dialog. */
 interface SaveProblem {
@@ -65,9 +63,9 @@ function SaveProblemNote({ problem }: { problem: SaveProblem }) {
   return (
     <div
       role="alert"
-      className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+      className="bg-error-bg text-error-text mt-3 flex items-start gap-2 rounded-sm px-[11px] py-[9px] text-[0.82rem]"
     >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="space-y-1">
         <p>{problem.message}</p>
         {problem.alreadyReviewed && (
@@ -165,30 +163,29 @@ export default function VerificationReviewActions({
   return (
     <>
       <div className="space-y-2">
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => open("approve")}
-            disabled={!canApprove}
-            aria-describedby={canApprove ? undefined : "approve-needs-photos"}
-            className={APPROVE_BUTTON}
-          >
-            <CircleCheck className="h-4 w-4" />
-            Approve
-          </button>
+        <div className="flex flex-wrap justify-end gap-[7px]">
           <button
             type="button"
             onClick={() => open("reject")}
             className={REJECT_OUTLINE_BUTTON}
           >
-            <CircleX className="h-4 w-4" />
             Reject
+          </button>
+          <button
+            type="button"
+            onClick={() => open("approve")}
+            disabled={!canApprove}
+            aria-describedby={canApprove ? undefined : "approve-needs-photos"}
+            className={`${APPROVE_BUTTON} max-[720px]:flex-1`}
+          >
+            <Check className="size-4" aria-hidden="true" />
+            Approve
           </button>
         </div>
         {!canApprove && (
           <p
             id="approve-needs-photos"
-            className="text-xs text-zinc-500 dark:text-zinc-400"
+            className="text-muted-foreground text-right text-xs"
           >
             You can approve once the photos load.
           </p>
@@ -203,30 +200,33 @@ export default function VerificationReviewActions({
         }}
       >
         <AlertDialogContent
-          // Start on Cancel, the safe choice. (shadcn's AlertDialogCancel
-          // uses theme colours this app doesn't define, so it's a plain
-          // button, like ListingSaveErrorModal's.)
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             approveCancelRef.current?.focus();
           }}
           className={DIALOG_CARD}
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
-            <CircleCheck className="h-7 w-7" />
-          </div>
-          <div className="mt-5 text-center">
-            <AlertDialogTitle className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
+          <header className="mb-3.5 flex items-center justify-between gap-2">
+            <AlertDialogTitle className="text-[1.2rem] leading-tight font-bold tracking-[-0.02em]">
               {approveText.title}
             </AlertDialogTitle>
-            <AlertDialogDescription className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-              {approveText.description}
-            </AlertDialogDescription>
-          </div>
+            <button
+              type="button"
+              onClick={close}
+              disabled={saving}
+              aria-label="Close dialog"
+              className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-sm border transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:size-11"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </header>
+          <AlertDialogDescription className="text-muted-foreground text-sm">
+            {approveText.description}
+          </AlertDialogDescription>
 
           {problem && <SaveProblemNote problem={problem} />}
 
-          <div className="mt-7 flex items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-[7px]">
             <button
               ref={approveCancelRef}
               type="button"
@@ -244,14 +244,11 @@ export default function VerificationReviewActions({
             >
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   Approving...
                 </>
               ) : (
-                <>
-                  <CircleCheck className="h-4 w-4" />
-                  Approve
-                </>
+                "Confirm approval"
               )}
             </button>
           </div>
@@ -266,26 +263,36 @@ export default function VerificationReviewActions({
         }}
       >
         <DialogContent showCloseButton={false} className={DIALOG_CARD}>
-          <form onSubmit={handleSubmit((values) => send(values))} noValidate>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-              <CircleX className="h-7 w-7" />
-            </div>
-            <div className="mt-5 text-center">
-              <DialogTitle className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
+          <form
+            onSubmit={handleSubmit((values) => send(values))}
+            noValidate
+            className="grid gap-[11px]"
+          >
+            <header className="mb-0.5 flex items-center justify-between gap-2">
+              <DialogTitle className="text-[1.2rem] leading-tight font-bold tracking-[-0.02em]">
                 {REJECT_DIALOG.title}
               </DialogTitle>
-              <DialogDescription className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-                {REJECT_DIALOG.hint}
-              </DialogDescription>
-            </div>
+              <button
+                type="button"
+                onClick={close}
+                disabled={saving}
+                aria-label="Close dialog"
+                className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-sm border transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:size-11"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </header>
 
-            <div className="mt-5">
+            <div className="grid gap-[5px]">
               <label
                 htmlFor="rejection-reason"
-                className="text-xs font-bold text-zinc-800 dark:text-zinc-200"
+                className="text-[0.82rem] font-[680]"
               >
                 {REJECT_DIALOG.label}
               </label>
+              <DialogDescription className="text-muted-foreground text-[0.82rem]">
+                {REJECT_DIALOG.hint}
+              </DialogDescription>
               <textarea
                 id="rejection-reason"
                 rows={4}
@@ -297,12 +304,13 @@ export default function VerificationReviewActions({
                     ? "rejection-reason-error rejection-reason-count"
                     : "rejection-reason-count"
                 }
-                className="mt-1.5 w-full rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden aria-invalid:border-rose-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
+                className="border-divider-strong bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring aria-invalid:border-error-text mt-1 min-h-[92px] w-full resize-y rounded-sm border px-2.5 py-[7px] text-sm focus-visible:outline-2"
               />
-              <div className="mt-1 flex items-start justify-between gap-3 text-[11px]">
+              <div className="flex items-start justify-between gap-3 text-[0.77rem]">
                 <p
                   id="rejection-reason-error"
-                  className="text-rose-600 dark:text-rose-400"
+                  role="alert"
+                  className="text-error-text"
                 >
                   {errors.reason?.message}
                 </p>
@@ -310,8 +318,8 @@ export default function VerificationReviewActions({
                   id="rejection-reason-count"
                   className={
                     reasonLength > REJECTION_REASON_MAX_LENGTH
-                      ? "shrink-0 font-semibold text-rose-600 dark:text-rose-400"
-                      : "shrink-0 text-zinc-500 dark:text-zinc-400"
+                      ? "text-error-text shrink-0 font-semibold tabular-nums"
+                      : "text-muted-foreground shrink-0 tabular-nums"
                   }
                 >
                   {reasonLength}/{REJECTION_REASON_MAX_LENGTH}
@@ -321,7 +329,7 @@ export default function VerificationReviewActions({
 
             {problem && <SaveProblemNote problem={problem} />}
 
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-1 flex flex-wrap items-center justify-end gap-[7px]">
               <button
                 type="button"
                 onClick={close}
@@ -333,14 +341,14 @@ export default function VerificationReviewActions({
               <button type="submit" disabled={saving} className={REJECT_BUTTON}>
                 {saving ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
                     Rejecting...
                   </>
                 ) : (
-                  <>
-                    <CircleX className="h-4 w-4" />
-                    Reject
-                  </>
+                  "Reject verification"
                 )}
               </button>
             </div>

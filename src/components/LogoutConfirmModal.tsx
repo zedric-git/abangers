@@ -54,7 +54,7 @@ export default function LogoutConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="logout-modal-title"
-      className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#21162d8a] p-4"
     >
       <div
         className="fixed inset-0"
@@ -63,24 +63,27 @@ export default function LogoutConfirmModal({
         }}
         aria-hidden="true"
       />
-      <div className="border-divider bg-surface text-foreground relative z-10 w-full max-w-[460px] rounded-[13px] border p-5 shadow-2xl">
+      <div className="border-divider-strong bg-surface text-foreground relative z-10 w-[min(100%,460px)] overflow-hidden rounded-[13px] border p-5 shadow-[0_16px_65px_#160d26a0]">
         <header className="mb-3 flex items-center justify-between gap-2">
-          <h3 id="logout-modal-title" className="text-lg font-bold">
+          <h2
+            id="logout-modal-title"
+            className="text-[1.2rem] leading-tight font-bold tracking-[-0.02em]"
+          >
             Log out?
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
             aria-label="Close dialog"
-            className="border-divider hover:bg-subtle focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 disabled:opacity-50"
+            className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:size-11"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         </header>
 
         <p className="text-muted-foreground text-sm">
-          Are you sure you want to sign out of your account?
+          Are you sure you want to log out of your account?
         </p>
 
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
@@ -88,7 +91,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 disabled:opacity-50"
+            className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
           >
             Cancel
           </button>
@@ -96,7 +99,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={handleConfirm}
             disabled={loading}
-            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2 disabled:opacity-50"
+            className="border-error-text/45 text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border bg-transparent px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
           >
             {loading ? (
               <>

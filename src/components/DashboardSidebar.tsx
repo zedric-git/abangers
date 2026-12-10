@@ -41,7 +41,9 @@ interface DashboardSidebarProps {
   items: NavItem[];
   userRoleLabel: string;
   userName?: string;
+  userInitials?: string;
   notifications?: NotificationPreview;
+  workspaceVariant?: "default" | "admin";
   children: React.ReactNode;
 }
 
@@ -163,9 +165,12 @@ export default function DashboardSidebar({
   items,
   userRoleLabel,
   userName,
+  userInitials,
   notifications,
+  workspaceVariant = "default",
   children,
 }: DashboardSidebarProps) {
+  const isAdmin = workspaceVariant === "admin";
   const pathname = (usePathname() || "/").replace(/\/+$/, "") || "/";
   const isTablet = useSyncExternalStore(
     subscribeTabletMedia,
@@ -208,9 +213,14 @@ export default function DashboardSidebar({
     .replace(" Dashboard", "")
     .replace(" workspace", "");
   const trimmedName = userName?.trim();
+  const resolvedInitials =
+    userInitials ?? (trimmedName ? getInitials(trimmedName) : undefined);
 
   return (
-    <div className="bg-background text-foreground fixed inset-0 flex h-dvh overflow-hidden">
+    <div
+      data-workspace={isAdmin ? "admin" : undefined}
+      className="bg-background text-foreground fixed inset-0 flex h-dvh overflow-hidden"
+    >
       <a
         href="#workspace-content"
         className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:px-4 focus:py-2"
@@ -231,14 +241,19 @@ export default function DashboardSidebar({
         >
           {collapsed ? (
             <Link
-              href="/"
-              aria-label="Abangers home"
-              className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-[10px]"
+              href={isAdmin ? "/dashboard/admin" : "/"}
+              aria-label={
+                isAdmin ? "Abangers admin dashboard" : "Abangers home"
+              }
+              className={cn(
+                "bg-primary text-primary-foreground grid size-9 place-items-center",
+                isAdmin ? "rounded-sm" : "rounded-[10px]",
+              )}
             >
               <Home aria-hidden="true" className="size-5" />
             </Link>
           ) : (
-            <SiteBrand className="text-[1.45rem]" />
+            <SiteBrand square={isAdmin} className="text-[1.45rem]" />
           )}
           <button
             type="button"
@@ -246,7 +261,10 @@ export default function DashboardSidebar({
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="border-on-brand/20 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2"
+            className={cn(
+              "border-on-brand/20 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center border focus-visible:outline-2",
+              isAdmin ? "rounded-sm" : "rounded-lg",
+            )}
             onClick={() => setManualCollapsed(!collapsed)}
           >
             {collapsed ? (
@@ -279,7 +297,12 @@ export default function DashboardSidebar({
                 <button
                   type="button"
                   aria-label="Open navigation menu"
-                  className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 md:hidden"
+                  className={cn(
+                    "bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-11 shrink-0 cursor-pointer place-items-center border focus-visible:outline-2 md:hidden",
+                    isAdmin
+                      ? "border-divider-strong rounded-sm"
+                      : "border-divider rounded-lg",
+                  )}
                 >
                   <Menu aria-hidden="true" className="size-5" />
                 </button>
@@ -292,10 +315,13 @@ export default function DashboardSidebar({
               >
                 <SheetTitle className="sr-only">{userRoleLabel}</SheetTitle>
                 <div className="mb-5 flex shrink-0 items-center justify-between gap-2">
-                  <SiteBrand />
+                  <SiteBrand square={isAdmin} />
                   <SheetClose
                     aria-label="Close navigation menu"
-                    className="border-on-brand/25 hover:bg-on-brand/10 grid size-11 cursor-pointer place-items-center rounded-lg border"
+                    className={cn(
+                      "border-on-brand/25 hover:bg-on-brand/10 grid size-11 cursor-pointer place-items-center border",
+                      isAdmin ? "rounded-sm" : "rounded-lg",
+                    )}
                   >
                     <X aria-hidden="true" className="size-5" />
                   </SheetClose>
@@ -321,7 +347,11 @@ export default function DashboardSidebar({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <ThemeToggle />
+            <ThemeToggle
+              className={
+                isAdmin ? "border-divider-strong rounded-sm" : undefined
+              }
+            />
             {notifications && notificationsHref && (
               <DashboardNotifications key={pathname} preview={notifications} />
             )}
@@ -332,10 +362,13 @@ export default function DashboardSidebar({
                   trimmedName ? `Profile for ${trimmedName}` : "Profile"
                 }
                 title={trimmedName ? `Profile for ${trimmedName}` : "Profile"}
-                className="bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
+                className={cn(
+                  "bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center text-xs font-bold hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11",
+                  isAdmin ? "rounded-sm" : "rounded-full",
+                )}
               >
-                {trimmedName ? (
-                  <span aria-hidden="true">{getInitials(trimmedName)}</span>
+                {resolvedInitials ? (
+                  <span aria-hidden="true">{resolvedInitials}</span>
                 ) : (
                   <UserRound aria-hidden="true" className="size-[18px]" />
                 )}

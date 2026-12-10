@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Search, Users } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import type { VerificationStatus } from "@/lib/auth/submit-verification";
 import { ADMIN_VERIFICATIONS_PATH } from "@/lib/admin-review-view";
 import {
@@ -18,13 +18,22 @@ interface AdminUserManagementViewProps {
   users: AdminUser[] | null;
 }
 
-// Each verification status's badge colours.
-const VERIFICATION_BADGE_CLASSES: Record<VerificationStatus, string> = {
-  verified: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  rejected: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
-  not_verified: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400",
+// Plain-text semantic colors matching prototypes/admin/dashboard.css (.status).
+const VERIFICATION_STATUS_CLASSES: Record<VerificationStatus, string> = {
+  verified: "text-good",
+  pending: "text-warn",
+  rejected: "text-error-text",
+  not_verified: "text-muted-foreground",
 };
+
+function initialsOf(name: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "U";
+  return parts
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
 
 /**
  * The admin's User Management page (#310): every renter and landlord, with
@@ -41,42 +50,38 @@ export default function AdminUserManagementView({
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
 
   const shown = users ? filterAdminUsers(users, searchQuery, roleFilter) : [];
+  const hasFilters = searchQuery.trim() !== "" || roleFilter !== "all";
 
   return (
-    <div className="w-full space-y-4">
-      {/* Page Header */}
-      <div>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="sr-only">User Management</h1>
-          {users && (
-            <span className="inline-flex items-center rounded-sm bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
-              {users.length} {users.length === 1 ? "user" : "users"}
-            </span>
-          )}
-        </div>
-      </div>
+    <div className="min-w-0">
+      <h1 className="sr-only">User Management</h1>
 
       {users === null ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-sm border px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>We couldn&apos;t load the users. Refresh the page to try again.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Search and role filter */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+        <section
+          aria-label="User accounts"
+          className="admin-management border-divider bg-surface overflow-hidden rounded-sm border"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+            <div className="relative min-w-0 flex-[0_1_340px] max-[460px]:flex-[1_1_100%]">
+              <Search
+                aria-hidden="true"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-[11px] size-4 -translate-y-1/2"
+              />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name or email..."
-                aria-label="Search users by name or email"
-                className="border-divider bg-surface h-10 w-full rounded-lg border pr-4 pl-10 text-sm shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+                placeholder="Search by name or email"
+                aria-label="Search users"
+                className="border-divider-strong bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-9 w-full rounded-sm border py-1.5 pr-2.5 pl-[34px] text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
               />
             </div>
 
@@ -84,106 +89,138 @@ export default function AdminUserManagementView({
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
               aria-label="Filter by role"
-              className="border-divider bg-surface h-10 rounded-lg border px-3.5 text-xs font-medium shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
+              className="border-divider-strong bg-background text-foreground focus-visible:outline-ring min-h-9 rounded-sm border px-2.5 py-1.5 text-sm focus-visible:outline-2 max-[780px]:min-h-11 max-[460px]:text-base"
             >
-              <option value="all">All Roles</option>
+              <option value="all">All roles</option>
               <option value="landlord">Landlords</option>
               <option value="renter">Renters</option>
             </select>
+
+            <span
+              role="status"
+              className="text-muted-foreground ml-auto text-[0.8125rem] whitespace-nowrap tabular-nums"
+            >
+              {shown.length.toLocaleString("en-PH")} of{" "}
+              {users.length.toLocaleString("en-PH")} users
+            </span>
           </div>
 
-          {shown.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-200 bg-white p-10 text-center dark:border-zinc-800 dark:bg-zinc-900">
-              <Users className="h-6 w-6 text-zinc-400" />
-              <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                {users.length === 0
-                  ? "No renters or landlords have signed up yet."
-                  : "No users match your search."}
-              </p>
-            </div>
-          ) : (
-            <div className="workspace-table border-divider bg-surface rounded-xl border">
-              <table role="table" aria-label="Users" className="w-full">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader" scope="col">
-                      User & Email
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Role
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Verification
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Joined
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {shown.map((user) => (
-                    <tr
-                      role="row"
-                      key={user.id}
-                      className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30"
-                    >
-                      <td role="cell">
-                        <div className="font-bold text-zinc-900 dark:text-zinc-100">
-                          {user.name ?? (
-                            <span className="font-medium text-zinc-400 italic">
-                              No name yet
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs wrap-anywhere text-zinc-500 dark:text-zinc-400">
-                          {user.email ?? "No email"}
-                        </div>
-                      </td>
-                      <td role="cell" data-label="Role">
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                            user.role === "landlord"
-                              ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
-                              : "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-                          }`}
-                        >
-                          {user.role}
-                        </span>
-                      </td>
-                      <td role="cell" data-label="Verification">
-                        <VerificationCell status={user.verification} />
-                      </td>
-                      <td
-                        role="cell"
-                        data-label="Joined"
-                        className="whitespace-nowrap text-zinc-500 dark:text-zinc-400"
+          <table role="table" aria-label="User accounts">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  User
+                </th>
+                <th role="columnheader" scope="col">
+                  Role
+                </th>
+                <th role="columnheader" scope="col">
+                  Verification
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  className="admin-management-value"
+                >
+                  Joined
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {shown.length === 0 ? (
+                <tr role="row" className="admin-management-empty">
+                  <td
+                    role="cell"
+                    colSpan={4}
+                    className="px-4 py-[26px] text-center"
+                  >
+                    <strong className="block font-[680]">
+                      {users.length === 0 ? "No users yet" : "No users found"}
+                    </strong>
+                    <small className="text-muted-foreground mt-1 block text-xs">
+                      {users.length === 0
+                        ? "Renters and landlords will appear here once they sign up."
+                        : "Try a different search or filter."}
+                    </small>
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setRoleFilter("all");
+                        }}
+                        className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring mt-3 inline-flex min-h-9 cursor-pointer items-center justify-center rounded-sm border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 max-[780px]:min-h-11"
                       >
-                        {formatJoinedAt(user.joinedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                        Clear filters
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((user) => (
+                  <tr role="row" key={user.id}>
+                    <th
+                      scope="row"
+                      role="rowheader"
+                      className="admin-management-subject font-normal wrap-anywhere"
+                    >
+                      <div className="flex items-center gap-[9px]">
+                        <span
+                          aria-hidden="true"
+                          className="bg-accent text-accent-foreground inline-grid size-8 shrink-0 place-items-center rounded-sm text-xs font-[740]"
+                        >
+                          {initialsOf(user.name)}
+                        </span>
+                        <span className="min-w-0">
+                          <strong className="block font-[680]">
+                            {user.name ?? (
+                              <span className="text-muted-foreground font-medium italic">
+                                No name yet
+                              </span>
+                            )}
+                          </strong>
+                          <small className="text-muted-foreground mt-0.5 block text-xs">
+                            {user.email ?? "No email"}
+                          </small>
+                        </span>
+                      </div>
+                    </th>
+                    <td role="cell" data-label="Role">
+                      {user.role === "landlord" ? "Landlord" : "Renter"}
+                    </td>
+                    <td role="cell" data-label="Verification">
+                      <VerificationCell status={user.verification} />
+                    </td>
+                    <td
+                      role="cell"
+                      data-label="Joined"
+                      className="admin-management-value text-muted-foreground tabular-nums"
+                    >
+                      {formatJoinedAt(user.joinedAt)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
       )}
     </div>
   );
 }
 
 /**
- * A landlord's verification badge. A pending one links to the
+ * A landlord's verification status. A pending one links to the
  * Verifications page, where the admin reviews it. Renters don't verify.
  */
 function VerificationCell({ status }: { status: VerificationStatus | null }) {
   if (status === null) {
-    return <span className="text-zinc-400">—</span>;
+    return <span className="text-muted-foreground">—</span>;
   }
 
-  const badge = (
+  const label = (
     <span
-      className={`inline-flex items-center rounded-sm px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${VERIFICATION_BADGE_CLASSES[status]}`}
+      className={`text-[0.79rem] font-[670] whitespace-nowrap ${VERIFICATION_STATUS_CLASSES[status]}`}
     >
       {VERIFICATION_BADGE_LABELS[status]}
     </span>
@@ -192,11 +229,11 @@ function VerificationCell({ status }: { status: VerificationStatus | null }) {
   return status === "pending" ? (
     <Link
       href={ADMIN_VERIFICATIONS_PATH}
-      className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:outline-none"
+      className="focus-visible:outline-ring rounded-sm hover:underline focus-visible:outline-2"
     >
-      {badge}
+      {label}
     </Link>
   ) : (
-    badge
+    label
   );
 }
