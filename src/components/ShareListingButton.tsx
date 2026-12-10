@@ -23,7 +23,7 @@ import {
 
 const BUTTON_CLASS_NAMES = {
   detail:
-    "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11",
   card: "border-divider bg-surface text-accent-foreground hover:bg-accent focus-visible:outline-ring flex size-9 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:outline-2 pointer-coarse:size-11",
   menu: "listing-menu-option",
 };

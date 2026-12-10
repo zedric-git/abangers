@@ -88,17 +88,14 @@ const PRIVACY_NOTE =
 const UNEXPECTED_ERROR =
   "Something went wrong while sending your verification. Please try again.";
 
-// The same styles as LandlordListingForm's cards, fields and buttons.
-const CARD =
-  "rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs sm:p-8 dark:border-zinc-800 dark:bg-zinc-900";
-const CARD_TITLE =
-  "text-base font-semibold text-zinc-900 outline-none dark:text-zinc-100";
-const CARD_TEXT = "mt-1 text-xs text-zinc-500 dark:text-zinc-400";
-const FIELD_ERROR = "mt-1 text-xs text-rose-500";
+const CARD = "border-divider bg-surface rounded-xl border p-5 sm:p-7";
+const CARD_TITLE = "text-base font-bold outline-none";
+const CARD_TEXT = "text-muted-foreground mt-1 text-[13px]";
+const FIELD_ERROR = "text-danger mt-1 text-xs font-medium";
 const SECONDARY_BUTTON =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800";
+  "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 const PRIMARY_BUTTON =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs font-bold text-primary-foreground shadow-md transition-colors hover:bg-primary-hover active:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
 
 /**
  * The Verify account form (S1-15.5, #203): the landlord chooses their ID
@@ -250,56 +247,78 @@ export default function VerifyAccountForm({
   }
 
   const stepsNav = (
-    <nav aria-label="Steps" className="w-full sm:w-auto">
-      <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-zinc-200/80 p-1 sm:inline-grid sm:w-auto sm:grid-cols-2 dark:bg-zinc-800">
+    <ol
+      aria-label="Verification steps"
+      className="border-divider mb-5 flex flex-wrap gap-x-5 gap-y-2.5 border-b pb-3.5"
+    >
+      <li>
         <button
           type="button"
           onClick={() => showStep("form")}
           disabled={submitting}
           aria-current={step === "form" ? "step" : undefined}
-          className={`flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-bold whitespace-nowrap transition-all disabled:cursor-not-allowed sm:min-w-[145px] ${
+          className={`flex cursor-pointer items-center gap-2 text-[13px] disabled:cursor-not-allowed ${
             step === "form"
-              ? "bg-white text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100"
-              : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+              ? "text-foreground font-bold"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Pencil className="h-3.5 w-3.5 shrink-0" />
-          <span>1. ID & selfie</span>
+          <span
+            className={`grid size-[22px] place-items-center rounded-full border text-xs ${
+              step === "form"
+                ? "border-primary bg-primary text-primary-foreground font-bold"
+                : "border-divider"
+            }`}
+          >
+            1
+          </span>
+          <span>ID and selfie</span>
         </button>
+      </li>
+      <li>
         <button
           type="button"
           onClick={handleSubmit(() => showStep("review"))}
           disabled={submitting}
           aria-current={step === "review" ? "step" : undefined}
-          className={`flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-bold whitespace-nowrap transition-all disabled:cursor-not-allowed sm:min-w-[145px] ${
+          className={`flex cursor-pointer items-center gap-2 text-[13px] disabled:cursor-not-allowed ${
             step === "review"
-              ? "bg-primary text-primary-foreground shadow-2xs"
-              : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+              ? "text-foreground font-bold"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Eye className="h-3.5 w-3.5 shrink-0" />
-          <span>2. Review & submit</span>
+          <span
+            className={`grid size-[22px] place-items-center rounded-full border text-xs ${
+              step === "review"
+                ? "border-primary bg-primary text-primary-foreground font-bold"
+                : "border-divider"
+            }`}
+          >
+            2
+          </span>
+          <span>Review and submit</span>
         </button>
-      </div>
-    </nav>
+      </li>
+    </ol>
   );
 
   const compactHeader = (
-    <div className="flex flex-col gap-4 border-b border-zinc-100 pb-6 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-400">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
+    <div className="mb-4 space-y-2">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="bg-primary text-primary-foreground inline-grid size-[42px] shrink-0 place-items-center rounded-[10px]"
+        >
+          <ShieldCheck className="size-5" />
+        </span>
         <div className="min-w-0">
-          <h2 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl dark:text-zinc-50">
-            Verify your account
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-[20px] font-bold">Identity verification</h2>
+          <p className="text-muted-foreground mt-0.5 text-[13px]">
             {VERIFY_ACCOUNT_INTRO}
           </p>
         </div>
       </div>
-      <div className="shrink-0">{stepsNav}</div>
+      {stepsNav}
     </div>
   );
 
@@ -434,17 +453,17 @@ export default function VerifyAccountForm({
     >
       {/* After a rejection: the admin's reason, so they can fix it (#205) */}
       {rejectionReason && (
-        <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:p-5 dark:border-rose-900/50 dark:bg-rose-950/40">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
-          <div className="min-w-0 text-xs text-rose-800 dark:text-rose-300">
-            <p className="text-sm font-bold text-rose-950 dark:text-rose-100">
-              Your last verification was rejected
-            </p>
-            <p className="mt-1 wrap-break-word">
-              <span className="font-semibold">Reason:</span> {rejectionReason}
-            </p>
-            <p className="mt-1">Fix this before you send a new one.</p>
-          </div>
+        <div
+          role="status"
+          className="bg-warn-bg text-warn rounded-[7px] px-3.5 py-3 text-[13px]"
+        >
+          <p className="font-bold">Your last verification needed changes</p>
+          <p className="mt-1 wrap-break-word">
+            <span className="font-semibold">Reason:</span> {rejectionReason}
+          </p>
+          <p className="mt-1 opacity-90">
+            Fix this before you submit a new verification.
+          </p>
         </div>
       )}
 
@@ -527,7 +546,7 @@ export default function VerifyAccountForm({
             the name is locked once verified (0008's trigger). */}
         <p
           id="id-type-hint"
-          className="mt-4 rounded-xl border border-purple-100 bg-purple-50 p-3 text-xs text-purple-900 dark:border-purple-900/40 dark:bg-purple-950/40 dark:text-purple-200"
+          className="bg-accent text-accent-foreground mt-3 rounded-lg px-3.5 py-2.5 text-xs"
         >
           The name on your ID must match your profile name
           {profileName ? (
@@ -710,11 +729,9 @@ export default function VerifyAccountForm({
 
   if (compact) {
     return (
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="border-divider bg-surface rounded-xl border p-5 sm:p-7">
         {compactHeader}
-        <div className="pt-6">
-          {step === "review" ? reviewContent : formContent}
-        </div>
+        <div>{step === "review" ? reviewContent : formContent}</div>
       </div>
     );
   }

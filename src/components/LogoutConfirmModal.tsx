@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 
 interface LogoutConfirmModalProps {
   isOpen: boolean;
@@ -63,32 +63,32 @@ export default function LogoutConfirmModal({
         }}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-        {/* Amber warning badge header */}
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-          <AlertTriangle className="h-7 w-7" />
-        </div>
-
-        {/* Modal Title & Message */}
-        <div className="mt-5 text-center">
-          <h3
-            id="logout-modal-title"
-            className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50"
-          >
-            Log Out?
+      <div className="border-divider bg-surface text-foreground relative z-10 w-full max-w-[460px] rounded-[13px] border p-5 shadow-2xl">
+        <header className="mb-3 flex items-center justify-between gap-2">
+          <h3 id="logout-modal-title" className="text-lg font-bold">
+            Log out?
           </h3>
-          <p className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            Are you sure you want to log out?
-          </p>
-        </div>
-
-        {/* Modal Action Buttons */}
-        <div className="mt-7 flex items-center gap-3">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+            aria-label="Close dialog"
+            className="border-divider hover:bg-subtle focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 disabled:opacity-50"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        <p className="text-muted-foreground text-sm">
+          Are you sure you want to sign out of your account?
+        </p>
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 disabled:opacity-50"
           >
             Cancel
           </button>
@@ -96,15 +96,15 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={handleConfirm}
             disabled={loading}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-rose-700 active:bg-rose-800 disabled:opacity-50 dark:bg-rose-600 dark:hover:bg-rose-700"
+            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2 disabled:opacity-50"
           >
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Logging out...
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Logging out…
               </>
             ) : (
-              "Log Out"
+              "Log out"
             )}
           </button>
         </div>

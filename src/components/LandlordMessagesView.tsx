@@ -2,8 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
 import {
+  ArrowLeft,
   Search,
   Send,
   Info,
@@ -12,8 +14,6 @@ import {
   X,
   AlertCircle,
   RotateCcw,
-  Building,
-  AlertTriangle,
   Trash2,
   Paperclip,
   FileText,
@@ -354,8 +354,6 @@ export default function LandlordMessagesView({
       list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
     }
   }, [conversations, activeConvId]);
-
-  const totalUnread = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
 
   // Context menu handlers
   const handleContextMenu = (e: React.MouseEvent, convId: string) => {
@@ -821,244 +819,248 @@ export default function LandlordMessagesView({
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
-  return (
-    <div className="border-divider bg-surface flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-lg border">
-      {/* ── Left Column: Conversation List ──────────────────────────── */}
-      <div
-        className={`border-divider bg-surface flex min-h-0 w-full flex-col border-r lg:w-[clamp(15rem,25vw,19rem)] lg:shrink-0 ${
-          activeConvId ? "hidden lg:flex" : "flex"
-        }`}
-      >
-        {/* Header & Search */}
-        <div className="shrink-0 space-y-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                Messages
-              </h2>
-              {totalUnread > 0 && (
-                <span className="bg-primary text-primary-foreground flex h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
-                  {totalUnread}
-                </span>
-              )}
-            </div>
-          </div>
+  const iconBtnClass =
+    "border-divider text-foreground hover:bg-subtle focus-visible:outline-ring grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border bg-transparent transition-colors focus-visible:outline-2 pointer-coarse:size-11";
+  const secondaryBtnClass =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-left text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11";
 
-          <div className="relative">
-            <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+  return (
+    <section className="flex h-full min-h-0 w-full flex-1 flex-col">
+      <h1 className="sr-only">Messages</h1>
+      <div className="border-divider bg-surface grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-xl border lg:grid-cols-[minmax(210px,0.77fr)_minmax(0,2fr)]">
+        {/* ── Left Column: Conversation List ──────────────────────────── */}
+        <aside
+          aria-label="Conversations"
+          className={`border-divider bg-subtle flex min-h-0 min-w-0 flex-col px-3 pt-4 pb-2 lg:border-r ${
+            activeConvId ? "hidden lg:flex" : "flex"
+          }`}
+        >
+          <label className="border-divider bg-surface text-muted-foreground focus-within:outline-ring mx-1 mb-3 flex min-h-[42px] items-center gap-2 rounded-lg border px-2.5 focus-within:outline-2 focus-within:outline-offset-2">
+            <Search className="size-4 shrink-0" aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search conversations..."
+              type="search"
+              aria-label="Search conversations"
+              placeholder="Search conversations"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 w-full rounded-xl border border-zinc-200 bg-white pr-3 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent py-2 text-sm focus:outline-none pointer-coarse:text-base"
             />
-          </div>
-        </div>
+          </label>
 
-        {/* Conversation Items */}
-        <div className="flex-1 space-y-1 overflow-y-auto p-2">
-          {loadError ? (
-            <div
-              role="alert"
-              className="m-2 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-              <div>
-                <p className="font-semibold">
-                  Couldn&apos;t load conversations
-                </p>
-                <p className="mt-0.5 text-rose-600 dark:text-rose-400">
-                  Please refresh the page to try again.
-                </p>
+          <div className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto overscroll-contain">
+            {loadError ? (
+              <div
+                role="alert"
+                className="bg-danger-bg text-danger m-1 flex items-start gap-2 rounded-lg p-3 text-xs"
+              >
+                <AlertCircle
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-bold">Couldn&apos;t load conversations</p>
+                  <p className="mt-0.5 opacity-90">
+                    Please refresh the page to try again.
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : visibleConversations.length === 0 ? (
-            <div className="p-8 text-center">
-              <p className="text-xs font-medium text-zinc-400">
+            ) : visibleConversations.length === 0 ? (
+              <p className="text-muted-foreground grid min-h-[98px] place-items-center p-5 text-center text-sm">
                 {searchQuery
                   ? "No matching conversations."
-                  : "No messages yet. When renters inquire about your listings, their messages will appear here."}
+                  : "Messages from renters will appear here."}
               </p>
-            </div>
-          ) : (
-            visibleConversations.map((conv) => {
-              const isSelected = conv.id === activeConvId;
-              const isPinned = pinnedConvIds.includes(conv.id);
+            ) : (
+              visibleConversations.map((conv) => {
+                const isSelected = conv.id === activeConvId;
+                const isPinned = pinnedConvIds.includes(conv.id);
 
-              return (
-                <div
-                  key={conv.id}
-                  onClick={() => handleSelectConv(conv.id)}
-                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                  className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
-                    isSelected
-                      ? "bg-purple-50 dark:bg-purple-950/30"
-                      : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
-                  }`}
-                >
-                  {/* Avatar */}
-                  <div className="relative shrink-0">
-                    <div className="bg-primary text-primary-foreground flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold shadow-2xs">
+                return (
+                  <button
+                    key={conv.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectConv(conv.id)}
+                    onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                    className={`focus-visible:outline-ring grid min-h-[68px] w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 rounded-lg border px-2 py-2.5 text-left transition-colors focus-visible:outline-2 ${
+                      isSelected
+                        ? "border-divider bg-surface"
+                        : "hover:bg-surface border-transparent bg-transparent"
+                    }`}
+                  >
+                    <span
+                      className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-[0.72rem] font-extrabold"
+                      aria-hidden="true"
+                    >
                       {getAvatarInitials(conv.otherParty.name)}
-                    </div>
-                    {conv.unreadCount > 0 && (
-                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ring-2 ring-white dark:ring-zinc-900">
-                        {conv.unreadCount}
-                      </span>
-                    )}
-                  </div>
+                    </span>
 
-                  {/* Info */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                          {conv.otherParty.name}
+                    <span className="min-w-0">
+                      <strong className="block truncate text-[0.85rem] font-bold">
+                        {conv.otherParty.name}
+                      </strong>
+                      {conv.listing && (
+                        <span className="text-muted-foreground block truncate text-[0.73rem] leading-[1.4]">
+                          {conv.listing.title}
                         </span>
-                        {isPinned && (
-                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
-                        )}
-                      </div>
+                      )}
+                      <span
+                        className={`block truncate text-[0.73rem] leading-[1.4] ${
+                          conv.unreadCount > 0
+                            ? "text-foreground font-semibold"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {conv.lastMessage || "No messages yet"}
+                      </span>
+                    </span>
+
+                    <span className="text-muted-foreground grid justify-items-end gap-1 text-[0.68rem] leading-snug whitespace-nowrap">
                       {conv.lastMessageTime && (
-                        <span
-                          suppressHydrationWarning
-                          className="shrink-0 text-[10px] text-zinc-400"
-                        >
+                        <span suppressHydrationWarning>
                           {formatRelativeTime(conv.lastMessageTime)}
                         </span>
                       )}
-                    </div>
+                      {isPinned && (
+                        <Pin
+                          className="text-accent-foreground size-3"
+                          aria-label="Pinned"
+                        />
+                      )}
+                      {conv.unreadCount > 0 && (
+                        <span
+                          aria-label={`${conv.unreadCount} unread`}
+                          className="bg-primary text-primary-foreground grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[0.68rem] font-extrabold tabular-nums"
+                        >
+                          {conv.unreadCount}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
 
-                    {conv.listing && (
-                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                        <Building className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{conv.listing.title}</span>
-                      </p>
-                    )}
-
-                    <p
-                      className={`truncate text-xs ${
-                        conv.unreadCount > 0
-                          ? "font-bold text-zinc-900 dark:text-zinc-100"
-                          : "text-zinc-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {conv.lastMessage || "No messages yet"}
-                    </p>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* ── Right Column: Chat Thread ────────────────────────────────── */}
-      <div
-        className={`bg-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-          !activeConvId ? "hidden lg:flex" : "flex"
-        }`}
-      >
-        {activeConv ? (
-          /* Active Thread */
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* Header */}
-            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-              <div className="flex items-center gap-3">
+        {/* ── Right Column: Chat Thread ────────────────────────────────── */}
+        <section
+          aria-label={
+            activeConv
+              ? `Conversation with ${activeConv.otherParty.name}`
+              : "Conversation"
+          }
+          className={`bg-surface grid min-h-0 min-w-0 flex-col overflow-hidden ${
+            activeConv
+              ? "grid-rows-[auto_minmax(0,1fr)_auto]"
+              : "grid-rows-[minmax(0,1fr)]"
+          } ${!activeConvId ? "hidden lg:grid" : "grid"}`}
+        >
+          {activeConv ? (
+            <>
+              {/* Header */}
+              <header className="border-divider flex min-h-[70px] min-w-0 items-center gap-2.5 border-b px-3 py-2.5 sm:px-4.5">
                 <button
                   type="button"
                   onClick={() => setActiveConvId(null)}
-                  className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  aria-label="Back to conversations"
+                  className={iconBtnClass + " lg:hidden"}
                 >
-                  <X className="h-5 w-5" />
+                  <ArrowLeft className="size-4" aria-hidden="true" />
                 </button>
-                <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold">
+                <span
+                  className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-[0.72rem] font-extrabold"
+                  aria-hidden="true"
+                >
                   {getAvatarInitials(activeConv.otherParty.name)}
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-[0.98rem] font-bold">
                     {activeConv.otherParty.name}
-                  </h3>
+                  </h2>
                   {activeConv.listing ? (
-                    <p className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                    <Link
+                      href={`/dashboard/landlord/listings/${activeConv.listing.id}`}
+                      className="text-muted-foreground hover:text-foreground block truncate text-[0.74rem] hover:underline"
+                    >
                       {activeConv.listing.title}
-                    </p>
+                    </Link>
                   ) : (
-                    <p className="text-[11px] font-medium text-zinc-400">
+                    <p className="text-muted-foreground text-[0.74rem]">
                       Listing no longer available
                     </p>
                   )}
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => setIsInfoOpen(!isInfoOpen)}
-                className={`rounded-lg p-2 transition-colors ${
-                  isInfoOpen
-                    ? "bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
-                    : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                }`}
-                title="Conversation details"
-              >
-                <Info className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Notice Banner */}
-            {displayNotice && (
-              <div className="flex shrink-0 items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{displayNotice}</span>
+                <div className="ml-auto flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsInfoOpen(!isInfoOpen)}
+                    aria-label="Conversation details"
+                    aria-expanded={isInfoOpen}
+                    title="Conversation details"
+                    className={`${iconBtnClass} ${isInfoOpen ? "bg-subtle" : ""}`}
+                  >
+                    <Info className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setNotice(null)}
-                  className="hover:opacity-75"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+              </header>
 
-            {/* Chat Body & Messages */}
-            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              {/* Chat Body & Optional Details Pane */}
               <div
-                ref={messagesListRef}
-                className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-3 py-3 sm:px-4"
+                className={`grid min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden ${
+                  isInfoOpen
+                    ? "grid-cols-1 grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(180px,0.4fr)] xl:grid-rows-[minmax(0,1fr)]"
+                    : "grid-cols-1"
+                }`}
               >
-                {activeConv.messages.length === 0 ? (
-                  <div className="m-auto text-center text-xs text-zinc-400">
-                    No messages in this conversation yet.
-                  </div>
-                ) : (
-                  activeConv.messages.map((m) => {
-                    const isMe = m.isMe;
-
-                    return (
-                      <div
-                        key={m.id}
-                        className={`flex flex-col ${
-                          isMe ? "items-end" : "items-start"
-                        }`}
+                <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+                  {displayNotice && (
+                    <div className="bg-warn-bg text-warn flex shrink-0 items-center justify-between gap-2 px-4 py-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{displayNotice}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNotice(null)}
+                        aria-label="Dismiss notice"
+                        className="cursor-pointer hover:opacity-75"
                       >
-                        <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed break-words shadow-2xs sm:max-w-[70%] ${
-                            isMe
-                              ? "bg-primary text-primary-foreground rounded-br-xs"
-                              : "rounded-bl-xs bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                          } ${
-                            m.failed
-                              ? "border border-rose-300 opacity-70 dark:border-rose-800"
-                              : ""
-                          }`}
-                        >
-                          {/* Attachment rendering */}
-                          {m.fileUrl ? (
-                            isImageAttachment(m.fileName) ? (
-                              <div className={m.content ? "mb-2" : ""}>
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div
+                    ref={messagesListRef}
+                    role="log"
+                    aria-label="Conversation messages"
+                    tabIndex={0}
+                    className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pt-5 pb-4 sm:px-4.5"
+                  >
+                    {activeConv.messages.length === 0 ? (
+                      <p className="text-muted-foreground m-auto text-center text-sm">
+                        No messages in this conversation yet.
+                      </p>
+                    ) : (
+                      activeConv.messages.map((m) => {
+                        const isMe = m.isMe;
+                        return (
+                          <article
+                            key={m.id}
+                            aria-label={isMe ? "You" : "Renter"}
+                            className={`border-divider grid max-w-[min(84%,500px)] gap-1 border px-3 py-2.5 wrap-anywhere ${
+                              isMe
+                                ? "bg-accent text-foreground self-end rounded-[10px_3px_10px_10px]"
+                                : "bg-subtle text-foreground self-start rounded-[3px_10px_10px_10px]"
+                            } ${m.failed ? "opacity-85" : ""}`}
+                          >
+                            {m.fileUrl ? (
+                              isImageAttachment(m.fileName) ? (
                                 <a
                                   href={m.fileUrl}
                                   target="_blank"
@@ -1070,23 +1072,21 @@ export default function LandlordMessagesView({
                                       m.fileUrl,
                                     )
                                   }
-                                  className="relative block overflow-hidden rounded-xl border border-black/10 bg-black/5 hover:opacity-90 dark:border-white/10 dark:bg-white/5"
+                                  className="block overflow-hidden rounded-md hover:opacity-90"
                                 >
                                   <Image
                                     src={m.fileUrl}
                                     alt={m.fileName || "Chat photo"}
-                                    width={320}
-                                    height={240}
+                                    width={280}
+                                    height={180}
                                     unoptimized
                                     onError={() =>
                                       handleImageError(m.id, m.storagePath)
                                     }
-                                    className="max-h-60 w-auto rounded-xl object-contain"
+                                    className="max-h-[180px] w-[min(100%,280px)] rounded-md object-cover"
                                   />
                                 </a>
-                              </div>
-                            ) : (
-                              <div className={m.content ? "mb-2" : ""}>
+                              ) : (
                                 <a
                                   href={m.fileUrl}
                                   target="_blank"
@@ -1099,151 +1099,148 @@ export default function LandlordMessagesView({
                                       m.fileUrl,
                                     )
                                   }
-                                  className={`flex items-center gap-2.5 rounded-xl p-2.5 transition-colors ${
-                                    isMe
-                                      ? "bg-purple-700/70 text-white hover:bg-purple-700"
-                                      : "bg-zinc-200/80 text-zinc-900 hover:bg-zinc-200 dark:bg-zinc-700/60 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                                  }`}
+                                  className="inline-flex items-center gap-1.5 text-[0.8rem] font-bold hover:underline"
                                 >
-                                  <FileText className="h-6 w-6 shrink-0 text-red-400" />
-                                  <div className="min-w-0 flex-1 truncate text-left">
-                                    <p className="truncate text-xs font-semibold">
-                                      {m.fileName || "Document"}
-                                    </p>
-                                    <p className="text-[10px] opacity-75">
-                                      {getAttachmentLabel(m.fileName)}
-                                    </p>
-                                  </div>
-                                  <Download className="h-4 w-4 shrink-0 opacity-75" />
+                                  <Download
+                                    className="size-4 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">
+                                    {m.fileName ||
+                                      getAttachmentLabel(m.fileName)}
+                                  </span>
                                 </a>
+                              )
+                            ) : m.storagePath ? (
+                              <div className="flex items-center gap-1.5 text-xs italic">
+                                <Paperclip className="size-3.5 shrink-0" />
+                                <span className="truncate">
+                                  {m.fileName || "Attachment"}
+                                </span>
                               </div>
-                            )
-                          ) : m.storagePath ? (
-                            <div
-                              className={`flex items-center gap-2 text-xs italic ${
-                                m.content ? "mb-2" : ""
-                              }`}
-                            >
-                              <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">
-                                {m.fileName || "Attachment"}
-                              </span>
-                            </div>
-                          ) : null}
+                            ) : null}
 
-                          {m.content && <div>{m.content}</div>}
-                        </div>
+                            {m.content && (
+                              <p className="text-[0.87rem] leading-[1.5] whitespace-pre-wrap">
+                                {m.content}
+                              </p>
+                            )}
 
-                        {/* Timestamp & Delivery State */}
-                        <div className="mt-1 flex items-center gap-1.5 px-1 text-[10px] text-zinc-400">
-                          <span suppressHydrationWarning>
-                            {formatMessageTime(m.createdAt)}
-                          </span>
-                          {isMe && !m.failed && (
-                            <CheckCheck
-                              className={`h-3 w-3 ${
-                                m.readAt
-                                  ? "text-purple-600 dark:text-purple-400"
-                                  : "text-zinc-400"
-                              }`}
-                            />
-                          )}
-                          {m.failed && (
-                            <div className="flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
-                              <span>Not sent</span>
-                              <button
-                                type="button"
-                                onClick={() => handleRetryMessage(m)}
-                                className="inline-flex items-center gap-0.5 hover:underline"
+                            {m.failed ? (
+                              <div className="text-danger flex items-center justify-between gap-2 text-[0.74rem]">
+                                <span>Couldn&apos;t send</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRetryMessage(m)}
+                                  className="border-divider bg-surface text-foreground hover:bg-subtle inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-bold"
+                                >
+                                  <RotateCcw
+                                    className="size-3"
+                                    aria-hidden="true"
+                                  />
+                                  Retry
+                                </button>
+                              </div>
+                            ) : (
+                              <time
+                                suppressHydrationWarning
+                                className="text-muted-foreground inline-flex items-center gap-1 justify-self-end text-[0.67rem]"
                               >
-                                <RotateCcw className="h-2.5 w-2.5" />
-                                Retry
-                              </button>
-                            </div>
+                                {formatMessageTime(m.createdAt)}
+                                {isMe && (
+                                  <CheckCheck
+                                    className={`size-3 ${
+                                      m.readAt
+                                        ? "text-accent-foreground"
+                                        : "text-muted-foreground"
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </time>
+                            )}
+                          </article>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Inline Conversation Details Drawer */}
+                {isInfoOpen && (
+                  <aside
+                    aria-label="Conversation information"
+                    className="border-divider row-start-1 min-h-0 min-w-0 overflow-y-auto border-b px-3.5 py-4 xl:row-start-auto xl:border-b-0 xl:border-l"
+                  >
+                    {activeConv.listing && (
+                      <>
+                        <h3 className="mb-2 text-[0.86rem] font-bold">
+                          Listing
+                        </h3>
+                        <p className="text-[0.78rem] font-semibold wrap-anywhere">
+                          {activeConv.listing.title}
+                        </p>
+                        {activeConv.listing.address && (
+                          <p className="text-muted-foreground mt-0.5 text-xs">
+                            {activeConv.listing.address}
+                          </p>
+                        )}
+                        <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+                          ₱
+                          {activeConv.listing.monthlyRent.toLocaleString(
+                            "en-PH",
                           )}
-                        </div>
-                      </div>
-                    );
-                  })
+                          /month
+                        </p>
+                        <Link
+                          href={`/dashboard/landlord/listings/${activeConv.listing.id}`}
+                          className={secondaryBtnClass + " mt-2.5 w-full"}
+                        >
+                          View listing
+                        </Link>
+                        <hr className="border-divider my-3.5" />
+                      </>
+                    )}
+
+                    <h3 className="mb-2 text-[0.86rem] font-bold">
+                      Conversation
+                    </h3>
+                    <div className="grid gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePin(activeConv.id)}
+                        className={secondaryBtnClass + " w-full"}
+                      >
+                        <Pin className="size-4 shrink-0" aria-hidden="true" />
+                        {pinnedConvIds.includes(activeConv.id)
+                          ? "Unpin conversation"
+                          : "Pin conversation"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClick(activeConv)}
+                        className={secondaryBtnClass + " text-danger w-full"}
+                      >
+                        <Trash2
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        Delete chat
+                      </button>
+                    </div>
+                  </aside>
                 )}
               </div>
 
-              {/* Right Info Drawer */}
-              {isInfoOpen && (
-                <div className="absolute inset-0 z-10 w-full space-y-4 overflow-y-auto bg-white p-4 xl:static xl:z-auto xl:w-72 xl:shrink-0 xl:border-l xl:border-zinc-200 dark:bg-zinc-900 xl:dark:border-zinc-800">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2 dark:border-zinc-800">
-                    <h4 className="text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-zinc-100">
-                      Details
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => setIsInfoOpen(false)}
-                      className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <div className="text-center">
-                    <div className="bg-primary text-primary-foreground mx-auto flex h-14 w-14 items-center justify-center rounded-full text-base font-bold shadow-xs">
-                      {getAvatarInitials(activeConv.otherParty.name)}
-                    </div>
-                    <h5 className="mt-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                      {activeConv.otherParty.name}
-                    </h5>
-                    <p className="text-xs text-zinc-400">Renter</p>
-                  </div>
-
-                  {activeConv.listing && (
-                    <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800 dark:bg-zinc-800/40">
-                      <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-                        Listing Info
-                      </p>
-                      <h6 className="mt-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {activeConv.listing.title}
-                      </h6>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {activeConv.listing.address}
-                      </p>
-                      <p className="mt-1 text-xs font-bold text-purple-600 dark:text-purple-400">
-                        ₱{activeConv.listing.monthlyRent.toLocaleString()}/month
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="space-y-1 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePin(activeConv.id)}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                    >
-                      <Pin className="h-4 w-4" />
-                      {pinnedConvIds.includes(activeConv.id)
-                        ? "Unpin Conversation"
-                        : "Pin to Top"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteClick(activeConv)}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Delete Chat
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Input Form */}
-            <div className="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800">
-              {/* Attachment Preview */}
-              {selectedFile && (
-                <div className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-xs dark:border-purple-900/40 dark:bg-purple-950/20">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+              {/* Composer */}
+              <form
+                onSubmit={handleSendMessage}
+                className="border-divider grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 border-t px-3 py-3 sm:px-4.5"
+              >
+                {selectedFile && (
+                  <div className="text-muted-foreground col-span-3 flex items-center gap-2 text-[0.79rem] wrap-anywhere">
                     {filePreviewUrl ? (
-                      <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-purple-200 dark:border-purple-800">
+                      <div className="border-divider relative size-8 shrink-0 overflow-hidden rounded-md border">
                         <Image
                           src={filePreviewUrl}
                           alt="Preview"
@@ -1253,122 +1250,115 @@ export default function LandlordMessagesView({
                         />
                       </div>
                     ) : (
-                      <FileText className="h-5 w-5 shrink-0 text-red-500" />
+                      <FileText className="size-4 shrink-0" />
                     )}
-                    <div className="min-w-0 flex-1 truncate">
-                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                        {selectedFile.name}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                      </p>
-                    </div>
+                    <span className="text-foreground truncate font-semibold">
+                      {selectedFile.name}
+                    </span>
+                    <span className="shrink-0 text-xs">
+                      ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRemoveFile}
+                      className="text-foreground ml-auto cursor-pointer underline"
+                    >
+                      Remove attachment
+                    </button>
                   </div>
+                )}
+
+                <div>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileSelect}
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                  />
                   <button
                     type="button"
-                    onClick={handleRemoveFile}
-                    className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
-                    title="Remove attachment"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isSending}
+                    aria-label="Attach file"
+                    title="Attach a JPEG, PNG, WebP, or PDF up to 10 MB"
+                    className={iconBtnClass + " disabled:opacity-40"}
                   >
-                    <X className="h-4 w-4" />
+                    <Paperclip className="size-4" aria-hidden="true" />
                   </button>
                 </div>
-              )}
-              {fileError && (
-                <div className="mb-2 text-xs text-rose-600 dark:text-rose-400">
-                  {fileError}
-                </div>
-              )}
-              <form
-                onSubmit={handleSendMessage}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileSelect}
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isSending}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                  title="Attach photo or PDF document"
-                >
-                  <Paperclip className="h-4 w-4" />
-                </button>
+
                 <input
                   type="text"
+                  aria-label="Message"
+                  maxLength={2000}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder={
                     selectedFile
-                      ? "Add a caption (optional)..."
-                      : "Type your message..."
+                      ? "Add a caption (optional)…"
+                      : "Write a message…"
                   }
                   disabled={isSending}
-                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="border-divider bg-subtle text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-[42px] min-w-0 rounded-lg border px-3 py-2 text-sm focus-visible:outline-2 pointer-coarse:text-base"
                 />
+
                 <button
                   type="submit"
                   disabled={(!inputText.trim() && !selectedFile) || isSending}
-                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
+                  className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:cursor-default disabled:opacity-55 pointer-coarse:min-h-11"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="size-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Send</span>
                 </button>
+
+                {fileError && (
+                  <p
+                    role="status"
+                    className="text-danger col-span-2 col-start-2 text-[0.78rem]"
+                  >
+                    {fileError}
+                  </p>
+                )}
               </form>
-            </div>
-          </div>
-        ) : (
-          /* Empty State */
-          <div className="m-auto p-8 text-center">
-            {loadError ? (
-              <div
-                role="alert"
-                className="mx-auto max-w-sm rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
-              >
-                <AlertCircle className="mx-auto mb-2 h-6 w-6 text-rose-600 dark:text-rose-400" />
-                <p className="font-semibold">
-                  Couldn&apos;t load conversations
-                </p>
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-                  Please refresh the page to try again.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
-                  <Building className="h-7 w-7" />
+            </>
+          ) : (
+            <div className="text-muted-foreground grid min-h-[310px] place-items-center p-6 text-center">
+              {loadError ? (
+                <div
+                  role="alert"
+                  className="bg-danger-bg text-danger max-w-sm rounded-lg p-4 text-sm"
+                >
+                  <p className="font-bold">Couldn&apos;t load conversations</p>
+                  <p className="mt-1 text-xs opacity-90">
+                    Please refresh the page to try again.
+                  </p>
                 </div>
-                <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  Select a Conversation
-                </h3>
-                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                  Choose a chat from the left to view messages.
+              ) : (
+                <p className="text-sm">
+                  Choose a conversation to view its messages.
                 </p>
-              </>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* ── Context Menu ────────────────────────────────────────────── */}
       {contextMenu && (
         <div
           style={{ top: contextMenu.y, left: contextMenu.x }}
-          className="fixed z-50 w-44 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface text-foreground fixed z-50 w-44 rounded-lg border p-1 shadow-xl"
         >
           <button
             type="button"
             onClick={() => handleTogglePin(contextMenu.convId)}
-            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="hover:bg-subtle flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-xs font-semibold"
           >
-            <Pin className="h-3.5 w-3.5" />
+            <Pin className="size-3.5" aria-hidden="true" />
             {pinnedConvIds.includes(contextMenu.convId)
-              ? "Unpin"
-              : "Pin to top"}
+              ? "Unpin conversation"
+              : "Pin conversation"}
           </button>
           <button
             type="button"
@@ -1378,9 +1368,9 @@ export default function LandlordMessagesView({
               );
               if (conv) handleDeleteClick(conv);
             }}
-            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            className="text-danger hover:bg-subtle flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-xs font-semibold"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="size-3.5" aria-hidden="true" />
             Delete chat
           </button>
         </div>
@@ -1388,41 +1378,42 @@ export default function LandlordMessagesView({
 
       {/* ── Delete Confirmation Modal ─────────────────────────────────── */}
       {deleteModalConv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
-              Delete Chat
-            </h3>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Are you sure you want to delete this chat with{" "}
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ld-inbox-delete-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        >
+          <div className="border-divider bg-surface text-foreground w-full max-w-[420px] rounded-xl border p-6 shadow-2xl">
+            <h2 id="ld-inbox-delete-title" className="text-lg font-bold">
+              Delete chat
+            </h2>
+            <p className="text-muted-foreground mt-2 text-sm">
+              Remove the conversation with{" "}
+              <strong className="text-foreground">
                 {deleteModalConv.otherParty.name}
-              </span>
-              ? This will remove the conversation from your inbox on this
-              browser.
+              </strong>{" "}
+              from your inbox on this browser?
             </p>
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteModalConv(null)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                className={secondaryBtnClass}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
+                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border px-4 text-[0.82rem] font-bold transition-colors focus-visible:outline-2"
               >
-                Delete
+                Delete chat
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

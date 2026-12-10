@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Trash2, AlertTriangle, Loader2 } from "lucide-react";
+import { Trash2, AlertTriangle, Loader2, X } from "lucide-react";
 import { deleteListingAction } from "@/app/dashboard/landlord/listings/actions";
 
 interface DeleteListingModalProps {
@@ -46,43 +46,43 @@ export default function DeleteListingModal({
   };
 
   return createPortal(
-    <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm duration-200">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900">
-        {/* Warning Header Icon */}
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-          <Trash2 className="h-7 w-7" />
-        </div>
-
-        {/* Modal Title & Message */}
-        <div className="mt-5 text-center">
-          <h3 className="text-lg font-extrabold text-zinc-900 sm:text-xl dark:text-zinc-50">
-            Delete Listing?
-          </h3>
-          <p className="mt-2 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            Are you sure you want to delete{" "}
-            <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-              &quot;{listingTitle}&quot;
-            </span>
-            ? This action cannot be undone and will permanently remove the
-            property from Abangers.
-          </p>
-        </div>
-
-        {/* Server Error Alert */}
-        {error && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Modal Action Buttons */}
-        <div className="mt-7 flex items-center gap-3">
+    <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 duration-200">
+      <div className="border-divider bg-surface text-foreground w-full max-w-[480px] rounded-[13px] border p-5 shadow-2xl">
+        <header className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-lg font-bold">Delete listing?</h3>
           <button
             type="button"
             onClick={onClose}
             disabled={deleting}
-            className="inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white py-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+            aria-label="Close dialog"
+            className="border-divider hover:bg-subtle focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 disabled:opacity-50"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        <p className="font-bold">{listingTitle}</p>
+        <p className="text-muted-foreground mt-1.5 text-sm">
+          This action cannot be undone and will permanently remove the property
+          from Abangers.
+        </p>
+
+        {error && (
+          <div
+            role="alert"
+            className="bg-danger-bg text-danger mt-3 flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium"
+          >
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50"
           >
             Cancel
           </button>
@@ -90,17 +90,17 @@ export default function DeleteListingModal({
             type="button"
             onClick={handleDelete}
             disabled={deleting}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 text-xs font-bold text-white shadow-md transition-colors hover:bg-rose-700 active:bg-rose-800 disabled:opacity-50 dark:bg-rose-600 dark:hover:bg-rose-700"
+            className="border-divider bg-danger-bg text-danger focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-opacity hover:opacity-90 focus-visible:outline-2 disabled:opacity-50"
           >
             {deleting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Deleting...
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Deleting…
               </>
             ) : (
               <>
-                <Trash2 className="h-4 w-4" />
-                Delete Listing
+                <Trash2 className="size-4" aria-hidden="true" />
+                Delete listing
               </>
             )}
           </button>

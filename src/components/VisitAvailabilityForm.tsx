@@ -3,15 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Info,
-  Loader2,
-  RotateCcw,
-  Save,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Loader2, X } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import {
   Select,
@@ -34,6 +26,7 @@ interface VisitAvailabilityFormProps {
   initialAvailability: LandlordVisitAvailability | null;
   loadError?: boolean;
   onDirtyChange?: (isDirty: boolean) => void;
+  onClose?: () => void;
 }
 
 const FULL_DAY_NAMES: Record<number, string> = {
@@ -64,6 +57,7 @@ export function VisitAvailabilityForm({
   initialAvailability,
   loadError = false,
   onDirtyChange,
+  onClose,
 }: VisitAvailabilityFormProps) {
   const router = useRouter();
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -229,372 +223,253 @@ export function VisitAvailabilityForm({
     }
   };
 
+  const secondaryBtn =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
+  const primaryBtn =
+    "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:min-h-11";
+
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="border-divider bg-surface rounded-xl border p-4 sm:p-5"
+    <section
+      aria-labelledby="visit-hours-title"
+      className="border-divider bg-surface grid gap-4 rounded-xl border p-5"
     >
-      <header className="border-divider border-b pb-3">
-        <h2 className="font-bold">Visiting days and hours</h2>
-        <p className="text-muted-foreground text-sm">
-          Set recurring one-hour visits in Philippine time.
-        </p>
-      </header>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2
+            id="visit-hours-title"
+            className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]"
+          >
+            Visiting days and hours
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Set recurring one-hour visits in Philippine time.
+          </p>
+        </div>
+        {onClose && (
+          <button type="button" onClick={onClose} className={secondaryBtn}>
+            <X className="size-4" aria-hidden="true" />
+            Close
+          </button>
+        )}
+      </div>
 
       {loadError ? (
         <div
           role="alert"
-          className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="bg-danger-bg text-danger flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-semibold">
-              Couldn&apos;t load your visiting hours
-            </p>
-            <p className="mt-0.5 text-rose-700 dark:text-rose-300">
+            <p className="font-bold">Couldn&apos;t load your visiting hours</p>
+            <p className="mt-0.5 text-xs opacity-90">
               Please refresh the page to try again before making changes.
             </p>
           </div>
         </div>
       ) : (
-        <>
+        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-3.5">
           {!hasSavedSchedule && !saveSuccess && (
-            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-semibold">No visiting hours set yet</p>
-                <p className="mt-0.5 text-amber-700 dark:text-amber-300">
-                  Renters can&apos;t request a visit until you select your
-                  available days, set your hours, and save.
-                </p>
-              </div>
+            <div className="bg-warn-bg text-warn flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-xs">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p>
+                <strong className="font-bold">
+                  No visiting hours set yet.
+                </strong>{" "}
+                Renters can&apos;t request a visit until you select your
+                available days, set your hours, and save.
+              </p>
             </div>
           )}
 
           {saveError && (
             <div
               role="alert"
-              className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+              className="bg-danger-bg text-danger flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-xs font-medium"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <p className="font-medium">{saveError}</p>
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <p>{saveError}</p>
             </div>
           )}
 
           {saveSuccess && (
             <div
               role="status"
-              className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-200"
+              className="bg-good-bg text-good flex items-start gap-2.5 rounded-lg px-3.5 py-2.5 text-xs font-medium"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <p className="font-medium">{saveSuccess}</p>
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <p>{saveSuccess}</p>
             </div>
           )}
 
-          <div className="mt-6 space-y-6">
-            {/* SECTION 1: Available Days (Full Width on Top) */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                    1. Select Available Days
-                  </h3>
-                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    Which days of the week are you open to host renter visits?
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPreset("weekdays")}
-                    className="font-semibold text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400"
-                  >
-                    Mon–Fri
-                  </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setPreset("all")}
-                    className="font-semibold text-purple-600 hover:text-purple-700 hover:underline dark:text-purple-400"
-                  >
-                    All 7 Days
-                  </button>
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setPreset("clear")}
-                    className="font-semibold text-zinc-500 hover:text-zinc-700 hover:underline dark:text-zinc-400"
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-
-              {/* Day Cards Grid: 7 days across on desktop, 4 on sm, 2 on mobile */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-                {WEEKDAY_OPTIONS.map(({ day }) => {
-                  const checked = selectedDays.includes(day);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={checked}
-                      disabled={isSubmitting}
-                      onClick={() => toggleDay(day)}
-                      className={`group relative flex flex-col justify-between gap-2 rounded-2xl border-2 p-3 text-left transition-all ${
-                        checked
-                          ? "bg-primary text-primary-foreground border-purple-600 shadow-sm dark:border-purple-500"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/40 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300 dark:hover:border-zinc-700"
-                      }`}
-                    >
-                      <span className="text-xs font-bold tracking-tight">
-                        {FULL_DAY_NAMES[day]}
-                      </span>
-
-                      <span
-                        className={`text-[10px] font-semibold transition-colors ${
-                          checked
-                            ? "text-purple-100"
-                            : "text-zinc-400 dark:text-zinc-500"
-                        }`}
-                      >
-                        {checked ? "Available" : "Closed"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {errors.available_days?.message && (
-                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {errors.available_days.message}
-                </p>
-              )}
-            </div>
-
-            {/* SECTION 2: Visiting Hours (Below Days) */}
-            <div className="space-y-3 border-t border-zinc-100 pt-5 dark:border-zinc-800">
-              <div>
-                <h3 className="text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                  2. Daily Visiting Hours Window
-                </h3>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                  Choose your earliest start and latest end times (60-minute
-                  whole-hour slots).
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="start_time"
-                    className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                  >
-                    Earliest Start Time
-                  </label>
-                  <Select
-                    value={startTime}
-                    disabled={isSubmitting}
-                    onValueChange={(val) => {
-                      setSaveError(null);
-                      setSaveSuccess(null);
-                      setValue("start_time", val, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      });
-                      void trigger("end_time");
-                    }}
-                  >
-                    <SelectTrigger
-                      id="start_time"
-                      aria-invalid={Boolean(errors.start_time)}
-                      className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm font-medium text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100 ${
-                        errors.start_time
-                          ? "border-rose-400 focus:ring-rose-500/20"
-                          : "border-zinc-200 focus:ring-purple-500/20 dark:border-zinc-800"
-                      }`}
-                    >
-                      <SelectValue placeholder="Select start time" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60 rounded-xl">
-                      {WHOLE_HOUR_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.start_time?.message && (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {errors.start_time.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="end_time"
-                    className="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300"
-                  >
-                    Latest End Time
-                  </label>
-                  <Select
-                    value={endTime}
-                    disabled={isSubmitting}
-                    onValueChange={(val) => {
-                      setSaveError(null);
-                      setSaveSuccess(null);
-                      setValue("end_time", val, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      });
-                      void trigger("end_time");
-                    }}
-                  >
-                    <SelectTrigger
-                      id="end_time"
-                      aria-invalid={Boolean(errors.end_time)}
-                      className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm font-medium text-zinc-900 shadow-2xs dark:bg-zinc-900 dark:text-zinc-100 ${
-                        errors.end_time
-                          ? "border-rose-400 focus:ring-rose-500/20"
-                          : "border-zinc-200 focus:ring-purple-500/20 dark:border-zinc-800"
-                      }`}
-                    >
-                      <SelectValue placeholder="Select end time" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60 rounded-xl">
-                      {WHOLE_HOUR_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.end_time?.message && (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                      {errors.end_time.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Calculated Window Banner */}
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs transition-colors ${
-                  calculatedHours > 0
-                    ? "border-purple-100 bg-purple-50/50 text-purple-900 dark:border-purple-900/40 dark:bg-purple-950/30 dark:text-purple-200"
-                    : "border-rose-200 bg-rose-50/90 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  {calculatedHours > 0 ? (
-                    <Clock className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
-                  ) : (
-                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  )}
-                  <span>
-                    Calculated Window:{" "}
-                    <strong
-                      className={
-                        calculatedHours > 0
-                          ? "text-purple-950 dark:text-purple-100"
-                          : "font-bold text-rose-700 dark:text-rose-300"
-                      }
-                    >
-                      {calculatedHours > 0
-                        ? `${calculatedHours} hour${calculatedHours > 1 ? "s" : ""}`
-                        : "Invalid window"}
-                    </strong>{" "}
-                    <span
-                      className={
-                        calculatedHours > 0
-                          ? "text-purple-700 dark:text-purple-300"
-                          : "text-rose-600 dark:text-rose-300"
-                      }
-                    >
-                      {calculatedHours > 0
-                        ? `(${calculatedHours} bookable 1-hour slots per day)`
-                        : "(End time must be after start time)"}
-                    </span>
-                  </span>
-                </span>
-                <span
-                  className={`text-[11px] ${
-                    calculatedHours > 0
-                      ? "text-zinc-500 dark:text-zinc-400"
-                      : "font-medium text-rose-600 dark:text-rose-400"
-                  }`}
-                >
-                  Whole hours only
-                </span>
-              </div>
-            </div>
-
-            {/* SECTION 3: Live Renter Summary Preview */}
-            <div className="rounded-2xl border border-zinc-100 bg-zinc-50/80 p-4 dark:border-zinc-800/80 dark:bg-zinc-800/40">
-              <span className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-                What Renters Will See When Booking
-              </span>
-              <div className="mt-2 flex flex-col justify-between gap-2 text-xs sm:flex-row sm:items-center">
-                <div>
-                  <span
-                    className={`font-bold ${
-                      selectedDays.length === 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-zinc-800 dark:text-zinc-200"
-                    }`}
-                  >
-                    {previewDaysText}
-                  </span>
-                  <span className="mx-1.5 text-zinc-400">•</span>
-                  <span className="text-zinc-600 dark:text-zinc-300">
-                    {format12hLabel(startTime)} – {format12hLabel(endTime)}
-                  </span>
-                </div>
-                {selectedDays.length > 0 && calculatedHours > 0 && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Ready to receive visits
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Action Bar */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Changes take effect immediately for upcoming renter slot pickers.
-            </p>
-            <div className="flex items-center gap-2">
+          <div className="grid gap-2.5">
+            <strong className="text-sm font-bold">Available days</strong>
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={isSubmitting || !isActuallyDirty}
-                onClick={handleReset}
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                onClick={() => setPreset("weekdays")}
+                className={secondaryBtn}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Reset</span>
+                Weekdays
               </button>
-
               <button
-                type="submit"
-                disabled={isSubmitting}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 items-center gap-2 rounded-xl px-6 text-xs font-semibold shadow-xs transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                onClick={() => setPreset("all")}
+                className={secondaryBtn}
               >
-                {isSubmitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                <span>
-                  {isSubmitting ? "Saving..." : "Save Visiting Hours"}
-                </span>
+                Every day
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreset("clear")}
+                className={secondaryBtn}
+              >
+                Clear days
               </button>
             </div>
+
+            <div className="flex flex-wrap gap-2">
+              {WEEKDAY_OPTIONS.map(({ day, label }) => {
+                const checked = selectedDays.includes(day);
+                return (
+                  <label
+                    key={day}
+                    className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-[7px] border px-3 py-1.5 text-[0.82rem] font-semibold transition-colors ${
+                      checked
+                        ? "border-ring bg-accent/40 text-foreground"
+                        : "border-divider bg-surface text-foreground hover:bg-subtle"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={isSubmitting}
+                      onChange={() => toggleDay(day)}
+                      aria-label={FULL_DAY_NAMES[day]}
+                      className="size-4 accent-purple-700 dark:accent-purple-400"
+                    />
+                    <span>{label}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {errors.available_days?.message && (
+              <p role="alert" className="text-danger text-xs font-medium">
+                {errors.available_days.message}
+              </p>
+            )}
           </div>
-        </>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="grid gap-1.5">
+              <label htmlFor="start_time" className="text-sm font-bold">
+                Start time
+              </label>
+              <Select
+                value={startTime}
+                disabled={isSubmitting}
+                onValueChange={(val) => {
+                  setSaveError(null);
+                  setSaveSuccess(null);
+                  setValue("start_time", val, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                  void trigger("end_time");
+                }}
+              >
+                <SelectTrigger
+                  id="start_time"
+                  aria-invalid={Boolean(errors.start_time)}
+                  className="bg-surface min-h-[42px] min-w-[140px]"
+                >
+                  <SelectValue placeholder="Select start time" />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {WHOLE_HOUR_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-1.5">
+              <label htmlFor="end_time" className="text-sm font-bold">
+                End time
+              </label>
+              <Select
+                value={endTime}
+                disabled={isSubmitting}
+                onValueChange={(val) => {
+                  setSaveError(null);
+                  setSaveSuccess(null);
+                  setValue("end_time", val, {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                  void trigger("end_time");
+                }}
+              >
+                <SelectTrigger
+                  id="end_time"
+                  aria-invalid={Boolean(errors.end_time)}
+                  className="bg-surface min-h-[42px] min-w-[140px]"
+                >
+                  <SelectValue placeholder="Select end time" />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {WHOLE_HOUR_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <span className="text-muted-foreground pb-2.5 text-xs tabular-nums">
+              {calculatedHours > 0
+                ? `${calculatedHours} bookable ${calculatedHours === 1 ? "slot" : "slots"} per day · ${previewDaysText} (${format12hLabel(startTime)}–${format12hLabel(endTime)})`
+                : "End time must be after start time."}
+            </span>
+          </div>
+
+          {(errors.start_time?.message || errors.end_time?.message) && (
+            <p role="alert" className="text-danger text-xs font-medium">
+              {errors.start_time?.message || errors.end_time?.message}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={isSubmitting || !isActuallyDirty}
+              onClick={handleReset}
+              className={secondaryBtn}
+            >
+              Reset
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={primaryBtn}
+            >
+              {isSubmitting && (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              )}
+              <span>{isSubmitting ? "Saving…" : "Save availability"}</span>
+            </button>
+          </div>
+        </form>
       )}
-    </form>
+    </section>
   );
 }

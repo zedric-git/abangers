@@ -131,8 +131,12 @@ export default function LandlordListingRow({
         ₱{Number(listing.monthly_rent).toLocaleString("en-PH")}
       </td>
       <td role="cell" data-label="Rooms" className="tabular-nums">
-        {listing.available_rooms}
-        {listing.total_rooms ? " / " + listing.total_rooms : ""}
+        <strong className="font-bold">{listing.available_rooms}</strong>
+        {listing.total_rooms ? (
+          <span className="text-muted-foreground mt-0.5 block text-[0.71rem] whitespace-nowrap">
+            of {listing.total_rooms}
+          </span>
+        ) : null}
       </td>
       <td role="cell" data-label="Inquiries" className="tabular-nums">
         {isDraft || isArchived ? "–" : (inquiriesCount ?? "–")}
@@ -142,7 +146,13 @@ export default function LandlordListingRow({
       </td>
       <td role="cell" data-label="Status" className="status-cell">
         {isDraft || isArchived ? (
-          <span className="bg-accent text-accent-foreground inline-flex rounded px-2 py-1 text-xs font-bold">
+          <span
+            className={
+              isDraft
+                ? "bg-accent text-accent-foreground inline-flex rounded-[5px] px-2 py-0.5 text-[0.72rem] font-bold"
+                : "bg-subtle text-muted-foreground inline-flex rounded-[5px] px-2 py-0.5 text-[0.72rem] font-bold"
+            }
+          >
             {isDraft ? "Draft" : "Archived"}
           </span>
         ) : (
@@ -209,9 +219,9 @@ export default function LandlordListingRow({
                   setMenuOpen(false);
                   setDeleteOpen(true);
                 }}
-                className="listing-menu-option text-rose-700 dark:text-rose-300"
+                className="listing-menu-option text-danger"
               >
-                <Trash2 aria-hidden="true" className="size-4" /> Delete
+                <Trash2 aria-hidden="true" className="size-4" /> Delete listing
               </button>
             </Popover.Content>
           </Popover.Portal>

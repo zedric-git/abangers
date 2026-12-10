@@ -5,19 +5,14 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Loader2,
   Mail,
   Phone,
   Search,
-  Settings,
-  UserX,
   X,
-  XCircle,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -52,14 +47,29 @@ import type { LandlordVisitRequest } from "@/types/visit-request";
 import { VisitAvailabilityForm } from "./VisitAvailabilityForm";
 
 const VISIT_TABS = [
-  { value: "all", label: "All Requests" },
+  { value: "all", label: "All requests" },
   { value: "pending", label: "Pending" },
   { value: "confirmed", label: "Confirmed" },
   { value: "completed", label: "Completed" },
-  { value: "no_show", label: "No-Show" },
+  { value: "no_show", label: "No-show" },
   { value: "declined", label: "Declined" },
   { value: "cancelled", label: "Cancelled" },
 ] as const;
+
+const STATUS_BADGE: Record<
+  LandlordVisitRequest["status"],
+  { label: string; className: string }
+> = {
+  pending: { label: "Pending", className: "bg-warn-bg text-warn" },
+  confirmed: { label: "Confirmed", className: "bg-good-bg text-good" },
+  completed: { label: "Completed", className: "bg-good-bg text-good" },
+  no_show: { label: "No-show", className: "bg-subtle text-muted-foreground" },
+  declined: { label: "Declined", className: "bg-warn-bg text-warn" },
+  cancelled: {
+    label: "Cancelled",
+    className: "bg-subtle text-muted-foreground",
+  },
+};
 
 type VisitTab = (typeof VISIT_TABS)[number]["value"];
 
@@ -73,15 +83,6 @@ interface LandlordVisitRequestsViewProps {
   availabilityLoadError?: boolean;
 }
 
-const AVATAR_COLORS = [
-  "bg-purple-600",
-  "bg-blue-600",
-  "bg-emerald-600",
-  "bg-indigo-600",
-  "bg-pink-600",
-  "bg-teal-600",
-];
-
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "R";
@@ -89,10 +90,14 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function getAvatarColor(id: string): string {
-  let sum = 0;
-  for (let i = 0; i < id.length; i++) sum += id.charCodeAt(i);
-  return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+function formatShortVisitDate(visitDate: string): string {
+  const parsed = new Date(`${visitDate}T00:00:00+08:00`);
+  if (Number.isNaN(parsed.getTime())) return visitDate;
+  return parsed.toLocaleDateString("en-PH", {
+    timeZone: "Asia/Manila",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 function formatVisitDate(visitDate: string): string {
@@ -357,624 +362,572 @@ export default function LandlordVisitRequestsView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   });
 
+  const secondaryBtn =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+  const primaryBtn =
+    "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+  const dialogContentClass =
+    "border-divider bg-surface text-foreground gap-0 rounded-[13px] border p-5 shadow-2xl";
+
+  const clearFilters = () => {
+    setActiveTab("all");
+    setSearchQuery("");
+    setPropertyFilter("all");
+  };
+
   return (
-    <div className="w-full space-y-6">
+    <div className="grid w-full min-w-0 gap-4">
       <h1 className="sr-only">Visit requests</h1>
-      <div className="flex items-center justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           onClick={handleAvailabilityToggle}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 shadow-2xs transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          className={secondaryBtn}
         >
-          {showAvailability ? (
-            <ArrowLeft className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          ) : (
-            <Settings className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          )}
-          <span>
-            {showAvailability ? "Back to requests" : "Manage availability"}
-          </span>
+          <CalendarDays className="size-4" aria-hidden="true" />
+          <span>Manage availability</span>
           {!showAvailability &&
             !initialAvailability &&
             !availabilityLoadError && (
-              <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>
+              <span className="bg-warn-bg text-warn ml-0.5 inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-bold">
                 Needs setup
               </span>
             )}
         </button>
       </div>
 
-      {showAvailability ? (
+      {showAvailability && (
         <VisitAvailabilityForm
           initialAvailability={initialAvailability}
           loadError={availabilityLoadError}
           onDirtyChange={setIsAvailabilityDirty}
+          onClose={handleAvailabilityToggle}
         />
-      ) : (
-        <>
-          {actionError && (
-            <div
-              role="alert"
-              className="sticky top-3 z-30 flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 shadow-md dark:border-rose-900/50 dark:bg-rose-950/90 dark:text-rose-200"
-            >
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>{actionError}</p>
-              </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="bg-danger-bg text-danger flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>{actionError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss error"
+            className="hover:bg-surface/40 cursor-pointer rounded-md p-1"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <section
+        aria-label="Visit requests"
+        className="border-divider bg-surface rounded-xl border"
+      >
+        <div
+          role="group"
+          aria-label="Filter visit requests by status"
+          className="flex flex-wrap items-center gap-1.5 px-4 pt-3.5"
+        >
+          {VISIT_TABS.map((tab) => {
+            const isActive = activeTab === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setActiveTab(tab.value)}
+                aria-pressed={isActive}
+                className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 pointer-coarse:min-h-11 ${
+                  isActive
+                    ? "border-brand bg-brand text-on-brand"
+                    : "border-divider bg-surface text-foreground hover:bg-subtle"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {!loadError && (
+                  <span className="text-[0.72rem] tabular-nums opacity-80">
+                    {tabCounts[tab.value]}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
+          <div className="border-divider bg-surface focus-within:outline-ring relative flex min-h-[42px] min-w-[min(100%,200px)] flex-1 items-center gap-2 rounded-lg border px-2.5 focus-within:outline-2 focus-within:outline-offset-2">
+            <Search
+              className="text-muted-foreground size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search visit requests"
+              placeholder="Search renter, property, or date"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent py-2 text-sm focus:outline-none pointer-coarse:text-base"
+            />
+            {searchQuery.length > 0 && (
               <button
                 type="button"
-                onClick={() => setActionError(null)}
-                aria-label="Dismiss error"
-                className="rounded-lg p-1 hover:bg-rose-100 dark:hover:bg-rose-900/40"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="text-muted-foreground hover:bg-subtle hover:text-foreground cursor-pointer rounded-md p-1"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="size-3.5" aria-hidden="true" />
               </button>
-            </div>
-          )}
-
-          <div className="border-divider bg-surface space-y-3 rounded-xl border p-2.5">
-            <div
-              role="group"
-              aria-label="Filter visit requests by status"
-              className="flex flex-wrap gap-1"
-            >
-              {VISIT_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setActiveTab(tab.value)}
-                  aria-pressed={activeTab === tab.value}
-                  className="workspace-filter-button"
-                >
-                  <span>{tab.label}</span>
-                  {!loadError && (
-                    <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
-                      {tabCounts[tab.value]}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="text"
-                  aria-label="Search visit requests"
-                  placeholder="Search by renter name, property, or date..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
-                />
-                {searchQuery.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <Select value={propertyFilter} onValueChange={setPropertyFilter}>
-                <SelectTrigger className="h-11! w-full shrink-0 rounded-xl border-zinc-200 bg-white px-3.5 text-xs font-medium text-zinc-700 shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 sm:w-[240px] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:focus-visible:ring-purple-400">
-                  <SelectValue placeholder="All Properties" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-zinc-200 bg-white text-xs font-medium text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
-                  <SelectItem
-                    value="all"
-                    className="rounded-lg text-xs focus:bg-purple-50 focus:text-purple-700 dark:focus:bg-purple-950/60 dark:focus:text-purple-300"
-                  >
-                    All Properties
-                  </SelectItem>
-                  {propertyOptions.map(([id, title]) => (
-                    <SelectItem
-                      key={id}
-                      value={id}
-                      className="rounded-lg text-xs focus:bg-purple-50 focus:text-purple-700 dark:focus:bg-purple-950/60 dark:focus:text-purple-300"
-                    >
-                      {title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            )}
           </div>
 
-          {/* Main Visit Requests List */}
-          <div className="space-y-4">
-            {loadError ? (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-                <div className="space-y-1">
-                  <p className="font-semibold">
-                    Couldn&apos;t load visit requests
-                  </p>
-                  <p className="text-xs text-rose-600 dark:text-rose-400">
-                    Please refresh the page to try again.
-                  </p>
-                </div>
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">
-                  <Clock className="h-6 w-6" />
-                </div>
-                <h3 className="mt-4 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  No visit requests found
-                </h3>
-                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                  {searchQuery
-                    ? "No appointments match your search criteria."
-                    : `There are currently no ${activeTab === "all" ? "" : activeTab} visit requests.`}
-                </p>
-              </div>
-            ) : (
-              <div className="border-divider bg-surface divide-divider divide-y overflow-hidden rounded-xl border">
-                <div
-                  aria-hidden="true"
-                  className="bg-subtle text-muted-foreground hidden grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)_minmax(0,1.35fr)] gap-3 px-4 py-2 text-xs font-semibold xl:grid"
-                >
-                  <span>Renter</span>
-                  <span>Property and schedule</span>
-                  <span>Actions</span>
-                </div>
-                {filtered.map((req) => {
-                  const allowMarkCompleted = canMarkCompleted(
-                    req.status,
-                    req.visitDate,
-                    req.startTime,
-                  );
-                  const noResponse = isUnansweredPassedVisit(
-                    req.status,
-                    req.visitDate,
-                    req.startTime,
-                  );
-                  const isSaving = savingId === req.id;
+          <Select value={propertyFilter} onValueChange={setPropertyFilter}>
+            <SelectTrigger className="bg-surface min-h-[42px] w-full shrink-0 sm:w-[220px]">
+              <SelectValue placeholder="All properties" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All properties</SelectItem>
+              {propertyOptions.map(([id, title]) => (
+                <SelectItem key={id} value={id}>
+                  {title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-                  return (
-                    <article
-                      key={req.id}
-                      className="grid gap-3 px-4 py-3 xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)_minmax(0,1.35fr)] xl:items-center"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="bg-accent text-accent-foreground grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold"
-                          aria-hidden="true"
-                        >
-                          {getInitials(req.renterName)}
-                        </span>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold wrap-anywhere">
-                            {req.renterName}
-                          </h3>
-                          {req.renterOccupation && (
-                            <p className="text-muted-foreground text-xs wrap-anywhere">
-                              {req.renterOccupation}
-                            </p>
-                          )}
+        {loadError ? (
+          <div
+            role="alert"
+            className="bg-danger-bg text-danger m-4 flex items-start gap-2.5 rounded-lg px-4 py-3.5 text-sm"
+          >
+            <AlertCircle
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-bold">Couldn&apos;t load visit requests</p>
+              <p className="mt-0.5 text-xs opacity-90">
+                Please refresh the page to try again.
+              </p>
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+            <h3 className="text-base font-bold">No visit requests</h3>
+            <p className="text-muted-foreground text-sm">
+              {searchQuery || propertyFilter !== "all" || activeTab !== "all"
+                ? "Try a different search or property."
+                : "Visit requests from renters will appear here."}
+            </p>
+            {(searchQuery ||
+              propertyFilter !== "all" ||
+              activeTab !== "all") && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className={secondaryBtn + " mt-2"}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div>
+            <div
+              aria-hidden="true"
+              className="border-divider bg-background text-muted-foreground hidden grid-cols-[minmax(0,1fr)_minmax(0,1.33fr)_minmax(90px,0.6fr)_292px] items-center gap-2.5 border-t px-4 py-2 text-xs font-bold lg:grid"
+            >
+              <span>Renter</span>
+              <span>Property and schedule</span>
+              <span>Status</span>
+              <span className="text-right">Actions</span>
+            </div>
+            <ul className="divide-divider border-divider divide-y border-t">
+              {filtered.map((req) => {
+                const allowMarkCompleted = canMarkCompleted(
+                  req.status,
+                  req.visitDate,
+                  req.startTime,
+                );
+                const noResponse = isUnansweredPassedVisit(
+                  req.status,
+                  req.visitDate,
+                  req.startTime,
+                );
+                const isSaving = savingId === req.id;
+                const badge = STATUS_BADGE[req.status];
+
+                return (
+                  <li
+                    key={req.id}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2.5 px-4 py-3.5 sm:grid-cols-[minmax(120px,0.75fr)_minmax(120px,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.33fr)_minmax(90px,0.6fr)_292px]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-xs font-bold"
+                        aria-hidden="true"
+                      >
+                        {getInitials(req.renterName)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold wrap-anywhere">
+                          {req.renterName}
                         </div>
+                        {req.renterOccupation && (
+                          <div className="text-muted-foreground text-xs wrap-anywhere">
+                            {req.renterOccupation}
+                          </div>
+                        )}
                       </div>
-                      <div className="min-w-0 text-sm">
-                        <p className="font-semibold wrap-anywhere">
-                          {req.listingTitle}
-                        </p>
-                        <p className="text-muted-foreground text-xs tabular-nums">
-                          {formatVisitDate(req.visitDate)} {"\u00b7"}{" "}
-                          {formatTime12h(req.startTime)} {"\u2013"}{" "}
-                          {formatTime12h(req.endTime)}
-                        </p>
-                        <p className="text-muted-foreground text-xs tabular-nums">
-                          {"\u20b1"}
-                          {req.monthlyRent.toLocaleString("en-PH")} / mo
-                        </p>
+                    </div>
+
+                    <div className="col-span-2 min-w-0 sm:col-span-1">
+                      <div className="text-sm font-bold wrap-anywhere">
+                        {req.listingTitle}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {req.status === "pending" && (
-                          <>
-                            {noResponse ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
-                                No response
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isSaving}
-                                onClick={() => setConfirmingRequest(req)}
-                                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-                              >
-                                {isSaving ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                )}
-                                Confirm Slot
-                              </button>
-                            )}
+                      <div className="text-muted-foreground text-xs tabular-nums">
+                        {formatShortVisitDate(req.visitDate)} ·{" "}
+                        {formatTime12h(req.startTime)}–
+                        {formatTime12h(req.endTime)}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`col-start-2 row-start-1 inline-flex w-max items-center rounded-[5px] px-2 py-0.5 text-[0.74rem] font-bold sm:col-start-auto sm:row-start-auto ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+
+                    <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-1 lg:justify-end">
+                      {req.status === "pending" && (
+                        <>
+                          {noResponse ? (
+                            <span className="text-muted-foreground text-xs">
+                              Visit time passed
+                            </span>
+                          ) : (
                             <button
                               type="button"
                               disabled={isSaving}
-                              onClick={() => {
-                                setDecliningRequest(req);
-                                setDeclineReason("");
-                                setDeclineError(null);
-                              }}
-                              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+                              onClick={() => setConfirmingRequest(req)}
+                              className={primaryBtn}
                             >
-                              <XCircle className="h-3.5 w-3.5 text-rose-500" />
-                              Decline
+                              {isSaving && (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              )}
+                              Confirm
                             </button>
-                          </>
-                        )}
+                          )}
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => {
+                              setDecliningRequest(req);
+                              setDeclineReason("");
+                              setDeclineError(null);
+                            }}
+                            className={secondaryBtn}
+                          >
+                            Decline
+                          </button>
+                        </>
+                      )}
 
-                        {req.status === "confirmed" && (
-                          <>
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-bold text-purple-600 dark:text-purple-400">
-                              Confirmed
-                            </span>
-                            {allowMarkCompleted ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={isSaving}
-                                  onClick={() => setCompletingRequest(req)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                  Mark Completed
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isSaving}
-                                  onClick={() => setNoShowRequest(req)}
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
-                                >
-                                  <UserX className="h-3.5 w-3.5 text-amber-600" />
-                                  Mark No-Show
-                                </button>
-                              </>
-                            ) : (
-                              <span
-                                title="Mark as Completed becomes available once the scheduled visit starts."
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-400"
-                              >
-                                Scheduled (Future)
-                              </span>
-                            )}
-                          </>
-                        )}
+                      {req.status === "confirmed" && allowMarkCompleted && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => setCompletingRequest(req)}
+                            className={primaryBtn}
+                          >
+                            Complete
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => setNoShowRequest(req)}
+                            className={secondaryBtn}
+                          >
+                            No-show
+                          </button>
+                        </>
+                      )}
 
-                        {req.status === "completed" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Completed
-                          </span>
-                        )}
-
-                        {req.status === "no_show" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
-                            <UserX className="h-3.5 w-3.5" />
-                            No-Show
-                          </span>
-                        )}
-
-                        {req.status === "declined" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400">
-                            <XCircle className="h-3.5 w-3.5" />
-                            Declined
-                          </span>
-                        )}
-
-                        {req.status === "cancelled" && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-                            <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                            Cancelled by Renter
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRequestId(req.id)}
-                          aria-label={"Details for " + req.renterName}
-                          className="border-divider bg-surface hover:bg-subtle focus-visible:outline-ring inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-3 text-xs font-semibold focus-visible:outline-2"
-                        >
-                          Details{" "}
-                          <ChevronRight
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRequestId(req.id)}
+                        aria-label={"Details for " + req.renterName}
+                        className={secondaryBtn}
+                      >
+                        Details
+                        <ChevronRight className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        </>
-      )}
+        )}
+      </section>
 
-      {/* Slide-Over Dossier Drawer */}
+      {/* Visit Details Dialog (matches prototype centered .app-dialog) */}
       {selectedRequest && (
-        <>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="visit-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3"
+        >
           <div
-            className="backdrop-blur-2xs fixed inset-0 z-40 bg-black/40 transition-opacity"
+            className="fixed inset-0"
             onClick={() => setSelectedRequestId(null)}
+            aria-hidden="true"
           />
+          <div className="border-divider bg-surface text-foreground relative z-10 max-h-[calc(100dvh-32px)] w-full max-w-[520px] overflow-y-auto rounded-[13px] border p-5 shadow-2xl">
+            <header className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="visit-detail-title" className="text-lg font-bold">
+                Visit details
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSelectedRequestId(null)}
+                aria-label="Close dialog"
+                className="border-divider hover:bg-subtle focus-visible:outline-ring grid size-9 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </header>
 
-          <aside
-            aria-label="Visit request details"
-            className="fixed top-0 right-0 z-50 flex h-full w-full max-w-md flex-col justify-between border-l border-zinc-200 bg-white shadow-2xl transition-transform duration-200 ease-in-out dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/50">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => navigateRenter(-1)}
-                  title="Previous Renter (←)"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-700 shadow-2xs hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="px-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                  {currentFilteredIndex + 1} of {filtered.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigateRenter(1)}
-                  title="Next Renter (→)"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-200 bg-white text-xs font-bold text-zinc-700 shadow-2xs hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-purple-700 uppercase dark:bg-purple-950/60 dark:text-purple-300">
-                  Visit Dossier
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRequestId(null)}
-                  title="Close (Esc)"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
-              <div className="flex items-start gap-3.5 rounded-2xl border border-purple-200/50 bg-purple-50/60 p-4 dark:border-purple-800/40 dark:bg-purple-950/40">
-                <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white shadow-xs ${getAvatarColor(selectedRequest.renterId)}`}
+            <div className="grid gap-3">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-xs font-bold"
+                  aria-hidden="true"
                 >
                   {getInitials(selectedRequest.renterName)}
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-                    {selectedRequest.renterName}
-                  </h3>
-                  {selectedRequest.renterOccupation && (
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                      {selectedRequest.renterOccupation}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {selectedRequest.renterPhone && (
-                      <a
-                        href={`tel:${selectedRequest.renterPhone}`}
-                        className="flex items-center gap-1 font-semibold text-zinc-800 hover:underline dark:text-zinc-200"
-                      >
-                        <Phone className="h-3 w-3 text-purple-600 dark:text-purple-400" />
-                        {selectedRequest.renterPhone}
-                      </a>
-                    )}
-                    {selectedRequest.renterEmail && (
-                      <a
-                        href={`mailto:${selectedRequest.renterEmail}`}
-                        className="flex items-center gap-1 hover:underline"
-                      >
-                        <Mail className="h-3 w-3 text-zinc-400" />
-                        {selectedRequest.renterEmail}
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1 rounded-xl bg-zinc-100/70 p-3 dark:bg-zinc-800/60">
-                  <span className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                    Scheduled Visit
-                  </span>
-                  <p className="text-xs font-bold text-purple-700 dark:text-purple-300">
-                    {formatVisitDate(selectedRequest.visitDate)}
-                  </p>
-                  <p className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-                    {formatTime12h(selectedRequest.startTime)} –{" "}
-                    {formatTime12h(selectedRequest.endTime)}
-                  </p>
-                </div>
-
-                <div className="space-y-1 rounded-xl bg-zinc-100/70 p-3 dark:bg-zinc-800/60">
-                  <span className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-                    Attendees
-                  </span>
-                  <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                    {selectedRequest.attendees}{" "}
-                    {selectedRequest.attendees > 1 ? "Persons" : "Person"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-                <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                  Target Property
                 </span>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                      {selectedRequest.listingTitle}
-                    </h4>
-                    <p className="text-[11px] text-zinc-400">
-                      {selectedRequest.listingAddress}
-                    </p>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold">
+                    {selectedRequest.renterName}
                   </div>
-                  <span className="text-sm font-bold text-purple-600 dark:text-purple-400">
-                    ₱{selectedRequest.monthlyRent.toLocaleString()}
-                    <span className="text-[11px] font-normal text-zinc-400">
-                      /mo
-                    </span>
-                  </span>
+                  {selectedRequest.renterOccupation && (
+                    <div className="text-muted-foreground text-xs">
+                      {selectedRequest.renterOccupation}
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {(selectedRequest.renterPhone || selectedRequest.renterEmail) && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedRequest.renterPhone && (
+                    <a
+                      href={`tel:${selectedRequest.renterPhone}`}
+                      className={secondaryBtn}
+                    >
+                      <Phone className="size-3.5" aria-hidden="true" />
+                      {selectedRequest.renterPhone}
+                    </a>
+                  )}
+                  {selectedRequest.renterEmail && (
+                    <a
+                      href={`mailto:${selectedRequest.renterEmail}`}
+                      className={secondaryBtn}
+                    >
+                      <Mail className="size-3.5" aria-hidden="true" />
+                      {selectedRequest.renterEmail}
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <dl className="grid grid-cols-2 gap-2.5">
+                <div className="border-divider rounded-[7px] border px-3 py-2.5">
+                  <dt className="text-muted-foreground text-xs">
+                    Visit schedule
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-bold tabular-nums">
+                    {formatVisitDate(selectedRequest.visitDate)}
+                    <br />
+                    {formatTime12h(selectedRequest.startTime)}–
+                    {formatTime12h(selectedRequest.endTime)}
+                  </dd>
+                </div>
+                <div className="border-divider rounded-[7px] border px-3 py-2.5">
+                  <dt className="text-muted-foreground text-xs">Attendees</dt>
+                  <dd className="mt-0.5 text-sm font-bold tabular-nums">
+                    {selectedRequest.attendees}{" "}
+                    {selectedRequest.attendees === 1 ? "person" : "people"}
+                  </dd>
+                </div>
+                <div className="border-divider rounded-[7px] border px-3 py-2.5">
+                  <dt className="text-muted-foreground text-xs">Property</dt>
+                  <dd className="mt-0.5 text-sm font-bold">
+                    {selectedRequest.listingTitle}
+                  </dd>
+                  {selectedRequest.listingAddress && (
+                    <span className="text-muted-foreground text-xs">
+                      {selectedRequest.listingAddress}
+                    </span>
+                  )}
+                </div>
+                <div className="border-divider rounded-[7px] border px-3 py-2.5">
+                  <dt className="text-muted-foreground text-xs">
+                    Monthly rent
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-bold tabular-nums">
+                    ₱{selectedRequest.monthlyRent.toLocaleString("en-PH")}
+                  </dd>
+                </div>
+              </dl>
 
               {selectedRequest.message && (
-                <div className="space-y-1 rounded-xl border border-amber-200/60 bg-amber-50/70 p-3.5 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-200">
-                  <span className="text-[10px] font-bold tracking-wider uppercase">
-                    Message from Renter
-                  </span>
-                  <p className="text-xs leading-relaxed italic">
-                    &ldquo;{selectedRequest.message}&rdquo;
-                  </p>
+                <div className="bg-subtle rounded-[7px] px-3 py-2.5 text-sm">
+                  <strong className="block text-xs font-bold">
+                    Renter message
+                  </strong>
+                  <p className="mt-1">{selectedRequest.message}</p>
                 </div>
               )}
 
               {selectedRequest.declineReason && (
-                <div className="space-y-1 rounded-xl border border-rose-200/60 bg-rose-50/70 p-3.5 text-rose-900 dark:border-rose-800/50 dark:bg-rose-950/40 dark:text-rose-200">
-                  <span className="text-[10px] font-bold tracking-wider uppercase">
-                    Reason for Declining
-                  </span>
-                  <p className="text-xs leading-relaxed">
-                    {selectedRequest.declineReason}
-                  </p>
+                <div className="bg-subtle rounded-[7px] px-3 py-2.5 text-sm">
+                  <strong className="block text-xs font-bold">
+                    Reason for declining
+                  </strong>
+                  <p className="mt-1">{selectedRequest.declineReason}</p>
                 </div>
               )}
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-800/80">
-              {selectedRequest.status === "pending" && (
-                <>
-                  {isUnansweredPassedVisit(
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span
+                  className={`inline-flex items-center rounded-[5px] px-2 py-0.5 text-[0.74rem] font-bold ${STATUS_BADGE[selectedRequest.status].className}`}
+                >
+                  {STATUS_BADGE[selectedRequest.status].label}
+                </span>
+
+                {selectedRequest.status === "pending" && (
+                  <>
+                    {isUnansweredPassedVisit(
+                      selectedRequest.status,
+                      selectedRequest.visitDate,
+                      selectedRequest.startTime,
+                    ) ? (
+                      <span className="text-muted-foreground text-xs">
+                        Visit time passed
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={savingId === selectedRequest.id}
+                        onClick={() => {
+                          setConfirmingRequest(selectedRequest);
+                          setSelectedRequestId(null);
+                        }}
+                        className={primaryBtn}
+                      >
+                        Confirm
+                      </button>
+                    )}
+                    {canTransitionVisitStatus(
+                      selectedRequest.status,
+                      "declined",
+                      "landlord",
+                    ) && (
+                      <button
+                        type="button"
+                        disabled={savingId === selectedRequest.id}
+                        onClick={() => {
+                          setDecliningRequest(selectedRequest);
+                          setSelectedRequestId(null);
+                          setDeclineReason("");
+                          setDeclineError(null);
+                        }}
+                        className={secondaryBtn}
+                      >
+                        Decline
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {selectedRequest.status === "confirmed" &&
+                  canMarkCompleted(
                     selectedRequest.status,
                     selectedRequest.visitDate,
                     selectedRequest.startTime,
-                  ) ? (
-                    <div className="flex h-10 flex-1 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-bold text-amber-700 dark:text-amber-300">
-                      No response (visit passed)
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={savingId === selectedRequest.id}
-                      onClick={() => {
-                        setConfirmingRequest(selectedRequest);
-                        setSelectedRequestId(null);
-                      }}
-                      className="bg-primary text-primary-foreground hover:bg-primary-hover flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Confirm Slot
-                    </button>
-                  )}
-                  {canTransitionVisitStatus(
-                    selectedRequest.status,
-                    "declined",
-                    "landlord",
                   ) && (
-                    <button
-                      type="button"
-                      disabled={savingId === selectedRequest.id}
-                      onClick={() => {
-                        setDecliningRequest(selectedRequest);
-                        setSelectedRequestId(null);
-                        setDeclineReason("");
-                        setDeclineError(null);
-                      }}
-                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                    >
-                      <XCircle className="h-4 w-4 text-rose-500" />
-                      Decline
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={savingId === selectedRequest.id}
+                        onClick={() => {
+                          setCompletingRequest(selectedRequest);
+                          setSelectedRequestId(null);
+                        }}
+                        className={primaryBtn}
+                      >
+                        Complete
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingId === selectedRequest.id}
+                        onClick={() => {
+                          setNoShowRequest(selectedRequest);
+                          setSelectedRequestId(null);
+                        }}
+                        className={secondaryBtn}
+                      >
+                        No-show
+                      </button>
+                    </>
                   )}
-                </>
-              )}
+              </div>
 
-              {selectedRequest.status === "confirmed" &&
-                (canMarkCompleted(
-                  selectedRequest.status,
-                  selectedRequest.visitDate,
-                  selectedRequest.startTime,
-                ) ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={savingId === selectedRequest.id}
-                      onClick={() => {
-                        setCompletingRequest(selectedRequest);
-                        setSelectedRequestId(null);
-                      }}
-                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Mark Completed
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingId === selectedRequest.id}
-                      onClick={() => {
-                        setNoShowRequest(selectedRequest);
-                        setSelectedRequestId(null);
-                      }}
-                      className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold whitespace-nowrap text-amber-800 shadow-2xs transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
-                    >
-                      <UserX className="h-4 w-4" />
-                      Mark No-Show
-                    </button>
-                  </>
+              <div className="border-divider flex items-center justify-between gap-2 border-t pt-3">
+                {filtered.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => navigateRenter(-1)}
+                    title="Previous (←)"
+                    className={secondaryBtn}
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                    Previous
+                  </button>
                 ) : (
-                  <div className="flex h-10 flex-1 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-xs font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
-                    Scheduled for {formatVisitDate(selectedRequest.visitDate)}
-                  </div>
-                ))}
-
-              {selectedRequest.status === "completed" && (
-                <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Visit Completed
-                </div>
-              )}
-
-              {selectedRequest.status === "no_show" && (
-                <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs font-bold text-amber-700 dark:text-amber-300">
-                  <UserX className="h-4 w-4" />
-                  Marked No-Show
-                </div>
-              )}
-
-              {selectedRequest.status === "declined" && (
-                <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs font-bold text-rose-700 dark:text-rose-400">
-                  <XCircle className="h-4 w-4" />
-                  Request Declined
-                </div>
-              )}
-
-              {selectedRequest.status === "cancelled" && (
-                <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-                  <XCircle className="h-4 w-4" />
-                  Visit Cancelled by Renter
-                </div>
-              )}
+                  <span />
+                )}
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {currentFilteredIndex + 1} of {filtered.length}
+                </span>
+                {filtered.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => navigateRenter(1)}
+                    title="Next (→)"
+                    className={secondaryBtn}
+                  >
+                    Next
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span />
+                )}
+              </div>
             </div>
-          </aside>
-        </>
+          </div>
+        </div>
       )}
 
       {/* Confirm Slot AlertDialog (#111) */}
@@ -989,37 +942,30 @@ export default function LandlordVisitRequestsView({
             event.preventDefault();
             confirmCancelRef.current?.focus();
           }}
-          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          className={dialogContentClass}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Confirm Visit Slot?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                Approve the visit request from{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {confirmingRequest?.renterName}
-                </strong>{" "}
-                for{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {confirmingRequest?.listingTitle}
-                </strong>
-                ? Confirmed visits cannot be moved back to pending.
-              </AlertDialogDescription>
-            </div>
-          </div>
+          <AlertDialogTitle className="text-lg font-bold">
+            Confirm visit
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Confirm this slot for{" "}
+            <strong className="text-foreground">
+              {confirmingRequest?.renterName}
+            </strong>{" "}
+            on{" "}
+            {confirmingRequest
+              ? formatVisitDate(confirmingRequest.visitDate)
+              : ""}
+            ? Confirmed visits cannot be moved back to pending.
+          </AlertDialogDescription>
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <button
               ref={confirmCancelRef}
               type="button"
               disabled={savingId !== null}
               onClick={() => setConfirmingRequest(null)}
-              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className={secondaryBtn}
             >
               Cancel
             </button>
@@ -1027,14 +973,10 @@ export default function LandlordVisitRequestsView({
               type="button"
               disabled={savingId !== null}
               onClick={handleConfirmSlot}
-              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs disabled:opacity-50"
+              className={primaryBtn}
             >
-              {savingId ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              )}
-              Yes, Confirm Slot
+              {savingId && <Loader2 className="size-4 animate-spin" />}
+              Confirm visit
             </button>
           </div>
         </AlertDialogContent>
@@ -1052,37 +994,30 @@ export default function LandlordVisitRequestsView({
             event.preventDefault();
             completeCancelRef.current?.focus();
           }}
-          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          className={dialogContentClass}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-              <AlertCircle className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Mark Visit as Completed?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                Confirm that the property tour with{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {completingRequest?.renterName}
-                </strong>{" "}
-                for{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {completingRequest?.listingTitle}
-                </strong>{" "}
-                has concluded. Completed appointments cannot be reverted.
-              </AlertDialogDescription>
-            </div>
-          </div>
+          <AlertDialogTitle className="text-lg font-bold">
+            Mark as completed
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Confirm that the visit happened for{" "}
+            <strong className="text-foreground">
+              {completingRequest?.renterName}
+            </strong>{" "}
+            on{" "}
+            {completingRequest
+              ? formatVisitDate(completingRequest.visitDate)
+              : ""}
+            ? Completed appointments cannot be reverted.
+          </AlertDialogDescription>
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <button
               ref={completeCancelRef}
               type="button"
               disabled={savingId !== null}
               onClick={() => setCompletingRequest(null)}
-              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className={secondaryBtn}
             >
               Cancel
             </button>
@@ -1090,14 +1025,10 @@ export default function LandlordVisitRequestsView({
               type="button"
               disabled={savingId !== null}
               onClick={handleConfirmCompleted}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+              className={primaryBtn}
             >
-              {savingId ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              )}
-              Yes, Mark Completed
+              {savingId && <Loader2 className="size-4 animate-spin" />}
+              Mark as completed
             </button>
           </div>
         </AlertDialogContent>
@@ -1113,37 +1044,28 @@ export default function LandlordVisitRequestsView({
             e.preventDefault();
             noShowCancelRef.current?.focus();
           }}
-          className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900"
+          className={dialogContentClass}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-              <UserX className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Mark Visit as No-Show?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                Record that{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {noShowRequest?.renterName}
-                </strong>{" "}
-                did not attend the scheduled visit for{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {noShowRequest?.listingTitle}
-                </strong>
-                . No-show visits cannot be reverted.
-              </AlertDialogDescription>
-            </div>
-          </div>
+          <AlertDialogTitle className="text-lg font-bold">
+            Mark as no-show
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Confirm that{" "}
+            <strong className="text-foreground">
+              {noShowRequest?.renterName}
+            </strong>{" "}
+            did not attend the visit on{" "}
+            {noShowRequest ? formatVisitDate(noShowRequest.visitDate) : ""}?
+            No-show visits cannot be reverted.
+          </AlertDialogDescription>
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <button
               ref={noShowCancelRef}
               type="button"
               disabled={savingId !== null}
               onClick={() => setNoShowRequest(null)}
-              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className={secondaryBtn}
             >
               Cancel
             </button>
@@ -1151,14 +1073,10 @@ export default function LandlordVisitRequestsView({
               type="button"
               disabled={savingId !== null}
               onClick={handleConfirmNoShow}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+              className={primaryBtn}
             >
-              {savingId ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <UserX className="h-3.5 w-3.5" />
-              )}
-              Yes, Mark No-Show
+              {savingId && <Loader2 className="size-4 animate-spin" />}
+              Mark as no-show
             </button>
           </div>
         </AlertDialogContent>
@@ -1180,37 +1098,30 @@ export default function LandlordVisitRequestsView({
             event.preventDefault();
             declineCancelRef.current?.focus();
           }}
-          className="gap-0 rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-900"
+          className={dialogContentClass}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Decline Visit Request
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                Optionally provide a reason for declining the visit appointment
-                with{" "}
-                <strong className="text-zinc-800 dark:text-zinc-200">
-                  {decliningRequest?.renterName}
-                </strong>
-                .
-              </AlertDialogDescription>
-            </div>
-          </div>
+          <AlertDialogTitle className="text-lg font-bold">
+            Decline visit
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Decline the requested visit for{" "}
+            <strong className="text-foreground">
+              {decliningRequest?.renterName}
+            </strong>{" "}
+            on{" "}
+            {decliningRequest
+              ? formatVisitDate(decliningRequest.visitDate)
+              : ""}
+            ?
+          </AlertDialogDescription>
 
-          <div className="mt-4 space-y-1.5">
-            <label
-              htmlFor="decline-reason"
-              className="block text-xs font-bold text-zinc-700 dark:text-zinc-300"
-            >
+          <div className="mt-4 grid gap-1.5">
+            <label htmlFor="decline-reason" className="text-sm font-semibold">
               Reason for declining (optional)
             </label>
             <textarea
               id="decline-reason"
-              rows={3}
+              rows={4}
               value={declineReason}
               disabled={savingId !== null}
               onChange={(e) => {
@@ -1218,24 +1129,22 @@ export default function LandlordVisitRequestsView({
                 if (declineError) setDeclineError(null);
               }}
               maxLength={MAX_DECLINE_REASON_LENGTH}
-              placeholder="e.g., The requested time slot is no longer available."
-              className="w-full rounded-xl border border-zinc-200 p-3 text-xs placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
+              placeholder="Enter a short reason"
+              className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring w-full rounded-[7px] border p-2.5 text-sm focus-visible:outline-2"
             />
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-xs">
               {declineError ? (
-                <span className="font-semibold text-rose-600 dark:text-rose-400">
-                  {declineError}
-                </span>
+                <span className="text-danger font-medium">{declineError}</span>
               ) : (
-                <span className="text-zinc-400">Optional</span>
+                <span className="text-muted-foreground">Optional</span>
               )}
-              <span className="text-zinc-400">
+              <span className="text-muted-foreground tabular-nums">
                 {declineReason.length} / {MAX_DECLINE_REASON_LENGTH}
               </span>
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <button
               ref={declineCancelRef}
               type="button"
@@ -1245,7 +1154,7 @@ export default function LandlordVisitRequestsView({
                 setDeclineReason("");
                 setDeclineError(null);
               }}
-              className="h-10 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className={secondaryBtn}
             >
               Cancel
             </button>
@@ -1253,14 +1162,10 @@ export default function LandlordVisitRequestsView({
               type="button"
               disabled={savingId !== null}
               onClick={handleConfirmDecline}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+              className={primaryBtn}
             >
-              {savingId ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <XCircle className="h-4 w-4" />
-              )}
-              Confirm Decline
+              {savingId && <Loader2 className="size-4 animate-spin" />}
+              Decline visit
             </button>
           </div>
         </AlertDialogContent>
@@ -1276,31 +1181,23 @@ export default function LandlordVisitRequestsView({
             event.preventDefault();
             discardCancelRef.current?.focus();
           }}
-          className="gap-0 rounded-2xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          className={dialogContentClass}
         >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                Discard unsaved changes?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                You have unsaved changes to your visiting days and hours. If you
-                leave now, your edits will be discarded.
-              </AlertDialogDescription>
-            </div>
-          </div>
+          <AlertDialogTitle className="text-lg font-bold">
+            Discard availability changes?
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Your saved visiting days and hours will stay in effect.
+          </AlertDialogDescription>
 
-          <div className="mt-5 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <button
               ref={discardCancelRef}
               type="button"
               onClick={() => setDiscardAvailabilityOpen(false)}
-              className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className={secondaryBtn}
             >
-              Keep Editing
+              Keep editing
             </button>
             <button
               type="button"
@@ -1309,9 +1206,9 @@ export default function LandlordVisitRequestsView({
                 setIsAvailabilityDirty(false);
                 setShowAvailability(false);
               }}
-              className="inline-flex h-9 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
+              className={primaryBtn}
             >
-              Discard Changes
+              Discard changes
             </button>
           </div>
         </AlertDialogContent>

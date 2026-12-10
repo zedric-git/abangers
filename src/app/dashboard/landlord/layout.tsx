@@ -21,15 +21,32 @@ export default async function LandlordLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [unreadNotificationsCount, preview] = user
+  const [
+    unreadNotificationsCount,
+    preview,
+    profileResult,
+    unreadMessagesResult,
+  ] = user
     ? await Promise.all([
         countUnreadNotifications(supabase, user.id),
         loadNotifications(supabase, user.id, 30),
+        supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .neq("sender_id", user.id)
+          .is("read_at", null),
       ])
-    : [0, { ok: true, notifications: [] }];
+    : [0, { ok: true, notifications: [] }, { data: null }, { count: 0 }];
 
   return (
     <LandlordDashboardShell
+      userName={profileResult.data?.full_name ?? undefined}
+      unreadMessagesCount={unreadMessagesResult.count ?? 0}
       notificationPreview={{
         items: preview.notifications,
         unreadCount: unreadNotificationsCount,

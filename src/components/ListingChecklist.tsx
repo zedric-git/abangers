@@ -25,33 +25,28 @@ const STEP_STATES: Record<
 > = {
   done: {
     icon: CheckCircle2,
-    iconClassName: "text-emerald-600 dark:text-emerald-400",
-    labelClassName:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+    iconClassName: "text-good",
+    labelClassName: "bg-good-bg text-good",
   },
   to_do: {
     icon: Circle,
-    iconClassName: "text-zinc-400 dark:text-zinc-500",
-    labelClassName:
-      "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+    iconClassName: "text-muted-foreground",
+    labelClassName: "bg-subtle text-muted-foreground",
   },
   being_reviewed: {
     icon: Clock,
-    iconClassName: "text-amber-600 dark:text-amber-400",
-    labelClassName:
-      "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+    iconClassName: "text-warn",
+    labelClassName: "bg-warn-bg text-warn",
   },
   rejected: {
     icon: AlertCircle,
-    iconClassName: "text-rose-600 dark:text-rose-400",
-    labelClassName:
-      "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+    iconClassName: "text-danger",
+    labelClassName: "bg-danger-bg text-danger",
   },
 };
 
-// The same button styles as the listing form's.
-const PRIMARY_BUTTON =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover active:bg-primary-hover";
+const ACTION_BUTTON =
+  "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] shrink-0 items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11";
 
 /**
  * What the new-listing page shows instead of the form while the landlord
@@ -73,64 +68,56 @@ export default function ListingChecklist({
   const HeaderIcon = isProblem ? AlertCircle : Lock;
 
   return (
-    <div
-      className={cn(
-        hideBackLink ? "w-full space-y-4" : "mx-auto max-w-4xl space-y-6",
-      )}
-    >
+    <div className={cn(hideBackLink ? "w-full space-y-4" : "space-y-4")}>
       {!hideBackLink && (
-        <Link
-          href="/dashboard/landlord"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-zinc-900 sm:text-sm dark:text-zinc-400 dark:hover:text-zinc-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
-        </Link>
+        <>
+          <Link
+            href="/dashboard/landlord"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-[0.83rem] font-semibold hover:underline"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to my listings
+          </Link>
+          <h1 className="text-[2.05rem] leading-[1.13] font-bold tracking-[-0.04em] sm:text-[2.625rem]">
+            Add listing
+          </h1>
+        </>
       )}
 
       <section
         aria-labelledby="listing-checklist-title"
-        className={cn(
-          "rounded-2xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900",
-          hideBackLink ? "p-5 sm:p-6" : "p-6 sm:p-8",
-        )}
+        className="border-divider bg-surface space-y-4 rounded-xl border p-5"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3">
           <div
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-xl",
-              hideBackLink ? "h-10 w-10" : "h-12 w-12",
+              "grid size-10 shrink-0 place-items-center rounded-[10px]",
               isProblem
-                ? "bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"
-                : "bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-400",
+                ? "bg-danger-bg text-danger"
+                : "bg-accent text-accent-foreground",
             )}
           >
-            <HeaderIcon className={hideBackLink ? "h-5 w-5" : "h-6 w-6"} />
+            <HeaderIcon className="size-5" aria-hidden="true" />
           </div>
           <div>
-            <h1
+            <h2
               id="listing-checklist-title"
-              className={cn(
-                "font-bold tracking-tight text-zinc-900 dark:text-zinc-50",
-                hideBackLink ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl",
-              )}
+              className="text-lg font-bold tracking-[-0.02em]"
             >
               {isProblem
                 ? "We couldn't check your account"
-                : "Finish these steps to post a listing"}
-            </h1>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                : "Complete your landlord setup"}
+            </h2>
+            <p className="text-muted-foreground mt-1 text-sm">
               {isProblem
                 ? view.message
-                : "Only landlords with a complete profile and a verified account can post new listings. Your existing listings stay up."}
+                : "A complete profile and verified identity are required before posting a rental. Your existing listings stay up."}
             </p>
           </div>
         </div>
 
         {view.show === "checklist" ? (
-          <ol
-            className={cn(hideBackLink ? "mt-5 space-y-2.5" : "mt-8 space-y-3")}
-          >
+          <ol className="divide-divider border-divider divide-y border-t">
             {view.steps.map((step, index) => {
               const state = STEP_STATES[step.state];
               const StateIcon = state.icon;
@@ -138,26 +125,24 @@ export default function ListingChecklist({
               return (
                 <li
                   key={step.title}
-                  className={cn(
-                    "flex flex-col gap-3 rounded-xl border border-zinc-200 sm:flex-row sm:items-center dark:border-zinc-800",
-                    hideBackLink ? "p-3.5 sm:p-4" : "p-4 sm:p-5",
-                  )}
+                  className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <StateIcon
                       className={cn(
-                        "mt-0.5 h-5 w-5 shrink-0",
+                        "mt-0.5 size-5 shrink-0",
                         state.iconClassName,
                       )}
+                      aria-hidden="true"
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                        <h3 className="text-sm font-bold">
                           {index + 1}. {step.title}
-                        </h2>
+                        </h3>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                            "rounded-[5px] px-2 py-0.5 text-[0.72rem] font-bold",
                             state.labelClassName,
                           )}
                         >
@@ -165,21 +150,21 @@ export default function ListingChecklist({
                         </span>
                       </div>
                       {step.reason && (
-                        <p className="mt-1 text-xs wrap-break-word text-zinc-700 dark:text-zinc-300">
+                        <p className="mt-1 text-xs wrap-break-word">
                           <span className="font-semibold">Reason:</span>{" "}
                           {step.reason}
                         </p>
                       )}
-                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      <p className="text-muted-foreground mt-0.5 text-xs">
                         {step.message}
                       </p>
                     </div>
                   </div>
 
                   {step.action && (
-                    <Link href={step.action.href} className={PRIMARY_BUTTON}>
+                    <Link href={step.action.href} className={ACTION_BUTTON}>
                       {step.action.label}
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                   )}
                 </li>
@@ -187,12 +172,8 @@ export default function ListingChecklist({
             })}
           </ol>
         ) : (
-          // A full page load, so the server checks again.
-          <a
-            href={NEW_LISTING_PATH}
-            className={cn(PRIMARY_BUTTON, "mt-6 w-full sm:w-auto")}
-          >
-            <RotateCcw className="h-4 w-4" />
+          <a href={NEW_LISTING_PATH} className={cn(ACTION_BUTTON, "w-fit")}>
+            <RotateCcw className="size-4" aria-hidden="true" />
             Try again
           </a>
         )}

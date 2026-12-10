@@ -4,20 +4,13 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  BookmarkCheck,
-  Calendar,
-  CheckCircle2,
-  Clock,
   LayoutGrid,
   List,
   Loader2,
-  LogOut,
   Mail,
   Phone,
   Search,
-  Users,
   X,
-  XCircle,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -73,74 +66,54 @@ const ACTION_DIALOG_CONFIG: Record<
     confirmLabel: string;
     closeLabel: string;
     confirmClassName: string;
-    iconBgClassName: string;
     description: (renterName: string, listingTitle: string) => ReactNode;
     run: (bookingId: string) => Promise<UpdateBookingStatusResult>;
   }
 > = {
   confirm_move_in: {
-    title: "Confirm Move-In?",
-    confirmLabel: "Confirm Move-In",
+    title: "Confirm move-in?",
+    confirmLabel: "Confirm move-in",
     closeLabel: "Cancel",
-    confirmClassName: "bg-emerald-600 text-white hover:bg-emerald-700",
-    iconBgClassName:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+    confirmClassName:
+      "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover",
     description: (renterName, listingTitle) => (
       <>
-        Confirm that{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {renterName}
-        </strong>{" "}
+        Confirm that <strong className="text-foreground">{renterName}</strong>{" "}
         has moved into{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {listingTitle}
-        </strong>
-        . This moves them to Current Tenants and the listing&apos;s room count
-        won&apos;t change.
+        <strong className="text-foreground">{listingTitle}</strong>. This moves
+        them to Current Tenants and the listing&apos;s room count won&apos;t
+        change.
       </>
     ),
     run: (bookingId) => confirmMoveInAction({ bookingId }),
   },
   cancel_reservation: {
-    title: "Cancel Reservation?",
-    confirmLabel: "Cancel Reservation",
-    closeLabel: "Keep Reservation",
-    confirmClassName: "bg-rose-600 text-white hover:bg-rose-700",
-    iconBgClassName:
-      "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+    title: "Cancel reservation?",
+    confirmLabel: "Cancel reservation",
+    closeLabel: "Keep reservation",
+    confirmClassName:
+      "border-divider bg-danger-bg text-danger hover:opacity-90",
     description: (renterName, listingTitle) => (
       <>
-        Cancel{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {renterName}
-        </strong>
+        Cancel <strong className="text-foreground">{renterName}</strong>
         &apos;s reservation for{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {listingTitle}
-        </strong>
-        ? 1 room will be given back to the listing, and this cannot be undone.
+        <strong className="text-foreground">{listingTitle}</strong>? 1 room will
+        be given back to the listing, and this cannot be undone.
       </>
     ),
     run: (bookingId) => cancelReservationAction({ bookingId }),
   },
   end_stay: {
-    title: "End Stay?",
-    confirmLabel: "End Stay",
+    title: "End stay?",
+    confirmLabel: "End stay",
     closeLabel: "Cancel",
-    confirmClassName: "bg-amber-600 text-white hover:bg-amber-700",
-    iconBgClassName:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+    confirmClassName:
+      "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover",
     description: (renterName, listingTitle) => (
       <>
-        End{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {renterName}
-        </strong>
-        &apos;s stay at{" "}
-        <strong className="text-zinc-800 dark:text-zinc-200">
-          {listingTitle}
-        </strong>
-        ? 1 room will be given back to the listing, and they will move out of
+        End <strong className="text-foreground">{renterName}</strong>&apos;s
+        stay at <strong className="text-foreground">{listingTitle}</strong>? 1
+        room will be given back to the listing, and they will move out of
         Current Tenants.
       </>
     ),
@@ -301,19 +274,34 @@ export default function LandlordRentersView({
     }
   }
 
+  const secondaryBtn =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+  const primaryBtn =
+    "border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+  const dangerBtn =
+    "border-divider bg-danger-bg text-danger hover:opacity-90 focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold transition-opacity focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11";
+
+  const tabs: { id: ActiveTab; label: string; count: number }[] = [
+    { id: "reserved", label: "Reserved", count: reservedRenters.length },
+    { id: "tenants", label: "Current Tenants", count: tenants.length },
+    {
+      id: "interested",
+      label: "Interested",
+      count: interestedRenters.length,
+    },
+  ];
+
   return (
-    <div className="flex min-h-full flex-col gap-6">
+    <div className="grid w-full min-w-0 gap-4">
       <h1 className="sr-only">Renter management</h1>
-      {/* Verification Banner below header (for unverified/pending landlords) */}
       {verificationBanner}
 
-      {/* Load Error Banner */}
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+          className="bg-danger-bg text-danger flex items-start gap-2.5 rounded-lg px-4 py-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
             Couldn&apos;t load renter records. Please refresh the page to try
             again.
@@ -321,188 +309,143 @@ export default function LandlordRentersView({
         </div>
       )}
 
-      {/* Pill Filter / Tab Bar + Search & View Toggle */}
       {!loadError && (
-        <div className="flex flex-1 flex-col gap-4">
-          <div className="space-y-2.5">
-            <div
-              role="tablist"
-              aria-label="Renter categories"
-              className="flex flex-wrap gap-2.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "reserved"}
-                onClick={() => setActiveTab("reserved")}
-                className="workspace-filter-button"
-              >
-                <span>Reserved</span>
-                <span
-                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
-                    activeTab === "reserved"
-                      ? "bg-white text-purple-700"
-                      : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
+        <section
+          aria-label="Renters"
+          className="border-divider bg-surface rounded-xl border"
+        >
+          <div
+            role="tablist"
+            aria-label="Renter categories"
+            className="flex flex-wrap items-center gap-1.5 px-4 pt-3.5"
+          >
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.81rem] font-bold whitespace-nowrap transition-colors focus-visible:outline-2 pointer-coarse:min-h-11 ${
+                    isActive
+                      ? "border-brand bg-brand text-on-brand"
+                      : "border-divider bg-surface text-foreground hover:bg-subtle"
                   }`}
                 >
-                  {reservedRenters.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "tenants"}
-                onClick={() => setActiveTab("tenants")}
-                className="workspace-filter-button"
-              >
-                <span>Current Tenants</span>
-                <span
-                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
-                    activeTab === "tenants"
-                      ? "bg-white text-purple-700"
-                      : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
-                  }`}
-                >
-                  {tenants.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "interested"}
-                onClick={() => setActiveTab("interested")}
-                className="workspace-filter-button"
-              >
-                <span>Interested Renters</span>
-                <span
-                  className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
-                    activeTab === "interested"
-                      ? "bg-white text-purple-700"
-                      : "bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-200"
-                  }`}
-                >
-                  {interestedRenters.length}
-                </span>
-              </button>
-            </div>
+                  <span>{tab.label}</span>
+                  <span className="text-[0.72rem] tabular-nums opacity-80">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {/* Search */}
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5">
+            <div className="border-divider bg-surface focus-within:outline-ring relative flex min-h-[42px] min-w-[min(100%,200px)] flex-1 items-center gap-2 rounded-lg border px-2.5 focus-within:outline-2 focus-within:outline-offset-2">
+              <Search
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search renter or property..."
+                placeholder="Search renter or property"
                 aria-label="Search by renter name or property title"
-                className="h-10 w-full rounded-2xl border border-zinc-200 bg-white pr-9 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent py-2 text-sm focus:outline-none pointer-coarse:text-base"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   aria-label="Clear search"
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                  className="text-muted-foreground hover:bg-subtle hover:text-foreground cursor-pointer rounded-md p-1"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              {propertyOptions.length > 0 && (
-                <Select
-                  value={selectedPropertyId}
-                  onValueChange={setSelectedPropertyId}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by property"
-                    className="h-10 w-full rounded-2xl sm:w-52"
-                  >
-                    <SelectValue placeholder="All Properties" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Properties</SelectItem>
-                    {propertyOptions.map((prop) => (
-                      <SelectItem key={prop.id} value={prop.id}>
-                        {prop.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-
-              {/* Grid / List View Toggle */}
-              <div
-                role="group"
-                aria-label="View mode"
-                className="inline-flex shrink-0 rounded-2xl border border-zinc-200 bg-zinc-100/80 p-1 dark:border-zinc-800 dark:bg-zinc-900"
+            {propertyOptions.length > 0 && (
+              <Select
+                value={selectedPropertyId}
+                onValueChange={setSelectedPropertyId}
               >
-                <button
-                  type="button"
-                  aria-pressed={viewMode === "grid"}
-                  aria-label="Grid view"
-                  onClick={() => setViewMode("grid")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    viewMode === "grid"
-                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
-                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-                  }`}
+                <SelectTrigger
+                  aria-label="Filter by property"
+                  className="bg-surface min-h-[42px] w-full shrink-0 sm:w-[210px]"
                 >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Grid
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={viewMode === "list"}
-                  aria-label="List view"
-                  onClick={() => setViewMode("list")}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    viewMode === "list"
-                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100"
-                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-                  }`}
-                >
-                  <List className="h-3.5 w-3.5" />
-                  List
-                </button>
-              </div>
+                  <SelectValue placeholder="All properties" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All properties</SelectItem>
+                  {propertyOptions.map((prop) => (
+                    <SelectItem key={prop.id} value={prop.id}>
+                      {prop.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            <div
+              role="group"
+              aria-label="Renter view mode"
+              className="flex shrink-0 items-center gap-1.5"
+            >
+              {(
+                [
+                  ["grid", "Grid", LayoutGrid],
+                  ["list", "List", List],
+                ] as const
+              ).map(([mode, label, Icon]) => {
+                const active = viewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`${label} view`}
+                    onClick={() => setViewMode(mode)}
+                    className={`focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11 ${
+                      active
+                        ? "border-brand bg-brand text-on-brand"
+                        : "border-divider bg-surface text-foreground hover:bg-subtle"
+                    }`}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Tab 1: Reserved */}
           {activeTab === "reserved" && (
-            <div
-              role="tabpanel"
-              aria-label="Reserved"
-              className="flex flex-1 flex-col"
-            >
+            <div role="tabpanel" aria-label="Reserved">
               {reservedRenters.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                    <BookmarkCheck className="h-6 w-6" />
-                  </div>
-                  <p className="mt-4 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-                    No reserved rooms yet. When a renter clicks Confirm
-                    Reservation on one of your properties, they will appear here
-                    until they move in.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">No reserved rooms yet</h3>
+                  <p className="text-muted-foreground max-w-md text-sm">
+                    When a renter clicks Confirm Reservation on one of your
+                    properties, they will appear here until they move in.
                   </p>
                 </div>
               ) : filteredReserved.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    No reservations match your current search or property
-                    filter.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">No matching renters</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Try a different name or property.
                   </p>
                   {hasFilters && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="mt-3 inline-flex items-center rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className={secondaryBtn + " mt-2"}
                     >
                       Clear filters
                     </button>
@@ -512,8 +455,8 @@ export default function LandlordRentersView({
                 <div
                   className={
                     viewMode === "grid"
-                      ? "grid grid-cols-1 gap-4 md:grid-cols-2"
-                      : "flex flex-col gap-2.5"
+                      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3 px-4 pb-4"
+                      : "divide-divider border-divider grid divide-y border-t"
                   }
                 >
                   {filteredReserved.map((booking) => (
@@ -528,20 +471,18 @@ export default function LandlordRentersView({
                             onClick={() =>
                               openBookingDialog("confirm_move_in", booking)
                             }
-                            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-700"
+                            className={primaryBtn}
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Confirm Move-In</span>
+                            Confirm move-in
                           </button>
                           <button
                             type="button"
                             onClick={() =>
                               openBookingDialog("cancel_reservation", booking)
                             }
-                            className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-700/70 dark:bg-rose-950/70 dark:text-rose-200 dark:hover:bg-rose-900/70"
+                            className={dangerBtn}
                           >
-                            <XCircle className="h-3.5 w-3.5" />
-                            <span>Cancel Reservation</span>
+                            Cancel
                           </button>
                         </>
                       }
@@ -554,31 +495,26 @@ export default function LandlordRentersView({
 
           {/* Tab 2: Current Tenants */}
           {activeTab === "tenants" && (
-            <div
-              role="tabpanel"
-              aria-label="Current Tenants"
-              className="flex flex-1 flex-col"
-            >
+            <div role="tabpanel" aria-label="Current Tenants">
               {tenants.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                    <Users className="h-6 w-6" />
-                  </div>
-                  <p className="mt-4 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-                    No active tenants yet. Once you confirm a reserved
-                    renter&apos;s move-in, they will appear here.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">No active tenants yet</h3>
+                  <p className="text-muted-foreground max-w-md text-sm">
+                    Once you confirm a reserved renter&apos;s move-in, they will
+                    appear here.
                   </p>
                 </div>
               ) : filteredTenants.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    No tenants match your current search or property filter.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">No matching renters</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Try a different name or property.
                   </p>
                   {hasFilters && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="mt-3 inline-flex items-center rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className={secondaryBtn + " mt-2"}
                     >
                       Clear filters
                     </button>
@@ -588,8 +524,8 @@ export default function LandlordRentersView({
                 <div
                   className={
                     viewMode === "grid"
-                      ? "grid grid-cols-1 gap-4 md:grid-cols-2"
-                      : "flex flex-col gap-2.5"
+                      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3 px-4 pb-4"
+                      : "divide-divider border-divider grid divide-y border-t"
                   }
                 >
                   {filteredTenants.map((tenant) => (
@@ -601,10 +537,9 @@ export default function LandlordRentersView({
                         <button
                           type="button"
                           onClick={() => openBookingDialog("end_stay", tenant)}
-                          className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+                          className={secondaryBtn}
                         >
-                          <LogOut className="h-3.5 w-3.5" />
-                          <span>End Stay</span>
+                          End stay
                         </button>
                       }
                     />
@@ -616,32 +551,28 @@ export default function LandlordRentersView({
 
           {/* Tab 3: Interested Renters */}
           {activeTab === "interested" && (
-            <div
-              role="tabpanel"
-              aria-label="Interested Renters"
-              className="flex flex-1 flex-col"
-            >
+            <div role="tabpanel" aria-label="Interested">
               {interestedRenters.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
-                    <Calendar className="h-6 w-6" />
-                  </div>
-                  <p className="mt-4 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-                    No interested renters yet. Renters who have requested or
-                    scheduled a visit will appear here.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">
+                    No interested renters yet
+                  </h3>
+                  <p className="text-muted-foreground max-w-md text-sm">
+                    Renters who have requested or scheduled a visit will appear
+                    here.
                   </p>
                 </div>
               ) : filteredInterested.length === 0 ? (
-                <div className="flex min-h-[340px] w-full flex-1 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center dark:border-zinc-700 dark:bg-zinc-900/30">
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    No interested renters match your current search or property
-                    filter.
+                <div className="border-divider grid justify-items-center gap-1.5 border-t px-4 py-10 text-center">
+                  <h3 className="text-base font-bold">No matching renters</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Try a different name or property.
                   </p>
                   {hasFilters && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="mt-3 inline-flex items-center rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className={secondaryBtn + " mt-2"}
                     >
                       Clear filters
                     </button>
@@ -651,176 +582,86 @@ export default function LandlordRentersView({
                 <div
                   className={
                     viewMode === "grid"
-                      ? "grid grid-cols-1 gap-4 md:grid-cols-2"
-                      : "flex flex-col gap-2.5"
+                      ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3 px-4 pb-4"
+                      : "divide-divider border-divider grid divide-y border-t"
                   }
                 >
-                  {filteredInterested.map((prospect) =>
-                    viewMode === "list" ? (
-                      <article
-                        key={prospect.id}
-                        className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900"
-                      >
-                        <div className="flex min-w-0 items-center gap-3 lg:min-w-[240px] lg:flex-1">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                            {getInitials(prospect.renter.fullName)}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                                {prospect.renter.fullName}
-                              </h2>
-                              <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                  prospect.status === "confirmed"
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                                }`}
-                              >
-                                {prospect.status === "confirmed"
-                                  ? "Confirmed Visit"
-                                  : "Pending Visit"}
-                              </span>
-                            </div>
-                            <p className="line-clamp-2 text-xs text-zinc-500 lg:truncate dark:text-zinc-400">
-                              {prospect.listing.title}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                            {formatDate(prospect.visitDate)}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-zinc-400" />
-                            {formatTime12(prospect.startTime)} –{" "}
-                            {formatTime12(prospect.endTime)} (
-                            {prospect.attendees})
-                          </span>
-                        </div>
-
-                        {(prospect.renter.contactNumber ||
-                          prospect.renter.email) && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {prospect.renter.contactNumber && (
-                              <a
-                                href={`tel:${prospect.renter.contactNumber}`}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                              >
-                                <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                                {prospect.renter.contactNumber}
-                              </a>
-                            )}
-                            {prospect.renter.email && (
-                              <a
-                                href={`mailto:${prospect.renter.email}`}
-                                className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                              >
-                                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                                <span className="truncate">
-                                  {prospect.renter.email}
-                                </span>
-                              </a>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    ) : (
-                      <article
-                        key={prospect.id}
-                        className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                              {getInitials(prospect.renter.fullName)}
-                            </div>
-                            <div className="min-w-0">
-                              <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                                {prospect.renter.fullName}
-                              </h2>
-                              <p className="line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                {prospect.listing.title}
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              prospect.status === "confirmed"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                            }`}
-                          >
-                            {prospect.status === "confirmed"
-                              ? "Confirmed Visit"
-                              : "Pending Visit"}
-                          </span>
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
-                          <div>
-                            <span className="text-zinc-500 dark:text-zinc-400">
-                              Visit Date
-                            </span>
-                            <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
-                              {formatDate(prospect.visitDate)}
-                            </p>
-                          </div>
-                          <div>
-                            <span className="text-zinc-500 dark:text-zinc-400">
-                              Time &amp; Attendees
-                            </span>
-                            <p className="mt-0.5 flex items-center gap-1 font-semibold text-zinc-900 dark:text-zinc-100">
-                              <Clock className="h-3 w-3 shrink-0 text-zinc-400" />
-                              <span>
-                                {formatTime12(prospect.startTime)} –{" "}
-                                {formatTime12(prospect.endTime)} (
-                                {prospect.attendees})
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-
-                        {prospect.message && (
-                          <p className="mt-3 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
-                            &ldquo;{prospect.message}&rdquo;
+                  {filteredInterested.map((prospect) => (
+                    <article
+                      key={prospect.id}
+                      className={
+                        viewMode === "grid"
+                          ? "border-divider grid gap-2.5 rounded-[9px] border p-3.5"
+                          : "grid grid-cols-1 items-center gap-3 px-4 py-3.5 md:grid-cols-[minmax(140px,1.1fr)_minmax(120px,0.9fr)_auto]"
+                      }
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-xs font-bold"
+                          aria-hidden="true"
+                        >
+                          {getInitials(prospect.renter.fullName)}
+                        </span>
+                        <div className="min-w-0">
+                          <h2 className="truncate text-sm font-bold">
+                            {prospect.renter.fullName}
+                          </h2>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {prospect.listing.title}
                           </p>
-                        )}
+                        </div>
+                      </div>
 
-                        {(prospect.renter.contactNumber ||
-                          prospect.renter.email) && (
-                          <div className="mt-4 flex flex-wrap gap-2">
-                            {prospect.renter.contactNumber && (
-                              <a
-                                href={`tel:${prospect.renter.contactNumber}`}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                              >
-                                <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                                {prospect.renter.contactNumber}
-                              </a>
-                            )}
-                            {prospect.renter.email && (
-                              <a
-                                href={`mailto:${prospect.renter.email}`}
-                                className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                              >
-                                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                                <span className="truncate">
-                                  {prospect.renter.email}
-                                </span>
-                              </a>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    ),
-                  )}
+                      <div className="grid gap-1 text-xs">
+                        <span
+                          className={`inline-flex w-max rounded-[5px] px-2 py-0.5 text-[0.74rem] font-bold ${
+                            prospect.status === "confirmed"
+                              ? "bg-good-bg text-good"
+                              : "bg-warn-bg text-warn"
+                          }`}
+                        >
+                          {prospect.status === "confirmed"
+                            ? "Confirmed"
+                            : "Pending"}
+                        </span>
+                        <div className="text-muted-foreground tabular-nums">
+                          {formatDate(prospect.visitDate)} ·{" "}
+                          {formatTime12(prospect.startTime)}–
+                          {formatTime12(prospect.endTime)} ({prospect.attendees}
+                          )
+                        </div>
+                      </div>
+
+                      {(prospect.renter.contactNumber ||
+                        prospect.renter.email) && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {prospect.renter.contactNumber && (
+                            <a
+                              href={`tel:${prospect.renter.contactNumber}`}
+                              className={secondaryBtn}
+                            >
+                              <Phone className="size-3.5" aria-hidden="true" />
+                              <span>Phone</span>
+                            </a>
+                          )}
+                          {prospect.renter.email && (
+                            <a
+                              href={`mailto:${prospect.renter.email}`}
+                              className={secondaryBtn}
+                            >
+                              <Mail className="size-3.5" aria-hidden="true" />
+                              <span>Email</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
                 </div>
               )}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* Single shared confirmation dialog rendered outside cards (#363) */}
@@ -833,53 +674,40 @@ export default function LandlordRentersView({
           }
         }}
       >
-        <AlertDialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900">
+        <AlertDialogContent className="border-divider bg-surface text-foreground gap-0 rounded-[13px] border p-5 shadow-2xl sm:max-w-[480px]">
           {pendingAction &&
             (() => {
               const config = ACTION_DIALOG_CONFIG[pendingAction.kind];
-              const ActionIcon =
-                pendingAction.kind === "confirm_move_in"
-                  ? CheckCircle2
-                  : pendingAction.kind === "cancel_reservation"
-                    ? XCircle
-                    : LogOut;
-
               return (
                 <>
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${config.iconBgClassName}`}
-                    >
-                      <ActionIcon className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-1">
-                      <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-                        {config.title}
-                      </AlertDialogTitle>
-                      <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {config.description(
-                          pendingAction.booking.renter.fullName,
-                          pendingAction.booking.listing.title,
-                        )}
-                      </AlertDialogDescription>
-                    </div>
-                  </div>
+                  <AlertDialogTitle className="text-lg font-bold">
+                    {config.title}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+                    {config.description(
+                      pendingAction.booking.renter.fullName,
+                      pendingAction.booking.listing.title,
+                    )}
+                  </AlertDialogDescription>
 
                   {actionError && (
                     <div
                       role="alert"
-                      className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+                      className="bg-danger-bg text-danger mt-3 flex items-start gap-2 rounded-lg px-3 py-2.5 text-xs font-medium"
                     >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <AlertCircle
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
                       <p>{actionError}</p>
                     </div>
                   )}
 
-                  <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+                  <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
                     <AlertDialogCancel
                       variant="ghost"
                       disabled={saving}
-                      className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      className={secondaryBtn}
                     >
                       {config.closeLabel}
                     </AlertDialogCancel>
@@ -887,13 +715,9 @@ export default function LandlordRentersView({
                       type="button"
                       disabled={saving}
                       onClick={handleConfirmBookingAction}
-                      className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs disabled:opacity-50 ${config.confirmClassName}`}
+                      className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3.5 text-[0.81rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11 ${config.confirmClassName}`}
                     >
-                      {saving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <ActionIcon className="h-3.5 w-3.5" />
-                      )}
+                      {saving && <Loader2 className="size-3.5 animate-spin" />}
                       <span>{config.confirmLabel}</span>
                     </button>
                   </div>
@@ -917,132 +741,64 @@ function BookingRenterCard({
 }) {
   const badgeClasses =
     booking.status === "active"
-      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-      : "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200";
-
-  if (viewMode === "list") {
-    return (
-      <article className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-xs lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex min-w-0 items-center gap-3 lg:min-w-[240px] lg:flex-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-200">
-            {getInitials(booking.renter.fullName)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {booking.renter.fullName}
-              </h2>
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeClasses}`}
-              >
-                {BOOKING_STATUS_LABELS[booking.status]}
-              </span>
-            </div>
-            <p className="line-clamp-2 text-xs text-zinc-500 lg:truncate dark:text-zinc-400">
-              {booking.listing.title}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
-          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-            {formatPeso(booking.listing.monthlyRent)}
-          </span>
-          <span>Booked {formatBookedDate(booking.bookedAt)}</span>
-        </div>
-
-        {(booking.renter.contactNumber || booking.renter.email) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {booking.renter.contactNumber && (
-              <a
-                href={`tel:${booking.renter.contactNumber}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                {booking.renter.contactNumber}
-              </a>
-            )}
-            {booking.renter.email && (
-              <a
-                href={`mailto:${booking.renter.email}`}
-                className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                <span className="truncate">{booking.renter.email}</span>
-              </a>
-            )}
-          </div>
-        )}
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {actions}
-        </div>
-      </article>
-    );
-  }
+      ? "bg-good-bg text-good"
+      : "bg-accent text-accent-foreground";
+  const contactBtn =
+    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors focus-visible:outline-2";
 
   return (
-    <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-200">
-            {getInitials(booking.renter.fullName)}
-          </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {booking.renter.fullName}
-            </h2>
-            <p className="line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">
-              {booking.listing.title}
-            </p>
-          </div>
-        </div>
+    <article
+      className={
+        viewMode === "grid"
+          ? "border-divider grid gap-2.5 rounded-[9px] border p-3.5"
+          : "grid grid-cols-1 items-center gap-3 px-4 py-3.5 lg:grid-cols-[minmax(150px,1.1fr)_minmax(150px,0.9fr)_auto]"
+      }
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
         <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClasses}`}
+          className="bg-accent text-accent-foreground grid size-[34px] shrink-0 place-items-center rounded-full text-xs font-bold"
+          aria-hidden="true"
+        >
+          {getInitials(booking.renter.fullName)}
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold">
+            {booking.renter.fullName}
+          </h2>
+          <p className="text-muted-foreground truncate text-xs">
+            {booking.listing.title}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-1 text-xs">
+        <span
+          className={`inline-flex w-max rounded-[5px] px-2 py-0.5 text-[0.74rem] font-bold ${badgeClasses}`}
         >
           {BOOKING_STATUS_LABELS[booking.status]}
         </span>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
-        <div>
-          <span className="text-zinc-500 dark:text-zinc-400">Monthly Rent</span>
-          <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
-            {formatPeso(booking.listing.monthlyRent)}
-          </p>
-        </div>
-        <div>
-          <span className="text-zinc-500 dark:text-zinc-400">Booked On</span>
-          <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
-            {formatBookedDate(booking.bookedAt)}
-          </p>
+        <div className="text-muted-foreground tabular-nums">
+          Booked {formatBookedDate(booking.bookedAt)} ·{" "}
+          {formatPeso(booking.listing.monthlyRent)}
         </div>
       </div>
 
-      {(booking.renter.contactNumber || booking.renter.email) && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {booking.renter.contactNumber && (
-            <a
-              href={`tel:${booking.renter.contactNumber}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              <Phone className="h-3.5 w-3.5 text-zinc-400" />
-              {booking.renter.contactNumber}
-            </a>
-          )}
-          {booking.renter.email && (
-            <a
-              href={`mailto:${booking.renter.email}`}
-              className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <span className="truncate">{booking.renter.email}</span>
-            </a>
-          )}
-        </div>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3.5 dark:border-zinc-800">
+      <div className="flex flex-wrap items-center gap-2">
+        {booking.renter.contactNumber && (
+          <a
+            href={`tel:${booking.renter.contactNumber}`}
+            className={contactBtn}
+          >
+            <Phone className="size-3.5" aria-hidden="true" />
+            <span>Phone</span>
+          </a>
+        )}
+        {booking.renter.email && (
+          <a href={`mailto:${booking.renter.email}`} className={contactBtn}>
+            <Mail className="size-3.5" aria-hidden="true" />
+            <span>Email</span>
+          </a>
+        )}
         {actions}
       </div>
     </article>

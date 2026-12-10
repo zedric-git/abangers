@@ -216,7 +216,7 @@ export default function DashboardNotifications({
               </button>
             ))}
             <span
-              className="text-muted-foreground ml-auto text-xs"
+              className="text-muted-foreground ml-auto text-xs tabular-nums"
               aria-live="polite"
             >
               {unreadCount} unread
@@ -262,7 +262,12 @@ export default function DashboardNotifications({
                       >
                         <Icon
                           aria-hidden="true"
-                          className="text-accent-foreground mt-0.5 size-4"
+                          className={cn(
+                            "mt-0.5 size-4",
+                            item.category === "visit"
+                              ? "text-good"
+                              : "text-accent-foreground",
+                          )}
                         />
                         <span className="grid gap-0.5 text-sm wrap-anywhere">
                           <span className="font-semibold">{item.title}</span>
@@ -286,8 +291,9 @@ export default function DashboardNotifications({
                         type="button"
                         disabled={pending}
                         aria-label={"Dismiss " + item.title}
+                        title="Dismiss notification"
                         onClick={() => dismissNotification(item.id)}
-                        className="text-muted-foreground hover:bg-subtle focus-visible:outline-ring mt-1.5 mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:outline-2 pointer-coarse:size-11"
+                        className="notification-dismiss-btn text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-ring mt-1.5 mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:outline-2 pointer-coarse:size-11"
                       >
                         <X className="size-4" aria-hidden="true" />
                       </button>

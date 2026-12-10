@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronRight,
   Home,
   Menu,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   UserRound,
   X,
 } from "lucide-react";
@@ -39,8 +40,22 @@ export interface NavItem {
 interface DashboardSidebarProps {
   items: NavItem[];
   userRoleLabel: string;
+  userName?: string;
   notifications?: NotificationPreview;
   children: React.ReactNode;
+}
+
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "U"
+  );
 }
 
 function Navigation({
@@ -76,7 +91,7 @@ function Navigation({
         {badge !== undefined && (
           <span
             className={cn(
-              "shrink-0 rounded-sm bg-white/15 px-1.5 py-0.5 text-xs tabular-nums",
+              "workspace-nav-badge shrink-0 rounded-[5px] bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
               collapsed
                 ? "absolute top-0.5 right-0.5 px-1 text-[0.625rem]"
                 : "ml-auto",
@@ -132,14 +147,33 @@ function Navigation({
   );
 }
 
+const TABLET_MEDIA_QUERY = "(min-width: 721px) and (max-width: 920px)";
+
+function subscribeTabletMedia(onStoreChange: () => void) {
+  const mql = window.matchMedia(TABLET_MEDIA_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getTabletSnapshot() {
+  return window.matchMedia(TABLET_MEDIA_QUERY).matches;
+}
+
 export default function DashboardSidebar({
   items,
   userRoleLabel,
+  userName,
   notifications,
   children,
 }: DashboardSidebarProps) {
   const pathname = (usePathname() || "/").replace(/\/+$/, "") || "/";
-  const [collapsed, setCollapsed] = useState(false);
+  const isTablet = useSyncExternalStore(
+    subscribeTabletMedia,
+    getTabletSnapshot,
+    () => false,
+  );
+  const [manualCollapsed, setManualCollapsed] = useState<boolean | null>(null);
+  const collapsed = manualCollapsed ?? isTablet;
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
 
@@ -170,7 +204,10 @@ export default function DashboardSidebar({
   const sidebarItems = items.filter(
     (item) => item.href !== notificationsHref || !notificationsHref,
   );
-  const role = userRoleLabel.replace(" Dashboard", "");
+  const role = userRoleLabel
+    .replace(" Dashboard", "")
+    .replace(" workspace", "");
+  const trimmedName = userName?.trim();
 
   return (
     <div className="bg-background text-foreground fixed inset-0 flex h-dvh overflow-hidden">
@@ -181,13 +218,14 @@ export default function DashboardSidebar({
         Skip to content
       </a>
       <aside
+        id="dashboard-sidebar"
         aria-label={userRoleLabel}
         data-collapsed={collapsed}
         className="workspace-sidebar bg-brand text-on-brand hidden h-full shrink-0 flex-col overflow-y-auto md:flex"
       >
         <div
           className={cn(
-            "mb-5 flex shrink-0 items-center justify-between gap-2",
+            "mb-6 flex shrink-0 items-center justify-between gap-2",
             collapsed && "flex-col",
           )}
         >
@@ -195,21 +233,27 @@ export default function DashboardSidebar({
             <Link
               href="/"
               aria-label="Abangers home"
-              className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-lg"
+              className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-[10px]"
             >
               <Home aria-hidden="true" className="size-5" />
             </Link>
           ) : (
-            <SiteBrand className="text-[1.425rem]" />
+            <SiteBrand className="text-[1.45rem]" />
           )}
           <button
             type="button"
+            aria-controls="dashboard-sidebar"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
-            className="border-on-brand/25 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2"
-            onClick={() => setCollapsed(!collapsed)}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="border-on-brand/20 text-on-brand hover:bg-on-brand/10 focus-visible:outline-primary inline-grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2"
+            onClick={() => setManualCollapsed(!collapsed)}
           >
-            <PanelLeft aria-hidden="true" className="size-[17px]" />
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" className="size-[17px]" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="size-[17px]" />
+            )}
           </button>
         </div>
         {!collapsed && (
@@ -284,11 +328,17 @@ export default function DashboardSidebar({
             {profileHref && (
               <Link
                 href={profileHref}
-                aria-label="Profile"
-                title="Profile"
-                className="bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-10 shrink-0 place-items-center rounded-full hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
+                aria-label={
+                  trimmedName ? `Profile for ${trimmedName}` : "Profile"
+                }
+                title={trimmedName ? `Profile for ${trimmedName}` : "Profile"}
+                className="bg-accent text-accent-foreground hover:ring-ring focus-visible:outline-ring ml-0.5 grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold hover:ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
               >
-                <UserRound aria-hidden="true" className="size-[18px]" />
+                {trimmedName ? (
+                  <span aria-hidden="true">{getInitials(trimmedName)}</span>
+                ) : (
+                  <UserRound aria-hidden="true" className="size-[18px]" />
+                )}
               </Link>
             )}
           </div>
