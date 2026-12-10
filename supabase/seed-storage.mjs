@@ -129,6 +129,22 @@ async function signInAs(email) {
 // Uploads one sample image from supabase/seed-storage/, leaving a file
 // that's already there alone.
 async function uploadSample(supabase, bucket, path, fileName) {
+  // Ask first (a HEAD request, no file sent) whether it's already there.
+  // Relying only on the upload's "409" broke on a re-run (#391): Storage
+  // refuses a file that's already there before reading all of it, and
+  // with a photo over ~128 KB the unread rest stayed on the connection,
+  // so the next upload on it hung until Storage answered 504. exists()
+  // says false when the file isn't there or this landlord can't read it;
+  // then we upload as before, and a 409 still counts as "already there".
+  const { data: alreadyThere } = await supabase.storage
+    .from(bucket)
+    .exists(path)
+    .catch(() => ({ data: false }));
+  if (alreadyThere) {
+    console.log(`seed-storage: already there: ${bucket}/${path}`);
+    return;
+  }
+
   const bytes = await readFile(
     new URL(`./seed-storage/${fileName}`, import.meta.url),
   );
