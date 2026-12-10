@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronRight,
-  Home,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   UserRound,
   X,
 } from "lucide-react";
+import AbangersLogo from "@/components/AbangersLogo";
 import DashboardNotifications, {
   type NotificationPreview,
 } from "@/components/DashboardNotifications";
@@ -246,11 +246,11 @@ export default function DashboardSidebar({
                 isAdmin ? "Abangers admin dashboard" : "Abangers home"
               }
               className={cn(
-                "bg-primary text-primary-foreground grid size-9 place-items-center",
+                "grid size-9 place-items-center border border-white/15 bg-[#28203a] p-1.5",
                 isAdmin ? "rounded-sm" : "rounded-[10px]",
               )}
             >
-              <Home aria-hidden="true" className="size-5" />
+              <AbangersLogo className="size-full" />
             </Link>
           ) : (
             <SiteBrand square={isAdmin} className="text-[1.45rem]" />
