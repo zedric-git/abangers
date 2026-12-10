@@ -590,13 +590,9 @@ input:-webkit-autofill:active {
   container-type: inline-size;
 }
 
-@container (min-width: 520px) {
-  .listing-property-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .listing-property-grid .listing-location-map {
-    min-height: 160px;
-    aspect-ratio: auto;
+@container (min-width: 640px) {
+  .listing-property-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
