@@ -8,14 +8,16 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { ArrowUpRight, Building2, MapPin } from "lucide-react";
 import AbangersLogo from "@/components/AbangersLogo";
 import LandlordAuthModal from "@/components/LandlordAuthModal";
 import ThemeToggle from "@/components/ThemeToggle";
 import type { PublicHomeStats } from "@/lib/home-stats";
 import { cn } from "@/lib/utils";
 import type { SignUpRole } from "@/lib/validations/auth";
+import type { ListingPreview } from "@/types/listing";
 import "./home-showcase.css";
 
 interface AbangFontPreset {
@@ -59,11 +61,11 @@ const ABANG_FONTS: readonly AbangFontPreset[] = [
 ];
 
 const CEBU_AREAS = [
-  "Talamban",
-  "Lahug & IT Park",
-  "Urgello",
-  "Mabolo",
-  "Mandaue",
+  { label: "Talamban", query: "Talamban" },
+  { label: "Lahug & IT Park", query: "Lahug" },
+  { label: "Urgello", query: "Urgello" },
+  { label: "Mabolo", query: "Mabolo" },
+  { label: "Mandaue", query: "Mandaue" },
 ] as const;
 
 const HOW_IT_WORKS_STEPS = [
@@ -112,7 +114,13 @@ interface AuthModalState {
   role: SignUpRole;
 }
 
-export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
+export default function HomeShowcase({
+  stats,
+  previewListings = [],
+}: {
+  stats: PublicHomeStats;
+  previewListings?: ListingPreview[];
+}) {
   const [authModal, setAuthModal] = useState<AuthModalState>({
     open: false,
     mode: "login",
@@ -128,9 +136,9 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
   const [heroInView, setHeroInView] = useState(true);
   const [revealedSections, setRevealedSections] = useState<boolean[]>([
     true,
-    false,
-    false,
-    false,
+    true,
+    true,
+    true,
   ]);
 
   // Typographic cross-dissolve for "abang."
@@ -280,7 +288,7 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
           }
         }
       },
-      { threshold: 0.4 },
+      { threshold: 0.15 },
     );
 
     for (const p of pages) {
@@ -462,6 +470,10 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
           </a>
 
           <div className="hs-topbar-actions">
+            <Link href="/listings" className="hs-topbar-link">
+              Browse rentals
+            </Link>
+
             <ThemeToggle className="hs-icon-btn h-[34px] w-[34px] rounded-full border-[var(--hs-divider)] bg-[var(--hs-panel)] text-[var(--hs-icon-purple)] hover:border-[var(--hs-icon-purple)] hover:bg-[var(--hs-panel)] pointer-coarse:size-11" />
 
             <button
@@ -470,7 +482,7 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
               aria-haspopup="dialog"
               onClick={() => openAuth("login", "landlord")}
             >
-              Login
+              Log in
             </button>
           </div>
         </header>
@@ -549,15 +561,6 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
                 onClick={() => openAuth("signup", "landlord")}
               >
                 I want to post my rental property
-              </button>
-
-              <button
-                type="button"
-                className="hs-btn-login-link"
-                aria-haspopup="dialog"
-                onClick={() => openAuth("login", "landlord")}
-              >
-                Login
               </button>
             </div>
           </div>
@@ -1733,12 +1736,86 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
               aria-label="Popular Cebu locations"
             >
               {CEBU_AREAS.map((area) => (
-                <span key={area} className="hs-area-chip">
+                <Link
+                  key={area.label}
+                  href={`/listings?q=${encodeURIComponent(area.query)}`}
+                  className="hs-area-chip"
+                >
                   <MapPin aria-hidden="true" className="size-3.5" />
-                  {area}
-                </span>
+                  {area.label}
+                </Link>
               ))}
             </div>
+
+            {previewListings.length > 0 && (
+              <div className="hs-preview-band" aria-label="Open Cebu listings">
+                <div className="hs-preview-header">
+                  <h3 className="hs-preview-heading">Open rooms right now</h3>
+                  <Link href="/listings" className="hs-preview-all">
+                    See all listings
+                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                  </Link>
+                </div>
+
+                <div className="hs-preview-grid">
+                  {previewListings.map((listing) => {
+                    const photo =
+                      listing.cover_image || listing.images?.[0] || null;
+                    const location = [listing.address, listing.city]
+                      .filter(Boolean)
+                      .join(", ");
+                    const roomsLabel =
+                      listing.available_rooms === 1
+                        ? "1 room left"
+                        : `${listing.available_rooms} rooms left`;
+
+                    return (
+                      <Link
+                        key={listing.id}
+                        href={`/listings/${listing.id}`}
+                        className="hs-preview-card"
+                      >
+                        <div className="hs-preview-media">
+                          {photo ? (
+                            <Image
+                              src={photo}
+                              alt=""
+                              fill
+                              unoptimized
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="hs-preview-placeholder">
+                              <Building2
+                                aria-hidden="true"
+                                className="size-7"
+                                strokeWidth={1.5}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <div className="hs-preview-body">
+                          <div className="hs-preview-meta">
+                            <span>{listing.property_type}</span>
+                            <span className="hs-preview-rooms">
+                              {roomsLabel}
+                            </span>
+                          </div>
+                          <p className="hs-preview-title">{listing.title}</p>
+                          {location && (
+                            <p className="hs-preview-location">{location}</p>
+                          )}
+                          <p className="hs-preview-price hs-tabular">
+                            ₱{listing.monthly_rent.toLocaleString("en-PH")}
+                            <span> / month</span>
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -1937,7 +2014,7 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
                   aria-haspopup="dialog"
                   onClick={() => openAuth("login", "landlord")}
                 >
-                  Login
+                  Log in
                 </button>
               </nav>
 

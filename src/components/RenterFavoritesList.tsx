@@ -14,6 +14,7 @@ import {
   Heart,
   MapPin,
   MessageCircle,
+  RotateCcw,
   Search,
   SearchX,
   Trash2,
@@ -23,6 +24,8 @@ import type { ListingPreview } from "@/types/listing";
 import { createClient } from "@/lib/supabase/client";
 import {
   FAVORITE_REMOVE_ERROR_MESSAGE,
+  FAVORITE_SAVE_ERROR_MESSAGE,
+  addFavorite,
   removeFavorite,
   type FavoritedListingItem,
 } from "@/lib/favorites";
@@ -65,6 +68,11 @@ export default function RenterFavoritesList({
     () => new Set(),
   );
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [lastRemoved, setLastRemoved] = useState<{
+    listingId: string;
+    title: string;
+  } | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   const hideCard = (listingId: string) => {
     setRemovedIds((prev) => new Set(prev).add(listingId));
@@ -78,16 +86,35 @@ export default function RenterFavoritesList({
     });
   };
 
-  const handleRemove = async (listingId: string) => {
+  const handleRemove = async (listingId: string, title?: string) => {
     setRemoveError(null);
     hideCard(listingId);
     const result = await removeFavorite(supabase, listingId);
     if (result.ok) {
+      if (title) {
+        setLastRemoved({ listingId, title });
+      }
       router.refresh();
       return;
     }
     showCardAgain(listingId);
     setRemoveError(result.error ?? FAVORITE_REMOVE_ERROR_MESSAGE);
+  };
+
+  const handleUndoRemove = async () => {
+    if (!lastRemoved || undoing) return;
+    const target = lastRemoved;
+    setUndoing(true);
+    setRemoveError(null);
+    const result = await addFavorite(supabase, target.listingId);
+    setUndoing(false);
+    if (result.ok) {
+      showCardAgain(target.listingId);
+      setLastRemoved(null);
+      router.refresh();
+      return;
+    }
+    setRemoveError(result.error ?? FAVORITE_SAVE_ERROR_MESSAGE);
   };
 
   const visibleItems = rawItems.filter((item) => {
@@ -225,6 +252,37 @@ export default function RenterFavoritesList({
             </p>
           )}
         </>
+      )}
+
+      {lastRemoved && (
+        <div
+          role="status"
+          className="border-divider bg-accent text-accent-foreground mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm"
+        >
+          <p className="min-w-0 flex-1 wrap-anywhere">
+            Removed <strong className="font-bold">{lastRemoved.title}</strong>{" "}
+            from Favorites.
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={undoing}
+              onClick={handleUndoRemove}
+              className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              {undoing ? "Restoring..." : "Undo"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLastRemoved(null)}
+              aria-label="Dismiss notification"
+              className="hover:bg-surface focus-visible:outline-ring inline-grid size-8 cursor-pointer place-items-center rounded-lg transition-colors focus-visible:outline-2 pointer-coarse:size-11"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
 
       {removeError && (
@@ -398,11 +456,11 @@ export default function RenterFavoritesList({
                     {!isPicking && (
                       <button
                         type="button"
-                        onClick={() => handleRemove(listing.id)}
+                        onClick={() => handleRemove(listing.id, listing.title)}
                         aria-label={`Remove ${listing.title} from Favorites`}
                         aria-pressed="true"
                         title="Remove from Favorites"
-                        className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring absolute top-[9px] right-[9px] z-10 grid size-[38px] cursor-pointer place-items-center rounded-lg border shadow-xs transition-colors focus-visible:outline-2"
+                        className="border-divider bg-surface text-error-text hover:bg-error-bg focus-visible:outline-ring absolute top-[9px] right-[9px] z-10 grid size-[38px] cursor-pointer place-items-center rounded-lg border shadow-xs transition-colors focus-visible:outline-2 pointer-coarse:size-11"
                       >
                         <Heart
                           className="size-4 fill-current"
@@ -472,13 +530,13 @@ export default function RenterFavoritesList({
                       <div className="border-divider flex flex-wrap items-center gap-x-1 gap-y-[5px] border-t pt-2.5">
                         <Link
                           href={listingPage}
-                          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 pointer-coarse:min-h-11"
                         >
                           View details
                         </Link>
                         <Link
                           href={`/dashboard/renter/messages?listing=${listing.id}`}
-                          className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-[5px] rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+                          className="text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-[5px] rounded-lg px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 pointer-coarse:min-h-11"
                         >
                           <MessageCircle
                             className="text-accent-foreground size-[15px]"

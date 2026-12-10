@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { resolveSafeNextPath } from "@/lib/auth/safe-next-path";
 import { profileSaveErrorMessage } from "@/lib/landlord-status-view";
 import {
   toPhMobileDigits,
@@ -40,10 +41,13 @@ interface RenterProfileFormProps {
    * error protection against null wipes and inline success notices.
    */
   mode?: "setup" | "edit";
+  /** Validated destination after completing initial renter profile setup. */
+  nextPath?: string;
 }
 
 export default function RenterProfileForm({
   mode = "setup",
+  nextPath,
 }: RenterProfileFormProps) {
   const router = useRouter();
   const supabase = createClient();
@@ -194,7 +198,7 @@ export default function RenterProfileForm({
         setSuccess("Profile updated successfully!");
         router.refresh();
       } else {
-        router.push("/dashboard/renter");
+        router.push(resolveSafeNextPath(nextPath, "/dashboard/renter"));
         router.refresh();
       }
     } catch (err) {

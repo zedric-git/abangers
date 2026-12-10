@@ -30,36 +30,36 @@ export default function GuestContactPrompt({
   return (
     <section
       aria-labelledby="contact-title"
-      className="border-divider bg-accent flex flex-wrap items-center justify-between gap-x-[22px] gap-y-2.5 rounded-xl border px-[15px] py-3.5"
+      className="bg-accent grid gap-3 rounded-lg p-3.5"
     >
       <div>
         <h2
           id="contact-title"
-          className="text-foreground mb-[5px] text-lg font-[750] tracking-[-0.015em]"
+          className="text-foreground mb-1 text-base font-[750] tracking-[-0.015em]"
         >
-          Landlord Contact Details
+          Contact the landlord
         </h2>
-        <p className="text-muted-foreground max-w-[70ch] text-sm">
-          Create a renter account or log in to message the landlord and see
-          their contact info in Abangers.
+        <p className="text-muted-foreground text-sm leading-relaxed text-pretty">
+          Create a free renter account or log in to message the landlord, view
+          contact details, and book visits.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2 max-[639px]:w-full">
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setModalMode("login")}
-          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-[13px] py-[7px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px max-[639px]:min-h-11 max-[639px]:flex-auto"
-        >
-          Log In
-        </button>
+      <div className="grid gap-2">
         <button
           type="button"
           aria-haspopup="dialog"
           onClick={() => setModalMode("signup")}
-          className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-[13px] py-[7px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px max-[639px]:min-h-11 max-[639px]:flex-auto"
+          className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border px-4 py-2 text-sm font-bold transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px"
         >
           Create Renter Account
+        </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setModalMode("login")}
+          className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border px-4 py-2 text-sm font-bold transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px"
+        >
+          Log in
         </button>
       </div>
 

@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  MessageSquare,
   Minus,
   Plus,
   Users,
@@ -228,24 +229,24 @@ export default function BookVisitDialog({
       <DialogTrigger asChild>
         <button
           type="button"
-          className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold shadow-xs transition-colors"
+          className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2"
         >
-          <Calendar className="h-3.5 w-3.5" />
+          <Calendar className="size-4" aria-hidden="true" />
           <span>Book Visit</span>
         </button>
       </DialogTrigger>
 
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-lg dark:border-zinc-800 dark:bg-zinc-900">
+      <DialogContent className="border-divider bg-surface max-h-[90vh] overflow-y-auto rounded-xl border p-6 shadow-2xl sm:max-w-lg">
         <DialogHeader className="space-y-2 text-left">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/70 dark:text-purple-400">
-              <Calendar className="h-5 w-5" />
+            <div className="bg-accent text-accent-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
+              <Calendar className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+              <DialogTitle className="text-foreground text-base font-bold">
                 Book a Property Visit
               </DialogTitle>
-              <DialogDescription className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+              <DialogDescription className="text-muted-foreground truncate text-xs">
                 {listingTitle}
               </DialogDescription>
             </div>
@@ -254,9 +255,12 @@ export default function BookVisitDialog({
 
         {/* State 1: Availability failed to load */}
         {availabilityLoadError ? (
-          <div className="mt-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
+          <div className="border-divider bg-error-bg text-error-text mt-2 rounded-xl border p-4 text-xs">
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
               <p>
                 We couldn&apos;t load the landlord&apos;s visiting hours right
                 now. Please refresh the page and try again.
@@ -265,34 +269,59 @@ export default function BookVisitDialog({
           </div>
         ) : !availability ? (
           /* State 2: Landlord hasn't set visiting hours yet */
-          <div className="mt-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-            <div className="flex items-start gap-2.5">
-              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="space-y-1">
-                <p className="font-semibold">
-                  This landlord hasn&apos;t set visiting hours yet.
-                </p>
-                <p className="text-amber-800/80 dark:text-amber-300/80">
-                  You can use Chat Landlord to ask when the property is open for
-                  visits.
-                </p>
+          <div className="mt-2 space-y-4">
+            <div className="border-divider bg-warn-bg text-warn rounded-xl border p-4 text-xs">
+              <div className="flex items-start gap-2.5">
+                <CalendarClock
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    This landlord hasn&apos;t set visiting hours yet.
+                  </p>
+                  <p className="opacity-90">
+                    Message the landlord directly to ask when the property is
+                    open for visits.
+                  </p>
+                </div>
               </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-2"
+              >
+                Close
+              </button>
+              <Link
+                href={`/dashboard/renter/messages?listing=${listingId}`}
+                onClick={() => setOpen(false)}
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-bold focus-visible:outline-2"
+              >
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                <span>Message landlord</span>
+              </Link>
             </div>
           </div>
         ) : submittedSummary ? (
           /* State 3: Request submitted successfully (checked before activeRequest so router.refresh() doesn't hide it) */
           <div className="mt-2 space-y-4">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-100">
+            <div className="border-divider bg-good-bg text-good rounded-xl border p-4 text-xs">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <div className="space-y-1">
                   <p className="font-bold">Visit request sent!</p>
-                  <p className="text-emerald-800 dark:text-emerald-200">
+                  <p>
                     {formatDateReadable(submittedSummary.date)} •{" "}
                     {submittedSummary.label} • {submittedSummary.attendees}{" "}
                     {submittedSummary.attendees === 1 ? "person" : "people"}
                   </p>
-                  <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80">
+                  <p className="text-[11px] opacity-90">
                     The landlord will review your request. You can track its
                     status in My Visits.
                   </p>
@@ -304,13 +333,13 @@ export default function BookVisitDialog({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-2"
               >
                 Done
               </button>
               <Link
                 href="/dashboard/renter/visits"
-                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center justify-center rounded-xl px-4 text-xs font-semibold shadow-xs"
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 items-center justify-center rounded-lg border px-4 text-xs font-bold focus-visible:outline-2"
               >
                 View My Visits
               </Link>
@@ -319,9 +348,12 @@ export default function BookVisitDialog({
         ) : activeRequest && activeRequestCopy ? (
           /* State 4: Renter already has an active request for this listing */
           <div className="mt-2 space-y-4">
-            <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 text-xs text-purple-950 dark:border-purple-900/50 dark:bg-purple-950/30 dark:text-purple-100">
+            <div className="border-divider bg-accent text-accent-foreground rounded-xl border p-4 text-xs">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <p className="leading-relaxed font-medium">
                   {activeRequestCopy}
                 </p>
@@ -331,13 +363,13 @@ export default function BookVisitDialog({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="h-9 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-2"
               >
                 Close
               </button>
               <Link
                 href="/dashboard/renter/visits"
-                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center justify-center rounded-xl px-4 text-xs font-semibold shadow-xs"
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 items-center justify-center rounded-lg border px-4 text-xs font-bold focus-visible:outline-2"
               >
                 View in My Visits
               </Link>
@@ -348,11 +380,11 @@ export default function BookVisitDialog({
           <form onSubmit={handleSubmit} className="mt-2 space-y-5">
             {/* 1. Date picker (next 14 open days in PH time) */}
             <fieldset className="space-y-2">
-              <legend className="block text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+              <legend className="text-muted-foreground block text-xs font-bold tracking-wider uppercase">
                 1. Choose a Date
               </legend>
               {datesWithSlots.every((d) => d.openSlots.length === 0) ? (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
+                <p className="border-divider bg-subtle text-muted-foreground rounded-xl border p-3 text-xs">
                   No open visit dates are available in the next 14 days.
                 </p>
               ) : (
@@ -367,19 +399,19 @@ export default function BookVisitDialog({
                         aria-pressed={isSelected}
                         disabled={!hasOpenSlots || submitting}
                         onClick={() => handleDateChange(d.date)}
-                        className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-all ${
+                        className={`focus-visible:outline-ring flex min-h-11 flex-col items-center justify-center rounded-lg border px-2 py-2 text-center transition-colors focus-visible:outline-2 ${
                           isSelected
-                            ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
+                            ? "border-primary-border-hover bg-primary text-primary-foreground shadow-xs"
                             : hasOpenSlots
-                              ? "border-zinc-200 bg-white text-zinc-800 hover:border-purple-300 hover:bg-purple-50/50 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:border-purple-700"
-                              : "cursor-not-allowed border-zinc-100 bg-zinc-50 text-zinc-400 opacity-50 dark:border-zinc-800/50 dark:bg-zinc-900"
+                              ? "border-divider bg-background text-foreground hover:border-accent-foreground hover:bg-accent cursor-pointer"
+                              : "border-divider bg-subtle text-muted-foreground cursor-not-allowed opacity-50"
                         }`}
                       >
                         <span
                           className={`text-[10px] font-semibold uppercase ${
                             isSelected
-                              ? "text-purple-100"
-                              : "text-zinc-400 dark:text-zinc-500"
+                              ? "text-primary-foreground/80"
+                              : "text-muted-foreground"
                           }`}
                         >
                           {d.isToday ? "Today" : d.shortDay}
@@ -394,16 +426,16 @@ export default function BookVisitDialog({
 
             {/* 2. 60-minute time slot picker */}
             <fieldset className="space-y-2">
-              <legend className="flex w-full items-center justify-between text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+              <legend className="text-muted-foreground flex w-full items-center justify-between text-xs font-bold tracking-wider uppercase">
                 <span>2. Choose a 1-Hour Slot</span>
-                <span className="flex items-center gap-1 text-[11px] font-normal tracking-normal text-zinc-400 normal-case">
-                  <Clock className="h-3 w-3" />
+                <span className="text-muted-foreground flex items-center gap-1 text-[11px] font-normal tracking-normal normal-case">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
                   Philippine Time
                 </span>
               </legend>
 
               {currentDaySlots.length === 0 ? (
-                <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400">
+                <p className="border-divider bg-subtle text-muted-foreground rounded-xl border p-3 text-xs">
                   No remaining slots for this date. Please pick another day.
                 </p>
               ) : (
@@ -425,17 +457,19 @@ export default function BookVisitDialog({
                           setSelectedSlot(slot);
                           setErrorMessage(null);
                         }}
-                        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
+                        className={`focus-visible:outline-ring flex min-h-11 items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 ${
                           isTaken
-                            ? "cursor-not-allowed border-rose-200 bg-rose-50/60 text-rose-400 line-through dark:border-rose-900/40 dark:bg-rose-950/30"
+                            ? "border-divider bg-error-bg text-error-text cursor-not-allowed opacity-75"
                             : isSelected
-                              ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
-                              : "border-zinc-200 bg-white text-zinc-800 hover:border-purple-300 hover:bg-purple-50/50 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:border-purple-700"
+                              ? "border-primary-border-hover bg-primary text-primary-foreground shadow-xs"
+                              : "border-divider bg-background text-foreground hover:border-accent-foreground hover:bg-accent cursor-pointer"
                         }`}
                       >
-                        <span>{slot.label}</span>
+                        <span className={isTaken ? "line-through" : undefined}>
+                          {slot.label}
+                        </span>
                         {isTaken && (
-                          <span className="ml-1 text-[10px] font-bold no-underline">
+                          <span className="ml-1 text-[10px] font-bold">
                             Taken
                           </span>
                         )}
@@ -447,14 +481,17 @@ export default function BookVisitDialog({
             </fieldset>
 
             {/* 3. Attendees (1 to 5) */}
-            <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
+            <div className="border-divider bg-background flex items-center justify-between rounded-xl border px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <Users className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                <Users
+                  className="text-accent-foreground h-4 w-4"
+                  aria-hidden="true"
+                />
                 <div>
-                  <p className="text-xs font-bold text-zinc-800 dark:text-zinc-100">
+                  <p className="text-foreground text-xs font-bold">
                     Number of Attendees
                   </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-muted-foreground text-[11px]">
                     {MIN_ATTENDEES} to {MAX_ATTENDEES} people
                   </p>
                 </div>
@@ -468,11 +505,11 @@ export default function BookVisitDialog({
                     setAttendees((prev) => Math.max(MIN_ATTENDEES, prev - 1))
                   }
                   aria-label="Decrease attendees"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                  className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                <span className="w-6 text-center text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                <span className="text-foreground w-6 text-center text-sm font-bold tabular-nums">
                   {attendees}
                 </span>
                 <button
@@ -482,9 +519,9 @@ export default function BookVisitDialog({
                     setAttendees((prev) => Math.min(MAX_ATTENDEES, prev + 1))
                   }
                   aria-label="Increase attendees"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                  className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -494,15 +531,15 @@ export default function BookVisitDialog({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="visit-message"
-                  className="text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400"
+                  className="text-muted-foreground text-xs font-bold tracking-wider uppercase"
                 >
                   Optional Note
                 </label>
                 <span
-                  className={`text-[11px] font-medium ${
+                  className={`text-[11px] font-medium tabular-nums ${
                     message.length >= MAX_MESSAGE_LENGTH
-                      ? "text-rose-600 dark:text-rose-400"
-                      : "text-zinc-400"
+                      ? "text-error-text"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {message.length} / {MAX_MESSAGE_LENGTH}
@@ -516,35 +553,43 @@ export default function BookVisitDialog({
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Introduce yourself or share any questions for the visit..."
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 focus:outline-none disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-ring w-full rounded-lg border px-3.5 py-2.5 text-sm focus-visible:outline-2 disabled:opacity-60"
               />
             </div>
 
             {errorMessage && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+                className="border-divider bg-error-bg text-error-text flex items-start gap-2.5 rounded-xl border p-3 text-xs"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+            <div className="border-divider flex items-center justify-end gap-2.5 border-t pt-4">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => setOpen(false)}
-                className="h-10 rounded-xl px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-2"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting || !effectiveDate || !selectedSlot}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-xs font-bold shadow-xs transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border px-5 text-xs font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {submitting && (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
                 <span>{submitting ? "Sending..." : "Send Visit Request"}</span>
               </button>
             </div>

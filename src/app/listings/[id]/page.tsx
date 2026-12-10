@@ -121,16 +121,6 @@ export default async function ListingDetailPage({
     redirect(MISSING_PUBLIC_LISTING_REDIRECT_PATH);
   }
 
-  const backLink = (
-    <Link
-      href={backHref}
-      className="text-accent-foreground focus-visible:outline-ring mt-0.5 mb-2.5 inline-flex min-h-10 items-center gap-1.5 text-sm font-[750] hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] max-[639px]:min-h-11"
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Back to Listings
-    </Link>
-  );
-
   // The same frame for the listing and for the error: the top bar of
   // /listings (Log In / Sign Up, or My Dashboard / Log Out), then the page.
   const frame = (content: React.ReactNode, breadcrumbTitle?: string) => (
@@ -149,25 +139,33 @@ export default async function ListingDetailPage({
         tabIndex={-1}
         className="public-frame flex-1 pt-4 pb-[34px] max-[639px]:pt-2.5"
       >
-        <div className="mx-auto max-w-[1050px]">
-          {breadcrumbTitle && (
-            <nav
-              aria-label="Breadcrumb"
-              className="text-muted-foreground flex flex-wrap items-center gap-[5px] text-[0.8125rem]"
+        <div className="mx-auto max-w-[1080px]">
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+          >
+            <Link
+              href={backHref}
+              className="text-accent-foreground focus-visible:outline-ring inline-flex min-h-10 items-center gap-1.5 font-[750] hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] max-[639px]:min-h-11"
             >
-              <Link
-                href={backHref}
-                className="text-accent-foreground hover:underline"
-              >
-                Listings
-              </Link>
-              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-              <span aria-current="page" className="wrap-anywhere">
-                {breadcrumbTitle}
-              </span>
-            </nav>
-          )}
-          {backLink}
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+              Back to Listings
+            </Link>
+            {breadcrumbTitle && (
+              <>
+                <ChevronRight
+                  className="text-muted-foreground hidden size-3.5 shrink-0 sm:inline"
+                  aria-hidden="true"
+                />
+                <span
+                  aria-current="page"
+                  className="text-muted-foreground hidden truncate sm:inline"
+                >
+                  {breadcrumbTitle}
+                </span>
+              </>
+            )}
+          </nav>
           {content}
         </div>
       </main>
@@ -198,20 +196,19 @@ export default async function ListingDetailPage({
   const listing = lookup.listing;
 
   return frame(
-    // Reusable Listing Detail View (#93)
-    <div className="border-divider bg-surface rounded-xl border p-4 max-[639px]:p-[9px]">
-      <ListingDetailView
-        listing={listingRowToFormValues(listing)}
-        // Share (#334): this page's own link. Hidden on a landlord's own
-        // draft or archived listing, which only they can open.
-        shareButton={<ShareListingButton listing={listing} />}
-        contactPrompt={
-          seesContactInfo ? undefined : (
-            <GuestContactPrompt listingId={id} listingTitle={listing.title} />
-          )
-        }
-      />
-    </div>,
+    // Reusable Listing Detail View (#93) — rendered directly on bg-background
+    // so inner sections are not wrapped in an extra card shell (#402).
+    <ListingDetailView
+      listing={listingRowToFormValues(listing)}
+      // Share (#334): this page's own link. Hidden on a landlord's own
+      // draft or archived listing, which only they can open.
+      shareButton={<ShareListingButton listing={listing} />}
+      contactPrompt={
+        seesContactInfo ? undefined : (
+          <GuestContactPrompt listingId={id} listingTitle={listing.title} />
+        )
+      }
+    />,
     listing.title,
   );
 }
