@@ -158,7 +158,7 @@ export default function RenterBookingsView({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border px-[11px] py-1 text-[0.82rem] font-[650] whitespace-nowrap transition-colors focus-visible:outline-2 max-[530px]:min-h-10 max-[530px]:flex-1 max-[530px]:justify-center max-[530px]:gap-1 max-[530px]:px-1 ${
+                  className={`btn-surface-depth focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border px-[11px] py-1 text-[0.82rem] font-[650] whitespace-nowrap focus-visible:outline-2 max-[530px]:min-h-10 max-[530px]:flex-1 max-[530px]:justify-center max-[530px]:gap-1 max-[530px]:px-1 ${
                     isSelected
                       ? "border-ring bg-accent text-accent-foreground"
                       : "border-divider bg-surface text-foreground hover:bg-subtle"
@@ -195,7 +195,7 @@ export default function RenterBookingsView({
             </div>
           </div>
         ) : initialBookings.length === 0 ? (
-          <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
+          <div className="surface-depth border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
             <CheckSquare
               className="text-accent-foreground size-7"
               aria-hidden="true"
@@ -206,7 +206,7 @@ export default function RenterBookingsView({
             </p>
             <Link
               href="/dashboard/renter"
-              className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors"
+              className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover mt-2 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710]"
             >
               <Search className="size-4" aria-hidden="true" />
               Find a Place
@@ -225,7 +225,7 @@ export default function RenterBookingsView({
               return (
                 <article
                   key={booking.id}
-                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[18px] px-5 py-[18px] max-[1050px]:grid-cols-[auto_minmax(0,1fr)] max-[1050px]:items-start max-[530px]:gap-2.5 max-[530px]:px-3 max-[530px]:py-3.5"
+                  className="hover:bg-subtle/35 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[18px] px-5 py-[18px] transition-colors duration-150 max-[1050px]:grid-cols-[auto_minmax(0,1fr)] max-[1050px]:items-start max-[530px]:gap-2.5 max-[530px]:px-3 max-[530px]:py-3.5"
                 >
                   {/* Compact 4:3 Cover Photo */}
                   <div className="bg-accent text-accent-foreground relative grid aspect-[4/3] w-[112px] shrink-0 place-items-center overflow-hidden rounded-lg max-[530px]:w-[78px]">

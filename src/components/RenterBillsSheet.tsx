@@ -46,7 +46,7 @@ export function RenterBillsSheet({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="bg-surface border-divider flex w-full flex-col gap-0 p-0 sm:max-w-lg"
+        className="surface-elevated bg-surface border-divider flex w-full flex-col gap-0 p-0 sm:max-w-lg"
       >
         <SheetHeader className="border-divider bg-subtle/40 border-b px-5 py-4">
           <div className="flex items-start justify-between gap-3">
@@ -67,7 +67,7 @@ export function RenterBillsSheet({
           </div>
 
           <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="border-divider bg-surface rounded-xl border p-2.5">
+            <div className="surface-depth border-divider bg-surface rounded-xl border p-2.5">
               <span className="text-muted-foreground block text-xs font-medium">
                 Total owed
               </span>
@@ -75,7 +75,7 @@ export function RenterBillsSheet({
                 {formatPeso(summary.outstanding)}
               </span>
             </div>
-            <div className="border-divider bg-error-bg rounded-xl border p-2.5">
+            <div className="surface-depth border-divider bg-error-bg rounded-xl border p-2.5">
               <span className="text-error-text block text-xs font-medium">
                 Overdue
               </span>
@@ -83,7 +83,7 @@ export function RenterBillsSheet({
                 {formatPeso(summary.overdue)}
               </span>
             </div>
-            <div className="border-divider bg-surface rounded-xl border p-2.5">
+            <div className="surface-depth border-divider bg-surface rounded-xl border p-2.5">
               <span className="text-muted-foreground block text-xs font-medium">
                 Paid
               </span>

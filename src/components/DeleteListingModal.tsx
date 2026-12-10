@@ -46,8 +46,8 @@ export default function DeleteListingModal({
   };
 
   return createPortal(
-    <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 duration-200">
-      <div className="border-divider bg-surface text-foreground w-full max-w-[480px] rounded-[13px] border p-5 shadow-2xl">
+    <div className="ab-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-[#21162d8a] p-4 backdrop-blur-xs">
+      <div className="surface-elevated ab-dialog-enter border-divider bg-surface text-foreground w-full max-w-[480px] rounded-[13px] border p-5">
         <header className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-lg font-bold">Delete listing?</h3>
           <button
@@ -82,7 +82,7 @@ export default function DeleteListingModal({
             type="button"
             onClick={onClose}
             disabled={deleting}
-            className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 disabled:opacity-50"
+            className="btn-surface-depth border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-bold focus-visible:outline-2 disabled:opacity-50"
           >
             Cancel
           </button>
@@ -90,7 +90,7 @@ export default function DeleteListingModal({
             type="button"
             onClick={handleDelete}
             disabled={deleting}
-            className="border-divider bg-danger-bg text-danger focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-opacity hover:opacity-90 focus-visible:outline-2 disabled:opacity-50"
+            className="btn-surface-depth border-divider bg-danger-bg text-danger focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold hover:opacity-90 focus-visible:outline-2 disabled:opacity-50"
           >
             {deleting ? (
               <>

@@ -56,7 +56,7 @@ export default function PublicListingCard({
   return (
     <article
       className={cn(
-        "group border-divider bg-surface hover:border-divider-strong focus-within:border-ring relative flex flex-col overflow-hidden rounded-xl border transition-colors",
+        "surface-interactive group border-divider bg-surface hover:border-divider-strong focus-within:border-ring relative flex flex-col overflow-hidden rounded-xl border",
         selection?.pressed && "border-ring ring-ring ring-1",
         showOccupiedFlag &&
           "border-rose-200/70 opacity-90 dark:border-rose-950/50 dark:opacity-85",
@@ -111,7 +111,7 @@ export default function PublicListingCard({
             alt={listing.title}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
+            className="object-cover duration-500 ease-out motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
@@ -119,10 +119,16 @@ export default function PublicListingCard({
           </div>
         )}
 
+        {/* Subtle top gradient scrim for badge & favorite legibility */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/22 via-black/6 to-transparent"
+        />
+
         {/* Status Badge */}
         <div className="absolute top-3 left-3 z-20">
           <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-xs ${statusView.badgeClassName}`}
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm backdrop-blur-md ${statusView.badgeClassName}`}
           >
             {statusView.label}
           </span>
@@ -145,7 +151,7 @@ export default function PublicListingCard({
         {/* Price & Occupancy */}
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-1">
-            <span className="text-xl font-extrabold text-zinc-950 dark:text-zinc-50">
+            <span className="text-xl font-extrabold text-zinc-950 tabular-nums dark:text-zinc-50">
               ₱{listing.monthly_rent.toLocaleString("en-US")}
             </span>
             <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">

@@ -105,17 +105,22 @@ export default function LandlordDashboardShell({
         <main
           id="workspace-content"
           tabIndex={-1}
-          className={`bg-background min-h-0 min-w-0 flex-1 ${
+          className={`bg-background relative min-h-0 min-w-0 flex-1 ${
             isMessagesRoute
               ? "flex flex-col overflow-hidden px-[clamp(13px,3.6vw,53px)] py-[clamp(10px,2dvh,18px)]"
               : "overflow-y-auto px-[clamp(13px,3.6vw,53px)] py-5 md:py-8"
           }`}
         >
+          {/* Subtle top-right ambient tint, kept clear of the left active-tab seam */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_55%_65%_at_86%_0%,rgba(95,62,135,0.055),transparent_72%)] dark:bg-[radial-gradient(ellipse_55%_65%_at_86%_0%,rgba(221,243,152,0.045),transparent_72%)]"
+          />
           <div
             className={
               isMessagesRoute
-                ? "mx-auto flex min-h-0 w-full max-w-[1450px] flex-1 flex-col"
-                : "mx-auto w-full max-w-[1450px]"
+                ? "relative z-10 mx-auto flex min-h-0 w-full max-w-[1450px] flex-1 flex-col"
+                : "workspace-enter relative z-10 mx-auto w-full max-w-[1450px]"
             }
           >
             {children}

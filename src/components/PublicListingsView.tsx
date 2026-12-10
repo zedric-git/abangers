@@ -930,7 +930,7 @@ export default function PublicListingsView({
             onClick={openFilterDrawer}
             aria-haspopup="dialog"
             aria-expanded={isFilterDrawerOpen}
-            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:hidden"
+            className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] lg:hidden"
           >
             <SlidersHorizontal className="text-accent-foreground size-4" />
             <span>Filters</span>
@@ -941,7 +941,7 @@ export default function PublicListingsView({
             type="button"
             onClick={() => setIsFilterPanelOpen((prev) => !prev)}
             aria-expanded={isFilterPanelOpen}
-            className={`hidden min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:inline-flex ${
+            className={`btn-surface-depth hidden min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] lg:inline-flex ${
               isFilterPanelOpen
                 ? "border-accent bg-accent text-accent-foreground hover:border-ring"
                 : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
@@ -978,7 +978,7 @@ export default function PublicListingsView({
               }}
               aria-label="Search by university, street, or boarding house name"
               placeholder="Neighborhood, street, or rental name"
-              className="border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:outline-ring flex min-h-[46px] w-full rounded-lg border py-2 pr-10 pl-[39px] text-[0.9375rem] transition-colors focus-visible:outline-2 max-[639px]:text-base"
+              className="surface-depth border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-ring flex min-h-[46px] w-full rounded-lg border py-2 pr-10 pl-[39px] text-[0.9375rem] focus-visible:outline-2 max-[639px]:text-base"
             />
             {searchQuery && (
               <button
@@ -996,7 +996,7 @@ export default function PublicListingsView({
           <button
             type="submit"
             disabled={lookupStatus === "searching"}
-            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-wait disabled:opacity-70"
+            className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] disabled:cursor-wait disabled:opacity-70"
           >
             {lookupStatus === "searching" && (
               <Loader2 className="size-4 animate-spin" />
@@ -1030,7 +1030,7 @@ export default function PublicListingsView({
 
         {/* Active filters bar: appears only when filters are active */}
         {activeFilterCount > 0 && (
-          <div className="public-filter-summary border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
+          <div className="surface-depth public-filter-summary border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
             <strong className="text-foreground">
               Filters active ({activeFilterCount})
             </strong>
@@ -1104,7 +1104,7 @@ export default function PublicListingsView({
             aria-label="Property filters"
             className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-[clamp(202px,18vw,240px)]"
           >
-            <div className="border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
+            <div className="surface-depth border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
               <div className="border-divider flex min-h-[51px] shrink-0 items-center justify-between gap-2 border-b px-[13px] py-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-foreground text-base font-[750]">
@@ -1189,7 +1189,7 @@ export default function PublicListingsView({
         >
           {/* MAIN CONTENT: MAP VIEW OR CARDS GRID */}
           {viewMode === "map" ? (
-            <div className="border-divider relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
+            <div className="surface-depth border-divider relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
               <ListingsMap
                 listings={mapPins}
                 searchCenter={searchCenter}
@@ -1205,7 +1205,7 @@ export default function PublicListingsView({
             </div>
           ) : filteredListings.length === 0 ? (
             /* Empty State */
-            <div className="border-divider-strong bg-surface grid justify-items-center gap-[9px] rounded-xl border border-dashed px-4 py-[38px] text-center">
+            <div className="surface-depth border-divider-strong bg-surface grid justify-items-center gap-[9px] rounded-xl border border-dashed px-4 py-[38px] text-center">
               <SearchX
                 className="text-accent-foreground size-7"
                 aria-hidden="true"
@@ -1282,7 +1282,7 @@ export default function PublicListingsView({
                   return (
                     <article
                       key={listing.id}
-                      className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow,transform] duration-150 hover:shadow-[0_4px_12px_#2a193215] motion-safe:hover:-translate-y-0.5"
+                      className="surface-interactive group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border"
                     >
                       <div className="bg-subtle relative aspect-[2.15] w-full overflow-hidden">
                         <Link
@@ -1298,7 +1298,7 @@ export default function PublicListingsView({
                               alt=""
                               fill
                               unoptimized
-                              className="object-cover motion-safe:transition-transform motion-safe:duration-180 motion-safe:group-hover:scale-[1.025]"
+                              className="object-cover duration-500 ease-out motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]"
                             />
                           ) : (
                             <div className="text-accent-foreground grid size-full place-items-center">

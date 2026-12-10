@@ -58,13 +58,13 @@ export default function VerificationBanner({
   const ToneIcon = tone.icon;
 
   const actionButtonClass =
-    "border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold transition-colors focus-visible:outline-2 pointer-coarse:min-h-11";
+    "btn-surface-depth group border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-[0.82rem] font-bold focus-visible:outline-2 pointer-coarse:min-h-11";
 
   return (
     <section
       aria-labelledby={TITLE_ID}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-[0.86rem]",
+        "surface-depth border-divider/60 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-[0.86rem]",
         tone.box,
       )}
     >
@@ -91,12 +91,18 @@ export default function VerificationBanner({
             className={actionButtonClass}
           >
             {banner.action.label}
-            <ArrowRight className="size-4" aria-hidden="true" />
+            <ArrowRight
+              className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </button>
         ) : (
           <Link href={banner.action.href} className={actionButtonClass}>
             {banner.action.label}
-            <ArrowRight className="size-4" aria-hidden="true" />
+            <ArrowRight
+              className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
         ))}
     </section>
