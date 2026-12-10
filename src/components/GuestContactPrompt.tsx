@@ -3,7 +3,6 @@
 // A Client Component: its buttons open the login / sign-up popup.
 
 import { useState } from "react";
-import { LogIn, UserPlus } from "lucide-react";
 import LandlordAuthModal from "@/components/LandlordAuthModal";
 
 interface GuestContactPromptProps {
@@ -29,35 +28,39 @@ export default function GuestContactPrompt({
   const [modalMode, setModalMode] = useState<"login" | "signup" | null>(null);
 
   return (
-    <div className="border-divider bg-accent rounded-xl border p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-foreground text-lg font-bold">
-            Landlord Contact Details
-          </h3>
-          <p className="text-muted-foreground mt-0.5 text-sm">
-            Sign up or log in to message the landlord and see their contact
-            info.
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setModalMode("login")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-4 py-2.5 text-sm font-semibold text-purple-800 shadow-xs transition-colors hover:bg-purple-50 dark:border-purple-800 dark:bg-purple-900 dark:text-purple-100 dark:hover:bg-purple-800"
-          >
-            <LogIn className="h-4 w-4" />
-            Log In
-          </button>
-          <button
-            type="button"
-            onClick={() => setModalMode("signup")}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-xs transition-colors"
-          >
-            <UserPlus className="h-4 w-4" />
-            Sign Up
-          </button>
-        </div>
+    <section
+      aria-labelledby="contact-title"
+      className="border-divider bg-accent flex flex-wrap items-center justify-between gap-x-[22px] gap-y-2.5 rounded-xl border px-[15px] py-3.5"
+    >
+      <div>
+        <h2
+          id="contact-title"
+          className="text-foreground mb-[5px] text-lg font-[750] tracking-[-0.015em]"
+        >
+          Landlord Contact Details
+        </h2>
+        <p className="text-muted-foreground max-w-[70ch] text-sm">
+          Create a renter account or log in to message the landlord and see
+          their contact info in Abangers.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2 max-[639px]:w-full">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setModalMode("login")}
+          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-[13px] py-[7px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px max-[639px]:min-h-11 max-[639px]:flex-auto"
+        >
+          Log In
+        </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setModalMode("signup")}
+          className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-[13px] py-[7px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px max-[639px]:min-h-11 max-[639px]:flex-auto"
+        >
+          Create Renter Account
+        </button>
       </div>
 
       {/* Mounted only while open, so each opening starts on its own form. */}
@@ -72,6 +75,6 @@ export default function GuestContactPrompt({
           redirectTo={`/listings/${listingId}`}
         />
       )}
-    </div>
+    </section>
   );
 }

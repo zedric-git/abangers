@@ -7,15 +7,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
+  BadgeCheck,
   Ban,
-  Building,
+  Building2,
   Check,
-  ChevronDown,
   Loader2,
   MapPin,
   Search,
-  Trophy,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import type { ListingPreview } from "@/types/listing";
@@ -24,12 +23,12 @@ import {
   HOUSE_RULES_OPTIONS,
 } from "@/lib/listing-features";
 import {
-  buildCompareTable,
+  matchesListingFeatures,
+  matchesListingHouseRules,
+} from "@/lib/filter-listings";
+import {
   missSummary,
   rankComparedListings,
-  type BestMatchResult,
-  type CompareCell,
-  type CompareRow,
   type RankedPlace,
 } from "@/lib/compare-listings";
 import {
@@ -39,27 +38,65 @@ import {
   parseCompareSearchParams,
   type ComparePriority,
 } from "@/lib/validations/compare";
-import { formatDistance, type SearchCenter } from "@/lib/geo";
+import {
+  distanceKm,
+  formatDistance,
+  listingCoordinates,
+  type SearchCenter,
+} from "@/lib/geo";
 import {
   RENTAL_PLACE_SEARCH,
   searchPlaces,
   type PlaceResult,
 } from "@/lib/nominatim";
 import { listingStatusView } from "@/lib/listing-status-view";
-import { cn } from "@/lib/utils";
 
 const FAVORITES_PATH = "/dashboard/renter/favorites";
 
-// A compared place's own page, which leads back to Favorites (#309).
 function listingPagePath(listingId: string): string {
   return `/dashboard/renter/listings/${listingId}?from=favorites`;
 }
 
 function formatPeso(amount: number): string {
-  return `₱${amount.toLocaleString("en-US")}`;
+  return `₱${amount.toLocaleString("en-PH")}`;
 }
 
-// "What matters most", in the order the control shows them.
+function listingPhoto(listing: ListingPreview): string {
+  return listing.cover_image || listing.images?.[0] || "";
+}
+
+function availabilityPill(listing: ListingPreview, onSurface = false) {
+  const statusView = listingStatusView(
+    listing.available_rooms <= 0
+      ? "fully_occupied"
+      : listing.availability_status,
+  );
+  const isFull = statusView.group === "occupied";
+  const isLastRoom =
+    listing.available_rooms === 1 || statusView.status === "almost_full";
+  const text = isFull
+    ? "Fully occupied"
+    : listing.available_rooms === 1
+      ? "1 room left"
+      : `${listing.available_rooms} rooms available`;
+
+  const colorClass = onSurface
+    ? "bg-surface text-foreground"
+    : isFull
+      ? "bg-error-bg text-error-text"
+      : isLastRoom
+        ? "bg-warn-bg text-warn"
+        : "bg-good-bg text-good";
+
+  return (
+    <span
+      className={`inline-flex rounded-[5px] px-[7px] py-1 text-[0.72rem] font-[710] whitespace-nowrap tabular-nums ${colorClass}`}
+    >
+      {text}
+    </span>
+  );
+}
+
 const PRIORITY_LABELS: Record<ComparePriority, string> = {
   balanced: "Balanced",
   price: "Price",
@@ -68,24 +105,15 @@ const PRIORITY_LABELS: Record<ComparePriority, string> = {
 };
 
 interface CompareListingsViewProps {
-  /** The places to compare, 2 to 4, in the order the renter picked them. */
   listings: ListingPreview[];
-  /** How many picked places couldn't be loaded: removed, or no longer available. */
   droppedCount: number;
-  /** The renter's profile gender, or null (see rankComparedListings). */
   renterGender: string | null;
 }
 
 /**
- * The compare page (S3-15.1, #335): "What matters to you" above the best
- * match (S3-15.2, #336) and a table of the picked places, one column each,
- * the best match first.
- *
- * Every change to what matters goes into the URL, like Find a Place's
- * filters: with the browser's History API, so the page's server query
- * doesn't run again on each change. The pick and the table come from
- * rankComparedListings and buildCompareTable (src/lib/compare-listings.ts),
- * which are unit-tested.
+ * Compare saved places (S3-15.1 #335, S3-15.2 #336).
+ * Matches prototypes/renter/favorites.css & favorites.js while keeping real
+ * URL synchronization, Nominatim place lookup, and rankComparedListings logic.
  */
 export default function CompareListingsView({
   listings,
@@ -93,19 +121,11 @@ export default function CompareListingsView({
   renterGender,
 }: CompareListingsViewProps) {
   const pathname = usePathname();
-
-  // What the URL says matters: the budget, must-haves, place and what
-  // matters most. It's read
-  // here, from the URL the browser has, not passed down from the page:
-  // Back and Forward reuse the page's server render from Next's client
-  // cache, so what the page read can be older than the URL the renter
-  // left, and the effect below would then write the old values over it.
   const searchParams = useSearchParams();
   const [initialParams] = useState(() =>
     parseCompareSearchParams(searchParams),
   );
 
-  // The budget box's text, and the budget it means (same rule as the URL).
   const [budgetText, setBudgetText] = useState(
     initialParams.max_rent !== undefined ? String(initialParams.max_rent) : "",
   );
@@ -118,7 +138,6 @@ export default function CompareListingsView({
     initialParams.rules,
   );
 
-  // The school or workplace to measure from (null until one is looked up).
   const [center, setCenter] = useState<SearchCenter | null>(() =>
     initialParams.lat !== undefined && initialParams.lng !== undefined
       ? {
@@ -129,14 +148,12 @@ export default function CompareListingsView({
       : null,
   );
 
-  // What matters most. Distance needs a place, so the URL only keeps it
-  // with one (parseCompareParams).
   const [priority, setPriority] = useState<ComparePriority>(
     initialParams.priority,
   );
+  const [resetKey, setResetKey] = useState(0);
+  const [onlyDifferences, setOnlyDifferences] = useState(false);
 
-  // Setting or clearing the place to measure from. Without one, Distance
-  // can't matter most: it goes back to Balanced.
   const changeCenter = (next: SearchCenter | null) => {
     setCenter(next);
     if (!next) {
@@ -144,19 +161,17 @@ export default function CompareListingsView({
     }
   };
 
-  const [onlyDifferences, setOnlyDifferences] = useState(false);
-  // "What matters to you" is folded on phones; from md up it's always open.
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const panelBodyId = useId();
-  const budgetInputId = useId();
+  const resetPreferences = () => {
+    setBudgetText("");
+    setMustHaveFeatures([]);
+    setMustHaveRules([]);
+    setCenter(null);
+    setPriority("balanced");
+    setResetKey((k) => k + 1);
+  };
 
-  // The compared places' ids, as one string, so the effect below only
-  // runs when the places change, not on every render.
   const idsKey = listings.map((listing) => listing.id).join(",");
 
-  // The URL follows every change, so a reload or the Back button opens the
-  // same comparison. It keeps only the places shown, in the order picked:
-  // an id that couldn't be loaded is left out.
   useEffect(() => {
     const params = compareSearchParams({
       ids: idsKey.split(","),
@@ -172,18 +187,7 @@ export default function CompareListingsView({
     });
     const url = `${pathname}?${params.toString()}`;
 
-    // Written a moment later, not straight away (#347, #350). Next connects
-    // replaceState to its router in an effect of its own, and React runs
-    // this effect before that one when the page first opens (a reload, a
-    // typed URL, a link opened in a new tab). Written straight away, that
-    // first write would skip Next and wipe what Next keeps in this history
-    // entry, and Back to this page would then change the URL but leave the
-    // other page on screen. A change before the moment is up (the next
-    // keystroke in the budget box) cancels this write and makes its own.
     const timeout = window.setTimeout(() => {
-      // The URL already says this: the usual case when the page opens,
-      // since what matters came from it (and Favorites' link writes the
-      // commas in `ids` as %2C, as this does). Nothing to tell Next.
       if (`${window.location.pathname}${window.location.search}` === url) {
         return;
       }
@@ -200,7 +204,6 @@ export default function CompareListingsView({
     center,
   ]);
 
-  // The best match, and every place in order (S3-15.2, #336).
   const bestMatch = useMemo(
     () =>
       rankComparedListings(listings, {
@@ -222,34 +225,13 @@ export default function CompareListingsView({
     ],
   );
 
-  // The table's columns follow the ranking: the best match first.
-  const sections = useMemo(
-    () =>
-      buildCompareTable(
-        bestMatch.ranked.map((place) => place.listing),
-        {
-          maxRent,
-          features: mustHaveFeatures,
-          rules: mustHaveRules,
-          center,
-        },
-      ),
-    [bestMatch, maxRent, mustHaveFeatures, mustHaveRules, center],
-  );
-
-  // "Show differences only" hides the rows that are the same for every
-  // place, except a must-have: "none of these has it" is worth seeing.
-  const isHidden = (row: CompareRow) =>
-    onlyDifferences && row.same && !row.mustHave;
-  const shownSections = sections
-    .map((section) => ({
-      ...section,
-      rows: section.rows.filter((row) => !isHidden(row)),
-    }))
-    .filter((section) => section.rows.length > 0);
-  const hiddenRowCount = sections
-    .flatMap((section) => section.rows)
-    .filter(isHidden).length;
+  const orderedPlaces = bestMatch.ranked;
+  const mustHaveCount = mustHaveFeatures.length + mustHaveRules.length;
+  const hasAnyPreference =
+    Boolean(budgetText) ||
+    Boolean(center) ||
+    priority !== "balanced" ||
+    mustHaveCount > 0;
 
   const toggle = (
     setter: React.Dispatch<React.SetStateAction<string[]>>,
@@ -260,40 +242,190 @@ export default function CompareListingsView({
     );
   };
 
-  const mustHaveCount = mustHaveFeatures.length + mustHaveRules.length;
+  const rows = useMemo(() => {
+    type FactRow = {
+      id: string;
+      label: string;
+      mustHave?: boolean;
+      raw: (place: RankedPlace) => string;
+      render: (place: RankedPlace) => React.ReactNode;
+    };
 
-  // What a folded panel says on a phone.
-  const panelSummary =
-    [
-      maxRent !== undefined ? `Up to ${formatPeso(maxRent)}` : null,
-      mustHaveCount > 0
-        ? `${mustHaveCount} must-have${mustHaveCount === 1 ? "" : "s"}`
-        : null,
-      center ? `Near ${center.label ?? "your pin"}` : null,
-      priority !== "balanced"
-        ? `${PRIORITY_LABELS[priority]} matters most`
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Budget, must-haves and a place to be near";
+    const renderMark = (has: boolean) =>
+      has ? (
+        <span className="inline-flex items-center">
+          <Check
+            aria-hidden="true"
+            className="text-good size-4 stroke-[2.75]"
+          />
+          <span className="sr-only">Yes</span>
+        </span>
+      ) : (
+        <span className="inline-flex items-center">
+          <X
+            aria-hidden="true"
+            className="text-error-text size-4 stroke-[2.75]"
+          />
+          <span className="sr-only">No</span>
+        </span>
+      );
+
+    const mustHaveRows: FactRow[] = [
+      ...mustHaveFeatures.map((feature) => ({
+        id: `must-feature:${feature}`,
+        label: feature,
+        mustHave: true,
+        raw: ({ listing }: RankedPlace) =>
+          matchesListingFeatures(listing, [feature]) ? "yes" : "no",
+        render: ({ listing }: RankedPlace) =>
+          renderMark(matchesListingFeatures(listing, [feature])),
+      })),
+      ...mustHaveRules.map((rule) => ({
+        id: `must-rule:${rule}`,
+        label: rule,
+        mustHave: true,
+        raw: ({ listing }: RankedPlace) =>
+          matchesListingHouseRules(listing, [rule]) ? "yes" : "no",
+        render: ({ listing }: RankedPlace) =>
+          renderMark(matchesListingHouseRules(listing, [rule])),
+      })),
+    ];
+
+    const items: FactRow[] = [
+      {
+        id: "rent",
+        label: "Monthly rent",
+        raw: ({ listing }) => String(listing.monthly_rent),
+        render: ({ listing }) => {
+          const overBy =
+            maxRent !== undefined && listing.monthly_rent > maxRent
+              ? listing.monthly_rent - maxRent
+              : 0;
+          return (
+            <div>
+              <strong className="tabular-nums">
+                {formatPeso(listing.monthly_rent)}
+              </strong>
+              {overBy > 0 && (
+                <p className="text-error-text mt-0.5 text-xs font-semibold">
+                  {formatPeso(overBy)} over budget
+                </p>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "rooms",
+        label: "Rooms available",
+        raw: ({ listing }) => String(listing.available_rooms),
+        render: ({ listing }) => availabilityPill(listing),
+      },
+      {
+        id: "location",
+        label: "Location",
+        raw: ({ listing }) =>
+          [listing.address, listing.city].filter(Boolean).join(", "),
+        render: ({ listing }) =>
+          [listing.address, listing.city].filter(Boolean).join(", ") ||
+          "Not listed",
+      },
+      ...(center
+        ? [
+            {
+              id: "distance",
+              label: "Approx. distance",
+              raw: ({ listing }: RankedPlace) => {
+                const coords = listingCoordinates(listing);
+                if (!coords) return "";
+                return distanceKm(center, coords).toFixed(1);
+              },
+              render: ({ listing }: RankedPlace) => {
+                const coords = listingCoordinates(listing);
+                if (!coords) return "Unavailable";
+                return (
+                  <span className="tabular-nums">
+                    {formatDistance(distanceKm(center, coords))}
+                  </span>
+                );
+              },
+            },
+          ]
+        : []),
+      {
+        id: "type",
+        label: "Property and room type",
+        raw: ({ listing }) =>
+          [listing.property_type, listing.occupancy_type]
+            .filter(Boolean)
+            .join(" · "),
+        render: ({ listing }) =>
+          [listing.property_type, listing.occupancy_type]
+            .filter(Boolean)
+            .join(" · ") || "Not listed",
+      },
+      {
+        id: "gender",
+        label: "Gender policy",
+        raw: ({ listing }) => listing.allowed_gender ?? "",
+        render: ({ listing }) => listing.allowed_gender || "Any / Co-ed",
+      },
+      ...mustHaveRows,
+    ];
+
+    if (!onlyDifferences) return items;
+    return items.filter(
+      (row) =>
+        row.mustHave || new Set(orderedPlaces.map((p) => row.raw(p))).size > 1,
+    );
+  }, [
+    orderedPlaces,
+    center,
+    maxRent,
+    mustHaveFeatures,
+    mustHaveRules,
+    onlyDifferences,
+  ]);
+
+  const best = bestMatch.best;
+  const matchTone = !best
+    ? "bg-error-bg text-error-text"
+    : bestMatch.noneFitsEverything
+      ? "bg-warn-bg text-warn"
+      : "bg-good-bg text-good";
+  const matchNotes = best
+    ? [
+        ...(bestMatch.noneFitsEverything ? [missSummary(best.misses)] : []),
+        ...bestMatch.reasons,
+      ].filter(Boolean)
+    : [];
 
   return (
-    <div className="w-full space-y-6">
-      <h1 className="sr-only">Compare places</h1>
-      <Link
-        href={FAVORITES_PATH}
-        className="text-accent-foreground focus-visible:outline-ring inline-flex items-center gap-2 rounded-sm py-1 text-sm font-semibold hover:underline focus-visible:outline-2"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" /> Back to favorites
-      </Link>
+    <div className="w-full">
+      {/* Page Header */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Compare places</h1>
+          <p className="text-muted-foreground text-sm">
+            {listings.length} selected{" "}
+            {listings.length === 1 ? "place" : "places"}
+          </p>
+        </div>
+        <Link
+          href={FAVORITES_PATH}
+          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to Favorites
+        </Link>
+      </div>
 
-      {/* Picked places that couldn't be loaded */}
       {droppedCount > 0 && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+          className="border-divider bg-warn-bg text-warn mb-4 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <AlertCircle className="size-4 shrink-0" />
           <p>
             {droppedCount === 1
               ? "1 place you picked isn't in your Favorites anymore, or is no longer available, so it's left out."
@@ -304,839 +436,345 @@ export default function CompareListingsView({
 
       {/* What matters to you */}
       <section
-        aria-labelledby={`${panelBodyId}-heading`}
-        className="border-divider bg-surface rounded-xl border p-4 sm:p-5"
+        aria-labelledby="compare-settings-heading"
+        className="border-divider bg-surface rounded-xl border p-4"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id={`${panelBodyId}-heading`}
-              className="text-sm font-bold text-zinc-900 dark:text-zinc-100"
-            >
-              What matters to you
-            </h2>
-            {!isPanelOpen && (
-              <p className="mt-0.5 truncate text-xs text-zinc-500 md:hidden dark:text-zinc-400">
-                {panelSummary}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen((open) => !open)}
-            aria-expanded={isPanelOpen}
-            aria-controls={panelBodyId}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:border-purple-300 hover:text-purple-700 md:hidden dark:border-zinc-700 dark:text-zinc-300"
-          >
-            {isPanelOpen ? "Hide" : "Edit"}
-            <ChevronDown
-              className={cn(
-                "h-3.5 w-3.5 transition-transform",
-                isPanelOpen && "rotate-180",
-              )}
-            />
-          </button>
-        </div>
-
-        <div
-          id={panelBodyId}
-          className={cn("mt-4 space-y-5", !isPanelOpen && "hidden md:block")}
+        <h2
+          id="compare-settings-heading"
+          className="text-[1.12rem] font-bold tracking-tight"
         >
-          {/* grid-cols-1, not the default auto column: a long place name
-              would otherwise stretch the column past a phone's screen. */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          What matters to you
+        </h2>
+
+        <div className="mt-3 grid gap-[13px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-x-3 gap-y-[9px] max-[720px]:grid-cols-2">
             {/* Budget */}
-            <div>
-              <label
-                htmlFor={budgetInputId}
-                className="mb-1 block text-xs font-medium text-zinc-500 dark:text-zinc-400"
+            <label className="text-muted-foreground grid min-w-0 gap-1 text-[0.8125rem] font-semibold">
+              <span>Monthly budget (₱)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={budgetText}
+                onChange={(e) => setBudgetText(e.target.value)}
+                placeholder="No limit"
+                className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm font-normal focus-visible:outline-2"
+              />
+            </label>
+
+            {/* Near (spans full row on mobile <= 720px) */}
+            <div className="min-w-0 max-[720px]:col-span-2 max-[720px]:row-start-2">
+              <PlaceLookup
+                key={resetKey}
+                center={center}
+                onCenterChange={changeCenter}
+              />
+            </div>
+
+            {/* Priority */}
+            <label className="text-muted-foreground grid min-w-0 gap-1 text-[0.8125rem] font-semibold">
+              <span>Priority</span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as ComparePriority)}
+                className="border-divider bg-background text-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm font-normal focus-visible:outline-2"
               >
-                Budget (most you&apos;d pay a month)
-              </label>
-              <div className="relative">
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-zinc-400"
-                >
-                  ₱
-                </span>
-                <input
-                  id={budgetInputId}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={100}
-                  value={budgetText}
-                  onChange={(e) => setBudgetText(e.target.value)}
-                  placeholder="No limit"
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2 pr-9 pl-7 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
-                />
-                {budgetText && (
-                  <button
-                    type="button"
-                    onClick={() => setBudgetText("")}
-                    aria-label="Clear budget"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Near */}
-            <PlaceLookup center={center} onCenterChange={changeCenter} />
-          </div>
-
-          {/* Must-haves */}
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                Must-haves
-              </p>
-              {mustHaveCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMustHaveFeatures([]);
-                    setMustHaveRules([]);
-                  }}
-                  className="cursor-pointer text-[11px] font-semibold text-purple-600 hover:underline dark:text-purple-400"
-                >
-                  Clear must-haves
-                </button>
-              )}
-            </div>
-            <div className="mt-2 space-y-2.5">
-              {FEATURE_CATEGORIES.map((category) => (
-                <ChipGroup
-                  key={category.id}
-                  title={category.title}
-                  options={category.options}
-                  selected={mustHaveFeatures}
-                  onToggle={(option) => toggle(setMustHaveFeatures, option)}
-                />
-              ))}
-              <ChipGroup
-                title="House rules"
-                options={HOUSE_RULES_OPTIONS}
-                selected={mustHaveRules}
-                onToggle={(rule) => toggle(setMustHaveRules, rule)}
-              />
-            </div>
-          </div>
-
-          {/* What matters most */}
-          <PriorityPicker
-            value={priority}
-            onChange={setPriority}
-            centerLabel={center ? (center.label ?? "your pin") : null}
-          />
-        </div>
-      </section>
-
-      {/* The best match */}
-      <BestMatchCard result={bestMatch} />
-
-      {/* The table */}
-      <section
-        aria-label="Comparison"
-        className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {onlyDifferences && hiddenRowCount > 0
-              ? `${hiddenRowCount} row${hiddenRowCount === 1 ? "" : "s"} that ${hiddenRowCount === 1 ? "is" : "are"} the same for every place ${hiddenRowCount === 1 ? "is" : "are"} hidden.`
-              : "Scroll sideways to see every place."}
-          </p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={onlyDifferences}
-            onClick={() => setOnlyDifferences((on) => !on)}
-            className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200"
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
-                onlyDifferences
-                  ? "bg-purple-600"
-                  : "bg-zinc-300 dark:bg-zinc-700",
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform",
-                  onlyDifferences && "translate-x-4",
-                )}
-              />
-            </span>
-            Show differences only
-          </button>
-        </div>
-
-        {shownSections.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-            These places are the same on every row.
-          </p>
-        ) : (
-          <div className="custom-scrollbar overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-left text-xs">
-              <caption className="sr-only">
-                {listings.length} saved places compared, one column each, the
-                best match first
-              </caption>
-              <thead>
-                <tr>
-                  <td className="sticky left-0 z-10 w-28 min-w-28 border-r border-b border-zinc-200 bg-white p-3 align-bottom text-[11px] font-medium text-zinc-400 sm:w-44 sm:min-w-44 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500">
-                    {listings.length} places
-                  </td>
-                  {bestMatch.ranked.map((place) => (
-                    <PlaceHeader
-                      key={place.listing.id}
-                      place={place}
-                      pick={
-                        place !== bestMatch.best
-                          ? null
-                          : bestMatch.noneFitsEverything
-                            ? "closest"
-                            : "best"
-                      }
-                    />
-                  ))}
-                </tr>
-              </thead>
-              {shownSections.map((section) => (
-                <tbody key={section.id}>
-                  <tr>
-                    <th
-                      scope="rowgroup"
-                      colSpan={listings.length + 1}
-                      className="border-b border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] font-bold tracking-wide text-zinc-500 uppercase dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-zinc-400"
-                    >
-                      <span className="sticky left-3 inline-block">
-                        {section.title}
-                      </span>
-                    </th>
-                  </tr>
-                  {section.rows.map((row) => (
-                    <CompareTableRow
-                      key={row.id}
-                      row={row}
-                      centerLabel={center?.label ?? null}
-                    />
-                  ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-/**
- * "What matters most": Balanced, Price, Distance or Features, as radio
- * buttons that look like one segmented control. Distance is off until
- * there's a place to measure from.
- */
-function PriorityPicker({
-  value,
-  onChange,
-  centerLabel,
-}: {
-  value: ComparePriority;
-  onChange: (priority: ComparePriority) => void;
-  /** The place distances are measured from, or null without one. */
-  centerLabel: string | null;
-}) {
-  const name = useId();
-  const descriptionId = useId();
-  const hasPlace = centerLabel !== null;
-
-  const descriptions: Record<ComparePriority, string> = {
-    balanced: hasPlace
-      ? "Price, features and distance all count."
-      : "Price and features both count.",
-    price: "Cheaper places rank higher.",
-    distance: `Places nearer ${centerLabel ?? "your place"} rank higher.`,
-    features: "Places with more features rank higher.",
-  };
-
-  return (
-    <fieldset
-      aria-describedby={descriptionId}
-      className="border-t border-zinc-100 pt-4 dark:border-zinc-800"
-    >
-      {/* A legend is hard to lay out; screen readers read this one, and
-          everyone else sees the label below. */}
-      <legend className="sr-only">What matters most</legend>
-      <div className="sm:flex sm:items-start sm:gap-3">
-        <p
-          aria-hidden
-          className="mb-1.5 text-xs font-medium text-zinc-500 sm:mb-0 sm:w-36 sm:shrink-0 sm:pt-2 dark:text-zinc-400"
-        >
-          What matters most
-        </p>
-        <div className="min-w-0">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-200 bg-zinc-50/70 p-1 min-[420px]:grid-cols-4 sm:inline-grid dark:border-zinc-800 dark:bg-zinc-950">
-            {COMPARE_PRIORITIES.map((option) => {
-              const checked = value === option;
-              const disabled = option === "distance" && !hasPlace;
-              return (
-                <label
-                  key={option}
-                  className={cn(
-                    "relative",
-                    disabled ? "cursor-not-allowed" : "cursor-pointer",
-                  )}
-                >
-                  {/* The real radio button, hidden: it keeps the arrow
-                      keys and screen readers working. */}
-                  <input
-                    type="radio"
-                    name={name}
+                {COMPARE_PRIORITIES.map((option) => (
+                  <option
+                    key={option}
                     value={option}
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => onChange(option)}
-                    className="peer sr-only"
-                  />
-                  <span
-                    className={cn(
-                      "flex items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500",
-                      checked
-                        ? "bg-primary text-primary-foreground"
-                        : disabled
-                          ? "text-zinc-400 dark:text-zinc-600"
-                          : "text-zinc-600 hover:bg-white hover:text-purple-700 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-purple-300",
-                    )}
+                    disabled={option === "distance" && !center}
                   >
                     {PRIORITY_LABELS[option]}
-                  </span>
-                </label>
-              );
-            })}
+                    {option === "distance" && !center
+                      ? " (set Near first)"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <p
-            id={descriptionId}
-            className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
-          >
-            {descriptions[value]}
-            {!hasPlace && " Set a place in Near to rank by distance."}
-          </p>
-        </div>
-      </div>
-    </fieldset>
-  );
-}
 
-/**
- * The best match (S3-15.2, #336): the pick and why, then one line for each
- * other place with its rank and what holds it back. When none fits the
- * budget and must-haves, it says so and names the closest; when every
- * place is ruled out (full, or not for the renter), there's no pick.
- */
-function BestMatchCard({ result }: { result: BestMatchResult }) {
-  const { best, reasons, ranked, noneFitsEverything } = result;
-  const others = best ? ranked.slice(1) : ranked;
-  const headingId = useId();
-
-  // Said to screen readers when the pick changes.
-  const announcement = best
-    ? `${noneFitsEverything ? "Closest" : "Best match"}: ${best.listing.title}`
-    : "No best match";
-
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-2xl border border-purple-200 bg-white p-4 shadow-xs sm:p-5 dark:border-purple-900/60 dark:bg-zinc-900"
-    >
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-
-      {best ? (
-        <div className="flex items-start gap-3 sm:gap-4">
-          <span className="relative hidden h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-zinc-100 min-[420px]:block dark:bg-zinc-800">
-            {listingPhoto(best.listing) ? (
-              <Image
-                src={listingPhoto(best.listing)}
-                alt=""
-                fill
-                sizes="112px"
-                className="object-cover"
+          {/* Collapsible Must-haves */}
+          <details className="border-divider border-y">
+            <summary className="text-accent-foreground cursor-pointer py-[9px] text-[0.85rem] font-[680] select-none">
+              <SlidersHorizontal
+                aria-hidden="true"
+                className="mr-1.5 inline size-4 align-[-3px]"
               />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
-                <Building className="h-6 w-6 stroke-[1.5]" />
-              </span>
-            )}
-          </span>
+              Must-haves
+              {mustHaveCount > 0 ? ` (${mustHaveCount} selected)` : ""}
+            </summary>
 
-          <div className="min-w-0 flex-1">
-            <h2 id={headingId}>
-              <span
-                className={cn(
-                  "flex items-center gap-1.5 text-[11px] font-bold tracking-wide uppercase",
-                  noneFitsEverything
-                    ? "text-amber-700 dark:text-amber-400"
-                    : "text-purple-600 dark:text-purple-400",
-                )}
-              >
-                {noneFitsEverything ? (
-                  <AlertCircle aria-hidden className="h-3.5 w-3.5" />
-                ) : (
-                  <Trophy aria-hidden className="h-3.5 w-3.5" />
-                )}
-                {noneFitsEverything
-                  ? "None of these fits everything"
-                  : "Best match for you"}
-              </span>
-              <span className="sr-only">. </span>
-              <span className="mt-0.5 block text-base font-bold text-zinc-950 dark:text-zinc-50">
-                {noneFitsEverything && "Closest: "}
-                {best.listing.title}
-              </span>
-            </h2>
-
-            {/* What the closest still misses */}
-            {noneFitsEverything && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                {missSummary(best.misses)}
-              </p>
-            )}
-
-            <ul className="mt-2 space-y-1">
-              {reasons.map((reason) => (
-                <li
-                  key={reason}
-                  className="flex items-start gap-1.5 text-xs text-zinc-700 dark:text-zinc-300"
-                >
-                  <Check
-                    aria-hidden
-                    className="mt-px h-3.5 w-3.5 shrink-0 stroke-[3] text-emerald-600 dark:text-emerald-400"
-                  />
-                  {reason}
-                </li>
+            <div className="grid gap-3 pb-3">
+              {FEATURE_CATEGORIES.map((category) => (
+                <fieldset key={category.id} className="min-w-0 border-0 p-0">
+                  <legend className="text-muted-foreground mb-[7px] text-[0.8rem] font-[660]">
+                    {category.title}
+                  </legend>
+                  <div className="flex flex-wrap gap-[7px]">
+                    {category.options.map((option) => {
+                      const checked = mustHaveFeatures.includes(option);
+                      return (
+                        <label
+                          key={option}
+                          className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2 py-[3px] text-[0.8rem] transition-colors ${
+                            checked
+                              ? "border-ring bg-accent text-accent-foreground"
+                              : "border-divider bg-surface text-foreground hover:bg-subtle"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggle(setMustHaveFeatures, option)}
+                            className="size-4"
+                          />
+                          <span>{option}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               ))}
-            </ul>
 
+              <fieldset className="min-w-0 border-0 p-0">
+                <legend className="text-muted-foreground mb-[7px] text-[0.8rem] font-[660]">
+                  House rules
+                </legend>
+                <div className="flex flex-wrap gap-[7px]">
+                  {HOUSE_RULES_OPTIONS.map((rule) => {
+                    const checked = mustHaveRules.includes(rule);
+                    return (
+                      <label
+                        key={rule}
+                        className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2 py-[3px] text-[0.8rem] transition-colors ${
+                          checked
+                            ? "border-ring bg-accent text-accent-foreground"
+                            : "border-divider bg-surface text-foreground hover:bg-subtle"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggle(setMustHaveRules, rule)}
+                          className="size-4"
+                        />
+                        <span>{rule}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+          </details>
+
+          {hasAnyPreference && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={resetPreferences}
+                className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[34px] cursor-pointer items-center rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Best Match Summary Banner */}
+      <section
+        aria-labelledby="compare-match-heading"
+        className={`mt-4 mb-[23px] flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 rounded-xl px-4 py-3.5 ${matchTone}`}
+      >
+        <div className="flex min-w-0 items-center gap-3.5">
+          {best && (
             <Link
               href={listingPagePath(best.listing.id)}
-              className="bg-primary text-primary-foreground hover:bg-primary-hover mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="bg-surface relative hidden h-20 w-28 shrink-0 overflow-hidden rounded-lg min-[420px]:block"
             >
-              View listing
-              <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-              <span className="sr-only">: {best.listing.title}</span>
+              {listingPhoto(best.listing) ? (
+                <Image
+                  src={listingPhoto(best.listing)}
+                  alt=""
+                  fill
+                  sizes="112px"
+                  className="object-cover"
+                />
+              ) : (
+                <span className="text-accent-foreground grid size-full place-items-center">
+                  <Building2 className="size-6" strokeWidth={1.5} />
+                </span>
+              )}
             </Link>
+          )}
+
+          <div className="grid min-w-0 gap-1">
+            <div className="flex items-center gap-1.5">
+              {best ? (
+                <BadgeCheck className="size-5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Ban className="size-5 shrink-0" aria-hidden="true" />
+              )}
+              <h2
+                id="compare-match-heading"
+                className="text-[1.12rem] font-bold tracking-tight"
+              >
+                {!best
+                  ? "No best match"
+                  : bestMatch.noneFitsEverything
+                    ? "Closest match"
+                    : "Best match"}
+              </h2>
+            </div>
+
+            {best ? (
+              <>
+                <Link
+                  href={listingPagePath(best.listing.id)}
+                  className="font-bold underline-offset-2 hover:underline"
+                >
+                  {best.listing.title}
+                </Link>
+                {matchNotes.length > 0 && (
+                  <p className="text-[0.82rem]">{matchNotes.join(" · ")}</p>
+                )}
+              </>
+            ) : (
+              <p className="text-[0.82rem]">
+                Every place here is full, or its gender policy doesn&apos;t
+                match your profile.
+              </p>
+            )}
           </div>
         </div>
-      ) : (
-        <div>
+
+        {best && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[0.81rem]">
+            <strong className="text-[1.27rem] font-bold tabular-nums">
+              {formatPeso(best.listing.monthly_rent)}
+            </strong>
+            <span>/ month</span>
+            <span className="ml-1.5">
+              {availabilityPill(best.listing, true)}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* Side by Side Table */}
+      <section aria-labelledby="compare-table-heading">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3.5 gap-y-[7px]">
           <h2
-            id={headingId}
-            className="flex items-center gap-1.5 text-sm font-bold text-zinc-950 dark:text-zinc-50"
+            id="compare-table-heading"
+            className="text-[1.12rem] font-bold tracking-tight"
           >
-            <Ban aria-hidden className="h-4 w-4 text-rose-500" />
-            No best match
+            Side by side
           </h2>
-          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-            Every place here is full, or its gender policy doesn&apos;t match
-            your profile.
-          </p>
-        </div>
-      )}
-
-      {/* The other places, best first */}
-      {others.length > 0 && (
-        <ol
-          aria-label={best ? "The other places" : "The places"}
-          className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3 dark:border-zinc-800"
-        >
-          {others.map((place) => {
-            const heldBack = place.ruledOut !== null || place.misses.length > 0;
-            return (
-              <li
-                key={place.listing.id}
-                className="flex items-start gap-2 text-xs"
-              >
-                <span
-                  aria-hidden={!best}
-                  className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                    place.ruledOut !== null
-                      ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
-                  )}
-                >
-                  {best ? place.rank : <Ban className="h-3 w-3" />}
-                </span>
-                <span className="min-w-0 pt-0.5">
-                  <Link
-                    href={listingPagePath(place.listing.id)}
-                    className="font-semibold text-zinc-900 hover:text-purple-600 hover:underline dark:text-zinc-100 dark:hover:text-purple-400"
-                  >
-                    {place.listing.title}
-                  </Link>
-                  <span aria-hidden className="text-zinc-400">
-                    {" · "}
-                  </span>
-                  <span className="sr-only">: </span>
-                  <span
-                    className={cn(
-                      heldBack
-                        ? "font-medium text-rose-600 dark:text-rose-400"
-                        : "text-zinc-500 dark:text-zinc-400",
-                    )}
-                  >
-                    {place.mainReason}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-// A place's photo: its cover, or its first photo.
-function listingPhoto(listing: ListingPreview): string {
-  return listing.cover_image || listing.images?.[0] || "";
-}
-
-/**
- * The pick, as the card names it: the best match, or only the closest
- * when none of the places fits everything. Null for the other places.
- */
-type PickKind = "best" | "closest" | null;
-
-/**
- * Where a place stands, as a pill over its column: the pick, its rank, or
- * why it can't be the pick ("Not for you" is the gender policy).
- */
-function PlaceBadge({ place, pick }: { place: RankedPlace; pick: PickKind }) {
-  if (pick === "best") {
-    return (
-      <span className="bg-primary text-primary-foreground mb-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold">
-        <Trophy aria-hidden className="h-3 w-3" />
-        Best match
-      </span>
-    );
-  }
-  if (pick === "closest") {
-    return (
-      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-        <AlertCircle aria-hidden className="h-3 w-3" />
-        Closest
-      </span>
-    );
-  }
-  if (place.ruledOut !== null) {
-    return (
-      <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-        <Ban aria-hidden className="h-3 w-3" />
-        {place.ruledOut === "full" ? "No rooms left" : "Not for you"}
-      </span>
-    );
-  }
-  return (
-    <span className="mb-2 inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-      #{place.rank}
-    </span>
-  );
-}
-
-/**
- * A compared place's column heading: where it ranks, its photo and name,
- * linking to its page.
- */
-function PlaceHeader({ place, pick }: { place: RankedPlace; pick: PickKind }) {
-  const { listing } = place;
-  const photo = listingPhoto(listing);
-  return (
-    <th
-      scope="col"
-      className="min-w-40 border-b border-zinc-200 p-3 align-top font-normal sm:min-w-48 dark:border-zinc-800"
-    >
-      <PlaceBadge place={place} pick={pick} />
-      <Link href={listingPagePath(listing.id)} className="group block">
-        <span className="relative block aspect-[16/10] w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-          {photo ? (
-            <Image
-              src={photo}
-              alt=""
-              fill
-              sizes="(max-width: 640px) 160px, 220px"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-[0.83rem]">
+            <input
+              type="checkbox"
+              checked={onlyDifferences}
+              onChange={(e) => setOnlyDifferences(e.target.checked)}
+              className="size-4"
             />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-600">
-              <Building className="h-7 w-7 stroke-[1.5]" />
-            </span>
-          )}
-        </span>
-        <span className="mt-2 line-clamp-2 text-xs font-bold text-zinc-900 group-hover:text-purple-600 dark:text-zinc-100 dark:group-hover:text-purple-400">
-          {listing.title}
-        </span>
-      </Link>
-      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-        <MapPin className="h-3 w-3 shrink-0" />
-        <span className="line-clamp-1">{listing.city || listing.address}</span>
-      </span>
-    </th>
-  );
-}
-
-/** One row of the table: its name on the left (fixed on phones), then a cell per place. */
-function CompareTableRow({
-  row,
-  centerLabel,
-}: {
-  row: CompareRow;
-  centerLabel: string | null;
-}) {
-  // A must-have row is tinted all the way across. The row names stay put
-  // while the table scrolls sideways, so theirs is a solid color.
-  const rowTint = row.mustHave
-    ? "bg-purple-50 dark:bg-[#21142d]"
-    : "bg-white dark:bg-zinc-900";
-
-  return (
-    <tr>
-      <th
-        scope="row"
-        className={cn(
-          "sticky left-0 z-10 w-28 min-w-28 border-r border-b border-zinc-100 px-3 py-2.5 align-top font-medium text-zinc-700 sm:w-44 sm:min-w-44 dark:border-zinc-800 dark:text-zinc-300",
-          rowTint,
-        )}
-      >
-        <span className="block">{row.label}</span>
-        {row.id === "distance" && centerLabel && (
-          <span className="block text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
-            from {centerLabel}
-          </span>
-        )}
-        {row.mustHave && (
-          <span className="bg-primary text-primary-foreground mt-1 inline-flex rounded-full px-1.5 py-px text-[10px] font-bold">
-            Must-have
-          </span>
-        )}
-      </th>
-      {row.cells.map((cell, position) => (
-        <td
-          key={position}
-          className={cn(
-            "border-b border-zinc-100 px-3 py-2.5 align-top text-zinc-700 dark:border-zinc-800 dark:text-zinc-300",
-            row.mustHave && rowTint,
-          )}
-        >
-          <CellContent cell={cell} mustHave={row.mustHave} />
-        </td>
-      ))}
-    </tr>
-  );
-}
-
-// A small pill next to a highlighted value: "Lowest rent", "Nearest".
-function GoodTag({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-      {children}
-    </span>
-  );
-}
-
-// "—" for nothing, with words for screen readers.
-function Dash({ srText }: { srText: string }) {
-  return (
-    <>
-      <span aria-hidden className="text-zinc-400 dark:text-zinc-500">
-        —
-      </span>
-      <span className="sr-only">{srText}</span>
-    </>
-  );
-}
-
-function CellContent({
-  cell,
-  mustHave,
-}: {
-  cell: CompareCell;
-  mustHave: boolean;
-}) {
-  switch (cell.kind) {
-    case "rent":
-      return (
-        <div className="space-y-1">
-          <p
-            className={cn(
-              "text-sm font-bold text-zinc-900 dark:text-zinc-100",
-              cell.lowest && "text-emerald-700 dark:text-emerald-400",
-            )}
-          >
-            {formatPeso(cell.rent)}
-            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              {" "}
-              / month
-            </span>
-          </p>
-          {cell.lowest && <GoodTag>Lowest rent</GoodTag>}
-          {cell.overBudgetBy > 0 && (
-            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-              {formatPeso(cell.overBudgetBy)} over budget
-            </p>
-          )}
+            Show differences only
+          </label>
         </div>
-      );
 
-    case "status": {
-      const view = listingStatusView(cell.status);
-      return (
-        <span
-          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${view.badgeClassName}`}
-        >
-          {view.label}
-        </span>
-      );
-    }
-
-    case "rooms":
-      return cell.available > 0 ? (
-        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-          {cell.available}
-          {cell.total !== null && (
-            <span className="font-normal text-zinc-500 dark:text-zinc-400">
-              {" "}
-              of {cell.total}
-            </span>
-          )}
-        </span>
-      ) : (
-        <span className="font-semibold text-rose-600 dark:text-rose-400">
-          None left
-        </span>
-      );
-
-    case "distance":
-      if (cell.km === null) return <Dash srText="Not on the map" />;
-      return (
-        <div className="space-y-1">
-          <p
-            className={cn(
-              "font-semibold text-zinc-900 dark:text-zinc-100",
-              cell.nearest && "text-emerald-700 dark:text-emerald-400",
-            )}
+        <div className="border-divider bg-surface overflow-hidden rounded-xl border">
+          <table
+            className="compare-table"
+            aria-labelledby="compare-table-heading"
           >
-            {formatDistance(cell.km)}
-          </p>
-          {cell.nearest && <GoodTag>Nearest</GoodTag>}
+            <thead>
+              <tr>
+                <td>
+                  <span className="sr-only">Listing details</span>
+                </td>
+                {orderedPlaces.map(({ listing }) => {
+                  const photo = listingPhoto(listing);
+                  return (
+                    <th key={listing.id} scope="col">
+                      <Link
+                        href={listingPagePath(listing.id)}
+                        className="hover:text-accent-foreground grid gap-[7px] hover:underline"
+                      >
+                        <span className="bg-background relative block aspect-[17/9] max-h-[104px] w-full overflow-hidden rounded-[6px]">
+                          {photo ? (
+                            <Image
+                              src={photo}
+                              alt=""
+                              fill
+                              sizes="(max-width: 720px) 50vw, 240px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <span className="text-accent-foreground grid size-full place-items-center">
+                              <Building2 className="size-6" strokeWidth={1.5} />
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-bold">{listing.title}</span>
+                      </Link>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={orderedPlaces.length + 1}
+                    className="compare-no-differences text-muted-foreground py-[23px] text-center"
+                  >
+                    These places share all the details shown.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className={row.mustHave ? "bg-accent/35" : undefined}
+                  >
+                    <th scope="row" className="text-[0.8rem] font-semibold">
+                      <span className="block">{row.label}</span>
+                      {row.mustHave && (
+                        <span className="bg-primary text-primary-foreground mt-1 inline-flex rounded-[5px] px-1.5 py-px text-[10px] font-bold">
+                          Must-have
+                        </span>
+                      )}
+                    </th>
+                    {orderedPlaces.map((place) => (
+                      <td key={place.listing.id}>
+                        <span
+                          className="compare-mobile-name"
+                          aria-hidden="true"
+                        >
+                          {place.listing.title}
+                        </span>
+                        {row.render(place)}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      );
-
-    case "text":
-      return cell.text ? (
-        <p className="line-clamp-4 whitespace-pre-line">{cell.text}</p>
-      ) : (
-        <Dash srText="None" />
-      );
-
-    case "mark":
-      if (cell.has) {
-        return (
-          <>
-            <Check
-              aria-hidden
-              className={cn(
-                "h-4 w-4 stroke-[3]",
-                mustHave
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-purple-600 dark:text-purple-400",
-              )}
-            />
-            <span className="sr-only">Yes</span>
-          </>
-        );
-      }
-      // A missing must-have stands out.
-      return mustHave ? (
-        <>
-          <X aria-hidden className="h-4 w-4 stroke-[3] text-rose-500" />
-          <span className="sr-only">No</span>
-        </>
-      ) : (
-        <Dash srText="No" />
-      );
-  }
-}
-
-/** One group of must-have chips: a feature group of the listing form, or the house rules. */
-function ChipGroup({
-  title,
-  options,
-  selected,
-  onToggle,
-}: {
-  title: string;
-  options: readonly string[];
-  selected: readonly string[];
-  onToggle: (option: string) => void;
-}) {
-  const titleId = useId();
-  return (
-    <div className="sm:flex sm:items-start sm:gap-3">
-      <p
-        id={titleId}
-        className="mb-1 text-[11px] font-semibold tracking-wide text-zinc-400 uppercase sm:mb-0 sm:w-36 sm:shrink-0 sm:pt-1.5 dark:text-zinc-500"
-      >
-        {title}
-      </p>
-      <div
-        role="group"
-        aria-labelledby={titleId}
-        className="flex flex-wrap gap-1.5"
-      >
-        {options.map((option) => {
-          const pressed = selected.includes(option);
-          return (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={pressed}
-              onClick={() => onToggle(option)}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                pressed
-                  ? "bg-primary text-primary-foreground hover:bg-primary-hover border-purple-600"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-600",
-              )}
-            >
-              {pressed && <Check aria-hidden className="h-3 w-3 stroke-[3]" />}
-              {option}
-            </button>
-          );
-        })}
-      </div>
+      </section>
     </div>
   );
 }
 
 type LookupStatus = "idle" | "searching" | "no-results" | "failed";
-
-// Up to 5 places to pick from: in the Philippines, Metro Cebu first.
 const PLACE_SEARCH_OPTIONS = { ...RENTAL_PLACE_SEARCH, limit: 5 };
 
-/**
- * "Near": a school or workplace to measure each place from. Like Find a
- * Place's "Near" box (NearbySearch), but without a radius: one Nominatim
- * lookup per press of Find (or Enter), never while typing (AGENTS.md,
- * "Maps and location").
- */
 function PlaceLookup({
   center,
   onCenterChange,
@@ -1151,7 +789,6 @@ function PlaceLookup({
 
   const findPlaces = async () => {
     if (!query.trim() || status === "searching") return;
-
     setStatus("searching");
     setPlaces([]);
     try {
@@ -1178,14 +815,14 @@ function PlaceLookup({
   };
 
   return (
-    <div>
+    <div className="relative grid min-w-0 gap-1">
       <label
         htmlFor={inputId}
-        className="mb-1 block text-xs font-medium text-zinc-500 dark:text-zinc-400"
+        className="text-muted-foreground text-[0.8125rem] font-semibold"
       >
-        Near (optional)
+        Near
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <input
           id={inputId}
           type="text"
@@ -1197,19 +834,30 @@ function PlaceLookup({
               void findPlaces();
             }
           }}
-          placeholder="Your school or workplace..."
-          className="w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-purple-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+          placeholder="School or workplace"
+          className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2"
         />
+        {center && (
+          <button
+            type="button"
+            onClick={clearPlace}
+            aria-label="Clear location"
+            title="Clear location"
+            className="border-divider bg-surface text-muted-foreground hover:border-accent-foreground hover:text-foreground inline-grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border transition-colors"
+          >
+            <X className="size-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void findPlaces()}
           disabled={!query.trim() || status === "searching"}
-          className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors disabled:cursor-not-allowed disabled:opacity-55"
         >
           {status === "searching" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <Search className="h-3.5 w-3.5" />
+            <Search className="size-3.5" />
           )}
           Find
         </button>
@@ -1218,16 +866,16 @@ function PlaceLookup({
       {places.length > 0 && (
         <ul
           aria-label="Places found"
-          className="mt-1.5 space-y-0.5 rounded-xl border border-zinc-200 bg-white p-1 shadow-xs dark:border-zinc-800 dark:bg-zinc-950"
+          className="border-divider bg-surface absolute top-full right-0 left-0 z-20 mt-1 grid gap-0.5 rounded-lg border p-1 shadow-lg"
         >
           {places.map((place) => (
             <li key={place.id}>
               <button
                 type="button"
                 onClick={() => pickPlace(place)}
-                className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-zinc-700 transition-colors hover:bg-purple-50 hover:text-purple-800 dark:text-zinc-300 dark:hover:bg-purple-950/40 dark:hover:text-purple-200"
+                className="text-foreground hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors"
               >
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+                <MapPin className="text-accent-foreground mt-0.5 size-3.5 shrink-0" />
                 <span className="line-clamp-2">{place.name}</span>
               </button>
             </li>
@@ -1236,40 +884,14 @@ function PlaceLookup({
       )}
 
       {status === "no-results" && (
-        <p
-          role="status"
-          className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
-        >
+        <p role="status" className="text-muted-foreground text-xs">
           No places found. Try another name.
         </p>
       )}
       {status === "failed" && (
-        <p
-          role="alert"
-          className="mt-1.5 flex items-start gap-1.5 text-[11px] text-rose-600 dark:text-rose-400"
-        >
-          <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
-          Couldn&apos;t look that up right now. Try again in a moment.
+        <p role="alert" className="text-error-text text-xs">
+          Couldn&apos;t look that up right now.
         </p>
-      )}
-
-      {center && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-purple-200/80 bg-purple-50/70 px-3 py-2 text-xs dark:border-purple-900/50 dark:bg-purple-950/30">
-          <span className="flex min-w-0 items-center gap-1.5 text-purple-900 dark:text-purple-200">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
-            <span className="truncate">
-              Distances from <strong>{center.label ?? "your pin"}</strong>
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={clearPlace}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-lg px-1.5 py-0.5 font-semibold text-purple-700 transition-colors hover:bg-purple-100 dark:text-purple-300 dark:hover:bg-purple-900/40"
-          >
-            <X className="h-3 w-3" />
-            Clear
-          </button>
-        </div>
       )}
     </div>
   );

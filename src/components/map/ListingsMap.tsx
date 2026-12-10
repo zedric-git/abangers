@@ -90,7 +90,7 @@ interface ListingsMapProps {
 const DEFAULT_CENTER: [number, number] = [10.3157, 123.8854];
 
 // The purple of the search point and its circle.
-const SEARCH_COLOR = "#7c3aed";
+const SEARCH_COLOR = "#5f3e87";
 
 // Leaflet redraws a pin whenever it gets a different icon object, so each
 // price, plain or highlighted, gets one icon, made the first time it's
@@ -115,18 +115,21 @@ function priceMarkerIcon(price: number, highlighted: boolean): L.DivIcon {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 4px 8px;
-        background-color: ${highlighted ? "#4c1d95" : "#6c5ce7"};
-        color: white;
-        font-family: ui-sans-serif, system-ui, sans-serif;
-        font-size: 11px;
-        font-weight: 800;
+        min-height: 32px;
+        min-width: 44px;
+        padding: 3px 8px;
+        background-color: ${highlighted ? "#ddf398" : "#28203a"};
+        color: ${highlighted ? "#242d17" : "#fff9ff"};
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        font-size: 12px;
+        font-weight: 750;
+        font-variant-numeric: tabular-nums;
         border-radius: 9999px;
-        border: 2px solid white;
-        box-shadow: 0 4px 12px rgba(108, 92, 231, 0.45);
+        border: 1px solid #28203a;
+        box-shadow: 0 2px 5px rgba(19, 14, 28, 0.32);
         cursor: pointer;
         white-space: nowrap;
-        transform: translate(-50%, -50%) scale(${highlighted ? 1.15 : 1});
+        transform: translate(-50%, -50%) scale(${highlighted ? 1.08 : 1});
       ">
         ${formatted}
       </div>

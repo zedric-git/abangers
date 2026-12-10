@@ -20,23 +20,24 @@ export default function HomeActions({
           type="button"
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
-          className="home-outline-button"
+          className="home-outline-button max-[520px]:min-h-11"
         >
           Log in
         </button>
       ) : (
-        <div className="mt-7 flex flex-wrap gap-2.5">
+        <div className="mt-[29px] flex flex-wrap items-stretch gap-2.5 max-[760px]:mt-[23px] max-[520px]:grid max-[520px]:grid-cols-1 max-[520px]:gap-2">
           <Link
             href="/listings"
-            className="bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:outline-primary inline-flex min-h-12 items-center justify-center gap-3 rounded-sm px-[17px] text-[0.9375rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4"
+            className="bg-primary text-primary-foreground border-primary focus-visible:outline-primary inline-flex min-h-12 items-center justify-center gap-2.5 rounded-sm border px-[17px] text-[0.9375rem] leading-tight font-[750] transition-[background-color,border-color,transform] duration-150 hover:border-[#e9fbb7] hover:bg-[#e9fbb7] focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px max-[520px]:w-full max-[520px]:justify-between"
           >
-            Browse rentals <ArrowRight aria-hidden="true" className="size-4" />
+            Browse rentals{" "}
+            <ArrowRight aria-hidden="true" className="ml-1 size-4" />
           </Link>
           <button
             type="button"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
-            className="home-outline-button min-h-12"
+            className="home-outline-button min-h-12 px-[17px] max-[520px]:w-full max-[520px]:justify-between"
           >
             Post a rental property
           </button>

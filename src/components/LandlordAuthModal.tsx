@@ -200,7 +200,7 @@ export default function LandlordAuthModal({
         blur. This keeps the popup looking as it did before.
       */}
       <DialogPortal>
-        <DialogOverlay className="bg-black/60 backdrop-blur-sm" />
+        <DialogOverlay className="bg-[#21162d8a]" />
 
         {/* Modal Card */}
         <DialogPrimitive.Content
@@ -216,14 +216,23 @@ export default function LandlordAuthModal({
             event.preventDefault();
             openerRef.current?.focus();
           }}
-          className="border-divider bg-surface fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border p-5 text-left shadow-2xl outline-none sm:p-6"
+          className="border-divider bg-surface text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(520px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto overscroll-contain rounded-[13px] border p-0 text-left shadow-[0_16px_65px_#160d26a0] outline-none"
         >
-          <header className="border-divider mb-4 border-b pr-8 pb-3">
-            <DialogTitle className="text-lg font-bold tracking-tight">
+          <header className="bg-surface sticky top-0 z-10 flex items-center justify-between gap-2 px-[19px] pt-3.5 pb-[9px] max-[432px]:px-4">
+            <DialogTitle className="text-[1.35rem] leading-[1.13] font-[750] tracking-[-0.024em]">
               {isLoginMode ? "Log in" : promptTitle || "Create an account"}
             </DialogTitle>
+            <DialogClose
+              className="border-divider bg-surface text-accent-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px"
+              aria-label="Close dialog"
+            >
+              <X className="size-4" />
+            </DialogClose>
+          </header>
+
+          <div className="grid gap-[11px] px-[19px] pb-[19px] max-[432px]:px-4">
             {promptDescription && !isLoginMode ? (
-              <DialogDescription className="text-muted-foreground mt-1 text-sm">
+              <DialogDescription className="text-muted-foreground text-sm leading-relaxed">
                 {promptDescription}
               </DialogDescription>
             ) : (
@@ -233,289 +242,284 @@ export default function LandlordAuthModal({
                   : "Create an Abangers account"}
               </DialogDescription>
             )}
-          </header>
 
-          {/* Error / Success Alerts */}
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3.5 text-sm text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400"
-            >
-              {error}
-            </div>
-          )}
-          {success && (
-            <div
-              role="status"
-              className="mb-4 rounded-xl border border-green-100 bg-green-50 p-3.5 text-sm text-green-700 dark:border-green-900/30 dark:bg-green-950/30 dark:text-green-400"
-            >
-              {success}
-            </div>
-          )}
-
-          {/* Form */}
-          {/* noValidate: the shared Zod schemas show the messages, not the browser */}
-          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
-            {!isLoginMode && (
-              <>
-                <fieldset className="m-0 mb-5 space-y-2 border-0 p-0">
-                  <legend className="text-xs font-semibold tracking-wide text-zinc-600 uppercase dark:text-zinc-400">
-                    I am a
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200/90 bg-zinc-100/90 p-1.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-800/80">
-                    <button
-                      type="button"
-                      aria-pressed={role === "renter"}
-                      onClick={() => setRole("renter")}
-                      className={cn(
-                        "flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all sm:h-11.5",
-                        role === "renter"
-                          ? "bg-accent text-accent-foreground font-bold"
-                          : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-zinc-100",
-                      )}
-                    >
-                      <User className="h-4 w-4" />
-                      <span>Renter</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={role === "landlord"}
-                      onClick={() => setRole("landlord")}
-                      className={cn(
-                        "flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all sm:h-11.5",
-                        role === "landlord"
-                          ? "bg-accent text-accent-foreground font-bold"
-                          : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-zinc-100",
-                      )}
-                    >
-                      <Building className="h-4 w-4" />
-                      <span>Landlord</span>
-                    </button>
-                  </div>
-                </fieldset>
-
-                <div className="!mt-5 space-y-1">
-                  <label
-                    htmlFor={fieldId + "-fullName"}
-                    className="block text-sm font-semibold"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id={fieldId + "-fullName"}
-                    aria-describedby={
-                      fieldErrors.fullName
-                        ? fieldId + "-fullName-error"
-                        : undefined
-                    }
-                    type="text"
-                    placeholder="Full Name"
-                    autoComplete="name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    aria-invalid={!!fieldErrors.fullName}
-                    className="border-divider bg-background h-10 w-full rounded-lg border px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
-                  />
-                  <FieldError
-                    id={fieldId + "-fullName-error"}
-                    message={fieldErrors.fullName}
-                  />
-                </div>
-              </>
+            {/* Error / Success Alerts */}
+            {error && (
+              <div
+                role="alert"
+                className="border-divider bg-error-bg text-error-text rounded-lg border px-3 py-2.5 text-sm leading-snug"
+              >
+                {error}
+              </div>
+            )}
+            {success && (
+              <div
+                role="status"
+                className="border-divider bg-good-bg text-good rounded-lg border px-3 py-2.5 text-sm leading-snug"
+              >
+                {success}
+              </div>
             )}
 
-            <div className="space-y-1">
-              <label
-                htmlFor={fieldId + "-email"}
-                className="block text-sm font-semibold"
-              >
-                Email address
-              </label>
-              <input
-                id={fieldId + "-email"}
-                aria-describedby={
-                  fieldErrors.email ? fieldId + "-email-error" : undefined
-                }
-                type="email"
-                placeholder="Email address"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                aria-invalid={!!fieldErrors.email}
-                className="border-divider bg-background h-10 w-full rounded-lg border px-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
-              />
-              <FieldError
-                id={fieldId + "-email-error"}
-                message={fieldErrors.email}
-              />
-            </div>
+            {/* Form */}
+            {/* noValidate: the shared Zod schemas show the messages, not the browser */}
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="grid gap-[11px]"
+            >
+              {!isLoginMode && (
+                <>
+                  <fieldset className="m-0 grid gap-1.5 border-0 p-0">
+                    <legend className="text-foreground text-[0.82rem] font-[680]">
+                      I am a
+                    </legend>
+                    <div className="border-divider bg-background grid grid-cols-2 gap-1.5 rounded-lg border p-1">
+                      <button
+                        type="button"
+                        aria-pressed={role === "renter"}
+                        onClick={() => setRole("renter")}
+                        className={cn(
+                          "focus-visible:outline-ring flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-2",
+                          role === "renter"
+                            ? "bg-accent text-accent-foreground font-[750]"
+                            : "text-muted-foreground hover:bg-subtle hover:text-foreground font-[650]",
+                        )}
+                      >
+                        <User className="size-4" />
+                        <span>Renter</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={role === "landlord"}
+                        onClick={() => setRole("landlord")}
+                        className={cn(
+                          "focus-visible:outline-ring flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm transition-colors focus-visible:outline-2",
+                          role === "landlord"
+                            ? "bg-accent text-accent-foreground font-[750]"
+                            : "text-muted-foreground hover:bg-subtle hover:text-foreground font-[650]",
+                        )}
+                      >
+                        <Building className="size-4" />
+                        <span>Landlord</span>
+                      </button>
+                    </div>
+                  </fieldset>
 
-            <div className="space-y-1">
-              <label
-                htmlFor={fieldId + "-password"}
-                className="block text-sm font-semibold"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id={fieldId + "-password"}
-                  aria-describedby={
-                    fieldErrors.password
-                      ? fieldId + "-password-error"
-                      : undefined
-                  }
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Password"
-                  autoComplete={
-                    isLoginMode ? "current-password" : "new-password"
-                  }
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  aria-invalid={!!fieldErrors.password}
-                  className="border-divider bg-background h-10 w-full rounded-lg border pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
-              </div>
-              <FieldError
-                id={fieldId + "-password-error"}
-                message={fieldErrors.password}
-              />
-            </div>
+                  <div className="grid min-w-0 gap-[5px]">
+                    <label
+                      htmlFor={fieldId + "-fullName"}
+                      className="text-foreground text-[0.82rem] font-[680]"
+                    >
+                      Full name
+                    </label>
+                    <input
+                      id={fieldId + "-fullName"}
+                      aria-describedby={
+                        fieldErrors.fullName
+                          ? fieldId + "-fullName-error"
+                          : undefined
+                      }
+                      type="text"
+                      placeholder="Full name"
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      aria-invalid={!!fieldErrors.fullName}
+                      className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-accent-foreground aria-[invalid=true]:border-accent-foreground min-h-11 w-full rounded-lg border px-2.5 py-[7px] text-base font-[520] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    />
+                    <FieldError
+                      id={fieldId + "-fullName-error"}
+                      message={fieldErrors.fullName}
+                    />
+                  </div>
+                </>
+              )}
 
-            {!isLoginMode && (
-              <div className="space-y-1">
-                {/* Has its own show/hide toggle, separate from the password field */}
+              <div className="grid min-w-0 gap-[5px]">
                 <label
-                  htmlFor={fieldId + "-confirmPassword"}
-                  className="block text-sm font-semibold"
+                  htmlFor={fieldId + "-email"}
+                  className="text-foreground text-[0.82rem] font-[680]"
                 >
-                  Confirm Password
+                  Email address
+                </label>
+                <input
+                  id={fieldId + "-email"}
+                  aria-describedby={
+                    fieldErrors.email ? fieldId + "-email-error" : undefined
+                  }
+                  type="email"
+                  placeholder="Email address"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  aria-invalid={!!fieldErrors.email}
+                  className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-accent-foreground aria-[invalid=true]:border-accent-foreground min-h-11 w-full rounded-lg border px-2.5 py-[7px] text-base font-[520] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                />
+                <FieldError
+                  id={fieldId + "-email-error"}
+                  message={fieldErrors.email}
+                />
+              </div>
+
+              <div className="grid min-w-0 gap-[5px]">
+                <label
+                  htmlFor={fieldId + "-password"}
+                  className="text-foreground text-[0.82rem] font-[680]"
+                >
+                  Password
                 </label>
                 <div className="relative">
                   <input
-                    id={fieldId + "-confirmPassword"}
+                    id={fieldId + "-password"}
                     aria-describedby={
-                      fieldErrors.confirmPassword
-                        ? fieldId + "-confirmPassword-error"
+                      fieldErrors.password
+                        ? fieldId + "-password-error"
                         : undefined
                     }
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm Password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    aria-invalid={!!fieldErrors.confirmPassword}
-                    className="border-divider bg-background h-10 w-full rounded-lg border pr-10 pl-3.5 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-purple-600 focus:bg-white focus:ring-1 focus:ring-purple-600 focus:outline-none sm:h-11 dark:text-white dark:placeholder-zinc-300 dark:focus:border-purple-500 dark:focus:bg-zinc-900 dark:focus:ring-purple-500"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Password"
+                    autoComplete={
+                      isLoginMode ? "current-password" : "new-password"
+                    }
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={!!fieldErrors.password}
+                    className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-accent-foreground aria-[invalid=true]:border-accent-foreground min-h-11 w-full rounded-lg border py-[7px] pr-11 pl-2.5 text-base font-[520] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1.5"
                     aria-label={
-                      showConfirmPassword
-                        ? "Hide confirm password"
-                        : "Show confirm password"
+                      showPassword ? "Hide password" : "Show password"
                     }
                   >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-5 w-5" />
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
                     ) : (
-                      <Eye className="h-5 w-5" />
+                      <Eye className="size-4" />
                     )}
                   </button>
                 </div>
                 <FieldError
-                  id={fieldId + "-confirmPassword-error"}
-                  message={fieldErrors.confirmPassword}
+                  id={fieldId + "-password-error"}
+                  message={fieldErrors.password}
                 />
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-primary text-primary-foreground hover:bg-primary-hover flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 sm:h-11"
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : isLoginMode ? (
-                "Log In"
-              ) : (
-                "Create Account"
+              {!isLoginMode && (
+                <div className="grid min-w-0 gap-[5px]">
+                  {/* Has its own show/hide toggle, separate from the password field */}
+                  <label
+                    htmlFor={fieldId + "-confirmPassword"}
+                    className="text-foreground text-[0.82rem] font-[680]"
+                  >
+                    Confirm password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id={fieldId + "-confirmPassword"}
+                      aria-describedby={
+                        fieldErrors.confirmPassword
+                          ? fieldId + "-confirmPassword-error"
+                          : undefined
+                      }
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Confirm password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      aria-invalid={!!fieldErrors.confirmPassword}
+                      className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-accent-foreground aria-[invalid=true]:border-accent-foreground min-h-11 w-full rounded-lg border py-[7px] pr-11 pl-2.5 text-base font-[520] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1.5"
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                  <FieldError
+                    id={fieldId + "-confirmPassword-error"}
+                    message={fieldErrors.confirmPassword}
+                  />
+                </div>
               )}
-            </button>
-          </form>
 
-          {/* Footer toggle */}
-          <div className="mt-4 text-center text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            {isLoginMode ? (
-              <>
-                {"Don't have an account? "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLoginMode(false);
-                    setError(null);
-                    setSuccess(null);
-                    setFieldErrors({});
-                  }}
-                  className="font-semibold text-purple-700 hover:underline dark:text-purple-400"
-                >
-                  Sign up
-                </button>
-              </>
-            ) : (
-              <>
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLoginMode(true);
-                    setError(null);
-                    setSuccess(null);
-                    setFieldErrors({});
-                  }}
-                  className="font-semibold text-purple-700 hover:underline dark:text-purple-400"
-                >
-                  Log in
-                </button>
-              </>
-            )}
+              <button
+                type="submit"
+                disabled={loading}
+                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border text-[0.82rem] font-[750] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px disabled:opacity-55"
+              >
+                {loading ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : isLoginMode ? (
+                  "Log in"
+                ) : (
+                  "Create account"
+                )}
+              </button>
+            </form>
+
+            {/* Footer toggle */}
+            <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-1.5 text-sm">
+              {isLoginMode ? (
+                <>
+                  <span>New to Abangers?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginMode(false);
+                      setError(null);
+                      setSuccess(null);
+                      setFieldErrors({});
+                    }}
+                    className="text-accent-foreground focus-visible:outline-accent-foreground inline-flex min-h-11 cursor-pointer items-center rounded-lg px-0.5 font-[650] underline underline-offset-[0.2em] focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    Create an account
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>Already have an account?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginMode(true);
+                      setError(null);
+                      setSuccess(null);
+                      setFieldErrors({});
+                    }}
+                    className="text-accent-foreground focus-visible:outline-accent-foreground inline-flex min-h-11 cursor-pointer items-center rounded-lg px-0.5 font-[650] underline underline-offset-[0.2em] focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    Log in
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-
-          {/*
-            Close Button — last in the card so the popup opens with focus
-            on the first field; it still shows in the top-right corner.
-          */}
-          <DialogClose
-            className="absolute top-4 right-4 rounded-full p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 sm:top-5 sm:right-5 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
-            aria-label="Close dialog"
-          >
-            <X className="h-5 w-5" />
-          </DialogClose>
         </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>
   );
 }
 
-/** Red message under a field, or nothing when the field is valid. */
+/** Error message under a field, or nothing when the field is valid. */
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="px-1 text-xs text-red-600 dark:text-red-400">
+    <p id={id} className="text-error-text px-0.5 text-xs">
       {message}
     </p>
   );

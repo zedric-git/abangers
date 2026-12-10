@@ -23,7 +23,7 @@ export default function HeaderAuthButtons({
   if (isAuthenticated) {
     return (
       <>
-        <div className="flex items-center gap-1 sm:gap-2.5">
+        <div className="flex items-center gap-[9px] max-[639px]:gap-[5px]">
           {dashboardPath && (
             <Link
               href={dashboardPath}
@@ -55,7 +55,7 @@ export default function HeaderAuthButtons({
 
   return (
     <>
-      <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex items-center gap-[9px] max-[639px]:gap-[5px]">
         <button
           type="button"
           aria-haspopup="dialog"
@@ -74,7 +74,7 @@ export default function HeaderAuthButtons({
             setModalMode("signup");
             setIsAuthModalOpen(true);
           }}
-          className="public-header-button bg-primary text-primary-foreground hover:bg-primary-hover border-transparent hover:border-transparent"
+          className="public-header-button border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover"
         >
           Sign Up
         </button>

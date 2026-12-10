@@ -9,14 +9,10 @@ import {
   CalendarCheck,
   Clock,
   Loader2,
-  MapPin,
   MessageSquare,
-  Phone,
   Search,
-  User,
   Users,
   X,
-  XCircle,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -39,6 +35,20 @@ const VISIT_TABS = [
 ] as const;
 
 type VisitTab = (typeof VISIT_TABS)[number]["id"];
+
+const visitMonth = new Intl.DateTimeFormat("en-PH", {
+  month: "short",
+  timeZone: "Asia/Manila",
+});
+
+const visitStatusClasses: Record<RenterVisitRequest["status"], string> = {
+  confirmed: "bg-accent text-accent-foreground",
+  pending: "bg-warn-bg text-warn",
+  completed: "bg-good-bg text-good",
+  no_show: "bg-warn-bg text-warn",
+  declined: "bg-error-bg text-error-text",
+  cancelled: "bg-subtle text-muted-foreground",
+};
 
 interface RenterVisitsViewProps {
   initialVisits: RenterVisitRequest[];
@@ -151,12 +161,7 @@ export default function RenterVisitsView({
 
   return (
     <div className="w-full space-y-4">
-      {/* Header */}
-      <div>
-        <div className="mt-1 flex items-center gap-3">
-          <h1 className="sr-only">My Visit Appointments</h1>
-        </div>
-      </div>
+      <h1 className="sr-only">My Visits</h1>
 
       {actionError && (
         <div
@@ -178,20 +183,11 @@ export default function RenterVisitsView({
         </div>
       )}
 
-      {/* Status Filter Tabs (Pills matching Landlord UI) */}
-      <div className="border-divider bg-surface space-y-2 rounded-xl border p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {!loadError && (
-            <span className="text-muted-foreground text-xs font-semibold">
-              Viewing: {currentTabObj.label} ({filtered.length})
-            </span>
-          )}
-        </div>
-
+      <div className="mb-[18px] flex flex-wrap items-center gap-3">
         <div
-          className="flex flex-wrap gap-1"
+          className="flex flex-wrap gap-1.5"
           role="group"
-          aria-label="Visit statuses"
+          aria-label="Filter by visit status"
         >
           {VISIT_TABS.map((tab) => {
             const isSelected = activeTab === tab.id;
@@ -206,11 +202,19 @@ export default function RenterVisitsView({
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 aria-pressed={isSelected}
-                className="workspace-filter-button"
+                className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center gap-[7px] rounded-[9px] border px-[11px] py-1 text-[0.82rem] font-[650] whitespace-nowrap transition-colors focus-visible:outline-2 max-[530px]:min-h-[34px] max-[530px]:px-2 ${
+                  isSelected
+                    ? "border-ring bg-accent text-accent-foreground"
+                    : "border-divider bg-surface text-foreground hover:bg-subtle"
+                }`}
               >
                 <span>{tab.label}</span>
                 {!loadError && (
-                  <span className="bg-background text-muted-foreground rounded-sm px-1.5 py-0.5 text-xs tabular-nums">
+                  <span
+                    className={`min-w-[18px] text-center text-xs tabular-nums ${
+                      isSelected ? "text-inherit" : "text-muted-foreground"
+                    }`}
+                  >
                     {count}
                   </span>
                 )}
@@ -219,24 +223,27 @@ export default function RenterVisitsView({
           })}
         </div>
 
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+        <div className="relative min-w-0 flex-[1_0_min(100%,245px)]">
+          <Search
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-[11px] size-4 -translate-y-1/2"
+          />
           <input
             type="search"
             aria-label="Search visits"
-            placeholder="Search by property, location, landlord, or date..."
+            placeholder="Search by place, landlord, or date"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-11 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-xs focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:outline-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-purple-400"
+            className="border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full rounded-[9px] border py-2 pr-9 pl-9 text-[0.86rem] focus-visible:outline-2"
           />
           {searchQuery.length > 0 && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="text-muted-foreground hover:bg-subtle hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-md p-1 transition-colors"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-3.5" />
             </button>
           )}
         </div>
@@ -264,179 +271,174 @@ export default function RenterVisitsView({
                 (item.status === "pending" || item.status === "confirmed") &&
                 !hasVisitStarted(item.visitDate, item.startTime);
 
+              const date = new Date(item.visitDate + "T00:00:00+08:00");
+              const status = VISIT_TABS.find(
+                (tab) => tab.id === item.status,
+              )?.label;
+              const unanswered = isUnansweredPassedVisit(
+                item.status,
+                item.visitDate,
+                item.startTime,
+              );
+              const listingHref =
+                "/dashboard/renter/listings/" + item.listingId;
+
               return (
-                <div
+                <article
                   key={item.id}
-                  className="group relative min-w-0 px-4 py-3.5"
+                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3 sm:gap-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center"
                 >
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    aria-hidden="true"
+                    className="border-divider bg-surface text-accent-foreground grid min-h-13 min-w-11 place-content-center gap-0.5 rounded-lg border text-center sm:min-h-16 sm:min-w-14"
+                  >
+                    <span className="text-xs font-semibold">
+                      {visitMonth.format(date)}
+                    </span>
+                    <strong className="text-xl leading-none tabular-nums">
+                      {Number(item.visitDate.slice(-2))}
+                    </strong>
+                  </div>
+
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base leading-tight font-bold wrap-anywhere">
                         {item.listingAvailable ? (
                           <Link
-                            href={`/dashboard/renter/listings/${item.listingId}`}
-                            className="text-base font-bold text-zinc-900 transition-colors group-hover:text-purple-600 before:absolute before:inset-0 before:z-0 dark:text-zinc-50 dark:group-hover:text-purple-400"
+                            href={listingHref}
+                            className="hover:text-accent-foreground hover:underline"
                           >
                             {item.listingTitle}
                           </Link>
                         ) : (
-                          <span className="text-base font-bold text-zinc-500 dark:text-zinc-400">
-                            {item.listingTitle}
-                          </span>
+                          item.listingTitle
                         )}
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            item.status === "confirmed"
-                              ? "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20 dark:bg-purple-950/60 dark:text-purple-300"
-                              : item.status === "pending"
-                                ? "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300"
-                                : item.status === "completed"
-                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                  : item.status === "no_show"
-                                    ? "bg-amber-50 text-amber-800 ring-1 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300"
-                                    : item.status === "declined"
-                                      ? "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300"
-                                      : "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-500/20 dark:bg-zinc-800 dark:text-zinc-400"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              item.status === "confirmed"
-                                ? "bg-purple-600"
-                                : item.status === "pending" ||
-                                    item.status === "no_show"
-                                  ? "bg-amber-500"
-                                  : item.status === "completed"
-                                    ? "bg-emerald-500"
-                                    : item.status === "declined"
-                                      ? "bg-rose-500"
-                                      : "bg-zinc-400"
-                            }`}
-                          />
-                          {isUnansweredPassedVisit(
-                            item.status,
-                            item.visitDate,
-                            item.startTime,
-                          )
-                            ? "NO RESPONSE"
-                            : item.status === "no_show"
-                              ? "NO-SHOW"
-                              : item.status.toUpperCase()}
-                        </span>
-                      </div>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-purple-600 dark:text-purple-400">
-                        {item.monthlyRent !== null && (
-                          <span>₱{item.monthlyRent.toLocaleString()} / mo</span>
-                        )}
-                        <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
-                          <User className="h-3.5 w-3.5 text-zinc-400" />
-                          {item.landlordName}
-                        </span>
-                        {item.landlordPhone && (
-                          <span className="flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
-                            <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                            {item.landlordPhone}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
-                          <Users className="h-3.5 w-3.5 text-zinc-400" />
-                          {item.attendees}{" "}
-                          {item.attendees > 1 ? "attendees" : "attendee"}
-                        </span>
-                      </div>
-
-                      <div className="mt-2 flex items-center gap-2 text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                        <Clock className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                        <span>
-                          {formatVisitDate(item.visitDate)} •{" "}
-                          {formatTime12h(item.startTime)} –{" "}
-                          {formatTime12h(item.endTime)}
-                        </span>
-                      </div>
-
-                      {item.listingAddress && (
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                          <MapPin className="h-3.5 w-3.5 text-zinc-400" />
-                          <span>{item.listingAddress}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="relative z-10 flex flex-wrap items-center gap-2 self-start sm:self-auto lg:self-center">
-                      <Link
-                        href={`/dashboard/renter/messages?listing=${item.listingId}`}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                      </h2>
+                      <span
+                        className={
+                          "rounded-full px-2 py-1 text-xs leading-none font-semibold " +
+                          visitStatusClasses[item.status]
+                        }
                       >
-                        <MessageSquare className="h-3.5 w-3.5 text-purple-500" />
-                        Message Landlord
-                      </Link>
-
-                      {(item.status === "cancelled" ||
-                        item.status === "declined" ||
-                        item.status === "no_show") &&
-                        !activeListingIds.has(item.listingId) && (
-                          <Link
-                            href={`/dashboard/renter/listings/${item.listingId}`}
-                            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors"
-                          >
-                            <CalendarCheck className="h-3.5 w-3.5" />
-                            Book Again
-                          </Link>
-                        )}
-
-                      {canCancel && (
-                        <button
-                          type="button"
-                          onClick={() => setCancellingVisit(item)}
-                          className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/50 dark:bg-zinc-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Cancel Visit
-                        </button>
-                      )}
+                        {unanswered ? "No Response" : status}
+                      </span>
                     </div>
+
+                    <p className="text-muted-foreground text-sm wrap-anywhere">
+                      {item.listingAddress && <>{item.listingAddress} · </>}
+                      {item.landlordName}
+                      {item.landlordPhone && <> · {item.landlordPhone}</>}
+                      {item.monthlyRent !== null && (
+                        <> · ₱{item.monthlyRent.toLocaleString("en-PH")} / mo</>
+                      )}
+                    </p>
+
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                      <span className="flex items-start gap-1.5">
+                        <Clock
+                          className="text-accent-foreground size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {formatVisitDate(item.visitDate)} ·{" "}
+                        {formatTime12h(item.startTime)} –{" "}
+                        {formatTime12h(item.endTime)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users
+                          className="text-accent-foreground size-3.5"
+                          aria-hidden="true"
+                        />
+                        {item.attendees}{" "}
+                        {item.attendees === 1 ? "guest" : "guests"}
+                      </span>
+                    </div>
+
+                    {item.message && (
+                      <p className="text-muted-foreground text-xs wrap-anywhere">
+                        <strong>Your note</strong> · {item.message}
+                      </p>
+                    )}
+                    {item.status === "declined" && item.declineReason && (
+                      <p className="text-muted-foreground text-xs wrap-anywhere">
+                        <strong>Decline reason</strong> · {item.declineReason}
+                      </p>
+                    )}
                   </div>
 
-                  {item.message && (
-                    <div className="relative z-10 mt-4 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        Your Note:
-                      </span>{" "}
-                      {item.message}
-                    </div>
-                  )}
-
-                  {item.status === "declined" && item.declineReason && (
-                    <div className="relative z-10 mt-3 rounded-xl border border-rose-200/60 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
-                      <span className="font-bold">Decline Reason:</span>{" "}
-                      {item.declineReason}
-                    </div>
-                  )}
-                </div>
+                  <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-2 lg:col-start-3 lg:justify-end">
+                    <Link
+                      href={
+                        "/dashboard/renter/messages?listing=" + item.listingId
+                      }
+                      className="hover:bg-subtle focus-visible:outline-ring inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:outline-2 pointer-coarse:min-h-11"
+                    >
+                      <MessageSquare className="size-4" aria-hidden="true" />{" "}
+                      Message Landlord
+                    </Link>
+                    {(item.status === "cancelled" ||
+                      item.status === "declined" ||
+                      item.status === "no_show") &&
+                      !activeListingIds.has(item.listingId) && (
+                        <Link
+                          href={listingHref}
+                          className="listing-detail-button h-9 px-2.5 text-xs pointer-coarse:h-11"
+                        >
+                          Book Again
+                        </Link>
+                      )}
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => setCancellingVisit(item)}
+                        className="listing-detail-button h-9 px-2.5 text-xs pointer-coarse:h-11"
+                      >
+                        Cancel Visit
+                      </button>
+                    )}
+                  </div>
+                </article>
               );
             })}
           </div>
         ) : (
-          <div className="rounded-3xl border border-zinc-200 bg-white p-12 text-center dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 dark:bg-purple-950/50">
-              <CalendarCheck className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
-              {activeTab === "all"
-                ? "No visit appointments yet"
-                : `No ${currentTabObj.label.toLowerCase()} appointments`}
-            </h3>
-            <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
-              Find a place you like and book a visit anytime.
+          <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border px-6 py-12 text-center">
+            <CalendarCheck
+              className="text-accent-foreground size-7"
+              aria-hidden="true"
+            />
+            <h2 className="text-base font-bold">
+              {visits.length === 0
+                ? "No visits yet"
+                : activeTab === "all"
+                  ? "No matching visits"
+                  : `No ${currentTabObj.label.toLowerCase()} visits`}
+            </h2>
+            <p className="text-muted-foreground max-w-sm text-sm">
+              {visits.length === 0
+                ? "Choose a listing and book a visit to see it here."
+                : "Try a different search or status."}
             </p>
-            <div className="mt-5">
-              <Link
-                href="/dashboard/renter"
-                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-10 items-center justify-center rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
-              >
-                Find a Place
-              </Link>
+            <div className="mt-2">
+              {visits.length === 0 ? (
+                <Link
+                  href="/dashboard/renter"
+                  className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 text-[0.82rem] font-[710] transition-colors"
+                >
+                  <Search className="size-4" aria-hidden="true" />
+                  Find a Place
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-9 cursor-pointer items-center rounded-lg border px-3 text-[0.82rem] font-[710] transition-colors"
+                  onClick={() => {
+                    setActiveTab("all");
+                    setSearchQuery("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -454,40 +456,41 @@ export default function RenterVisitsView({
             event.preventDefault();
             keepCancelRef.current?.focus();
           }}
-          className="gap-0 rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface gap-0 rounded-xl border p-5 shadow-2xl sm:max-w-md"
         >
-          <AlertDialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-            Cancel Visit Appointment?
+          <AlertDialogTitle className="text-base font-bold">
+            Cancel this visit?
           </AlertDialogTitle>
-          <AlertDialogDescription className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-            Are you sure you want to cancel your visit to{" "}
-            <strong className="text-zinc-800 dark:text-zinc-200">
+          <AlertDialogDescription className="text-muted-foreground mt-2 text-sm">
+            Your appointment at{" "}
+            <strong className="text-foreground">
               {cancellingVisit?.listingAvailable
                 ? cancellingVisit.listingTitle
                 : "this listing"}
             </strong>{" "}
             on{" "}
-            {cancellingVisit ? formatVisitDate(cancellingVisit.visitDate) : ""}?
+            {cancellingVisit ? formatVisitDate(cancellingVisit.visitDate) : ""}{" "}
+            will be cancelled.
           </AlertDialogDescription>
 
-          <div className="mt-6 flex items-center justify-end gap-2.5">
+          <div className="mt-5 flex items-center justify-end gap-2">
             <button
               ref={keepCancelRef}
               type="button"
               disabled={saving}
               onClick={() => setCancellingVisit(null)}
-              className="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300"
+              className="border-divider bg-surface text-foreground hover:bg-subtle min-h-10 cursor-pointer rounded-lg border px-3.5 text-[0.82rem] font-[710] disabled:opacity-50"
             >
-              Keep Appointment
+              Keep Visit
             </button>
             <button
               type="button"
               disabled={saving}
               onClick={handleConfirmCancel}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+              className="bg-error-bg text-error-text border-divider inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-[0.82rem] font-[710] hover:opacity-90 disabled:opacity-50"
             >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Yes, Cancel Visit
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              Cancel Visit
             </button>
           </div>
         </AlertDialogContent>

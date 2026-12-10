@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Building2, MapPin } from "lucide-react";
+import { ArrowRight, Building2, MapPin, X } from "lucide-react";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogTrigger,
@@ -44,26 +45,26 @@ export default function FeaturedRentals({
 
   return (
     <section
-      className="home-frame py-[clamp(2.25rem,4.2vw,3.75rem)]"
+      className="home-frame pt-[clamp(2.25rem,4.2vw,3.75rem)] pb-[clamp(2.625rem,5vw,4.375rem)]"
       aria-labelledby="rentals-title"
     >
-      <div className="border-divider-strong flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b pb-5">
+      <div className="border-divider-strong flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b pb-5 max-[520px]:flex-col max-[520px]:items-stretch">
         <div>
           <h2
             id="rentals-title"
-            className="text-[clamp(1.85rem,3vw,2.5rem)] leading-tight font-bold tracking-tight"
+            className="text-[clamp(1.85rem,3vw,2.5rem)] leading-[1.1] font-[750] tracking-[-0.035em]"
           >
             Recent rentals
           </h2>
-          <p className="text-muted-foreground mt-1.5">
+          <p className="text-muted-foreground mt-[7px]">
             See recently posted rooms and boarding houses.
           </p>
         </div>
         {cities.length > 1 && (
-          <label className="grid min-w-44 gap-1 text-sm font-semibold">
+          <label className="grid min-w-[180px] gap-[5px] text-sm font-[650]">
             City
             <select
-              className="border-divider-strong bg-surface focus-visible:outline-ring min-h-11 rounded-sm border px-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="border-divider-strong bg-surface focus-visible:outline-ring min-h-11 rounded-sm border px-[9px] py-1.5 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-[3px]"
               value={city}
               aria-controls="featured-rentals"
               onChange={(event) => setCity(event.target.value)}
@@ -81,7 +82,7 @@ export default function FeaturedRentals({
       </p>
       <ul
         id="featured-rentals"
-        className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="mt-[18px] grid grid-cols-3 items-stretch gap-[15px] max-[760px]:grid-cols-2 max-[520px]:grid-cols-1"
       >
         {visible.map((listing) => (
           <li key={listing.id}>
@@ -90,51 +91,57 @@ export default function FeaturedRentals({
                 <button
                   type="button"
                   aria-label={"Preview " + listing.title}
-                  className="group border-divider bg-surface hover:border-ring focus-visible:outline-ring flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-sm border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="group border-divider-strong bg-surface hover:border-accent-foreground focus-visible:outline-ring flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-sm border text-left transition-[border-color,transform] duration-180 focus-visible:outline-2 focus-visible:outline-offset-[3px] motion-safe:hover:-translate-y-0.5"
                 >
-                  <span className="bg-accent text-accent-foreground relative grid aspect-[1.7] w-full place-items-center overflow-hidden">
+                  <span className="border-divider-strong bg-accent text-accent-foreground relative grid aspect-[1.88] w-full place-items-center overflow-hidden border-b">
                     {listing.cover ? (
                       <Image
                         src={listing.cover}
                         alt=""
                         fill
-                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                        className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.025]"
+                        sizes="(min-width: 761px) 33vw, (min-width: 521px) 50vw, 100vw"
+                        className="object-cover motion-safe:transition-transform motion-safe:duration-220 motion-safe:group-hover:scale-[1.025]"
                       />
                     ) : (
                       <Building2 aria-hidden="true" className="size-9" />
                     )}
                   </span>
-                  <span className="flex w-full flex-1 items-start justify-between gap-3 p-4">
-                    <span className="min-w-0">
-                      <span className="block font-bold wrap-anywhere">
-                        {listing.title}
-                      </span>
-                      {(listing.address || listing.city) && (
-                        <span className="text-muted-foreground mt-1 flex items-start gap-1.5 text-sm">
-                          <MapPin
-                            aria-hidden="true"
-                            className="mt-0.5 size-3.5 shrink-0"
-                          />
+                  <span className="grid w-full flex-1 grid-cols-[minmax(0,1fr)_30px] items-center gap-x-2.5 gap-y-1 px-[15px] py-3.5">
+                    <span className="group-hover:text-accent-foreground block text-[1.1875rem] leading-[1.2] font-[750] tracking-[-0.02em] wrap-anywhere">
+                      {listing.title}
+                    </span>
+                    {(listing.address || listing.city) && (
+                      <span className="text-muted-foreground col-start-1 flex items-center gap-[5px] text-sm">
+                        <MapPin
+                          aria-hidden="true"
+                          className="text-accent-foreground size-[15px] shrink-0"
+                        />
+                        <span className="min-w-0 wrap-anywhere">
                           {[listing.address, listing.city]
                             .filter(Boolean)
                             .join(", ")}
                         </span>
-                      )}
-                    </span>
-                    <ArrowRight
+                      </span>
+                    )}
+                    <span
                       aria-hidden="true"
-                      className="text-accent-foreground mt-0.5 size-4 shrink-0"
-                    />
+                      className="border-divider-strong text-accent-foreground col-start-2 row-span-2 row-start-1 grid size-[30px] place-items-center rounded-sm border"
+                    >
+                      <ArrowRight className="size-4" />
+                    </span>
                   </span>
-                  <span className="border-divider flex w-full flex-wrap items-baseline justify-between gap-2 border-t px-4 py-3">
-                    <span className="text-muted-foreground text-sm">
-                      <strong className="text-foreground text-lg font-bold tabular-nums">
+                  <span className="border-divider flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t px-[15px] py-2.5 tabular-nums">
+                    <span className="text-muted-foreground text-[0.8125rem] whitespace-nowrap">
+                      <strong className="text-foreground text-[1.25rem] font-[750] tracking-[-0.015em]">
                         ₱{listing.monthlyRent.toLocaleString("en-PH")}
                       </strong>
                       {" / month"}
                     </span>
-                    <span className="text-accent-foreground text-sm font-semibold">
+                    <span className="text-availability inline-flex items-center gap-1.5 text-[0.8125rem] font-[650]">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-current"
+                      />
                       {listing.availableRooms}{" "}
                       {listing.availableRooms === 1 ? "room" : "rooms"}{" "}
                       available
@@ -143,39 +150,52 @@ export default function FeaturedRentals({
                 </button>
               </DialogTrigger>
               <DialogContent
+                showCloseButton={false}
                 aria-describedby={undefined}
-                className="border-divider bg-surface max-h-[calc(100dvh-2rem)] max-w-lg gap-0 overflow-y-auto rounded-lg p-0"
+                className="border-divider-strong bg-surface max-h-[calc(100dvh-2rem)] max-w-[534px] gap-0 overflow-y-auto overscroll-contain rounded-sm border p-0 shadow-[0_16px_42px_#130e1c59] sm:max-w-[534px]"
               >
-                <DialogTitle className="border-divider border-b px-5 py-4 pr-12 text-lg wrap-anywhere">
-                  {listing.title}
-                </DialogTitle>
-                <div className="grid gap-4 p-5">
+                <div className="border-divider-strong bg-surface sticky top-0 z-10 flex items-center justify-between gap-3 border-b px-[18px] py-3">
+                  <DialogTitle className="text-[1.375rem] leading-[1.2] font-[750] tracking-[-0.025em] wrap-anywhere">
+                    {listing.title}
+                  </DialogTitle>
+                  <DialogClose
+                    aria-label="Close listing details"
+                    className="border-divider-strong bg-surface text-accent-foreground hover:border-accent-foreground focus-visible:outline-ring inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-sm border transition-[border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px"
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </DialogClose>
+                </div>
+                <div className="grid gap-[13px] px-[18px] pt-[17px] pb-[21px]">
                   {listing.cover && (
-                    <div className="bg-subtle relative aspect-[1.7] overflow-hidden rounded-sm">
+                    <div className="border-divider-strong bg-accent relative aspect-[1.85] overflow-hidden rounded-sm border">
                       <Image
                         src={listing.cover}
                         alt={listing.title}
                         fill
-                        sizes="(min-width: 512px) 470px, 90vw"
+                        sizes="(min-width: 534px) 496px, 90vw"
                         className="object-cover"
                       />
                     </div>
                   )}
-                  <p className="text-muted-foreground flex items-start gap-2 text-sm">
+                  <p className="text-muted-foreground flex items-center gap-[5px] text-sm">
                     <MapPin
                       aria-hidden="true"
-                      className="text-accent-foreground mt-0.5 size-4 shrink-0"
+                      className="text-accent-foreground size-[15px] shrink-0"
                     />
                     {[listing.address, listing.city].filter(Boolean).join(", ")}
                   </p>
-                  <div className="border-divider flex flex-wrap items-baseline justify-between gap-2 border-y py-3 text-sm">
-                    <p>
-                      <strong className="text-lg tabular-nums">
+                  <div className="border-divider flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y py-[7px] tabular-nums">
+                    <p className="text-muted-foreground text-[0.8125rem] whitespace-nowrap">
+                      <strong className="text-foreground text-[1.25rem] font-[750] tracking-[-0.015em]">
                         ₱{listing.monthlyRent.toLocaleString("en-PH")}
-                      </strong>{" "}
-                      / month
+                      </strong>
+                      {" / month"}
                     </p>
-                    <p className="font-semibold">
+                    <p className="text-availability inline-flex items-center gap-1.5 text-[0.8125rem] font-[650]">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-current"
+                      />
                       {listing.availableRooms
                         ? listing.availableRooms +
                           (listing.availableRooms === 1
@@ -190,13 +210,13 @@ export default function FeaturedRentals({
                     </p>
                   )}
                   {listing.amenities.length > 0 && (
-                    <div className="grid gap-2">
-                      <h3 className="font-semibold">Amenities</h3>
-                      <ul className="flex flex-wrap gap-2">
+                    <div className="grid gap-1.5">
+                      <h3 className="text-base font-bold">Amenities</h3>
+                      <ul className="flex flex-wrap gap-1.5">
                         {listing.amenities.map((amenity, index) => (
                           <li
                             key={index}
-                            className="bg-subtle rounded-sm px-2 py-1 text-xs"
+                            className="border-divider-strong rounded-sm border px-[7px] py-[3px] text-[0.8125rem]"
                           >
                             {amenity}
                           </li>
@@ -206,7 +226,7 @@ export default function FeaturedRentals({
                   )}
                   <Link
                     href={"/listings/" + listing.id}
-                    className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex w-fit items-center gap-2 rounded-sm px-3 py-2 text-sm font-semibold"
+                    className="bg-primary text-primary-foreground border-primary focus-visible:outline-ring inline-flex min-h-11 w-fit items-center gap-2 rounded-sm border px-4 py-2 text-sm font-[750] transition-[background-color,border-color,transform] duration-150 hover:border-[#e9fbb7] hover:bg-[#e9fbb7] focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px"
                   >
                     View full listing{" "}
                     <ArrowRight aria-hidden="true" className="size-4" />
@@ -218,7 +238,7 @@ export default function FeaturedRentals({
         ))}
       </ul>
       {!visible.length && (
-        <p className="border-divider bg-surface text-muted-foreground rounded-sm border px-5 py-8">
+        <p className="border-divider-strong bg-surface text-muted-foreground rounded-sm border px-5 py-8">
           {loadFailed
             ? "We couldn’t load recent rentals. Try browsing all rentals."
             : "There are no rentals to show here yet."}
@@ -226,7 +246,7 @@ export default function FeaturedRentals({
       )}
       <Link
         href="/listings"
-        className="text-accent-foreground mt-5 inline-flex items-center gap-2 font-semibold hover:underline"
+        className="text-accent-foreground mt-5 inline-flex items-center gap-2 font-[650] hover:underline"
       >
         Browse all rentals <ArrowRight aria-hidden="true" className="size-4" />
       </Link>

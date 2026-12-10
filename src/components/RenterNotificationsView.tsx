@@ -235,7 +235,7 @@ export default function RenterNotificationsView({
       )}
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {[
           { id: "all", label: "All" },
           { id: "unread", label: "Unread" },
@@ -245,11 +245,12 @@ export default function RenterNotificationsView({
           <button
             key={f.id}
             type="button"
+            aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id as typeof filter)}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+            className={`focus-visible:outline-ring inline-flex min-h-[38px] cursor-pointer items-center rounded-[9px] border px-[11px] py-1 text-[0.82rem] font-[650] transition-colors focus-visible:outline-2 ${
               filter === f.id
-                ? "bg-primary text-primary-foreground"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                ? "border-ring bg-accent text-accent-foreground"
+                : "border-divider bg-surface text-foreground hover:bg-subtle"
             }`}
           >
             {f.label}
@@ -260,21 +261,21 @@ export default function RenterNotificationsView({
       {/* Notifications List (Suppressed on Load Error) */}
       {!loadError &&
         (filtered.length > 0 ? (
-          <div className="space-y-3">
+          <div className="workflow-list">
             {filtered.map((item) => (
               <div
                 key={item.id}
                 onClick={() => handleNotificationClick(item)}
-                className={`group relative flex cursor-pointer flex-col gap-3 rounded-2xl border p-4.5 transition-all sm:flex-row sm:items-center sm:justify-between ${
+                className={`group relative flex cursor-pointer flex-col gap-3 px-5 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                   item.unread
-                    ? "border-purple-200 bg-purple-50/20 hover:border-purple-300 dark:border-purple-900/40 dark:bg-purple-950/15 dark:hover:border-purple-800"
-                    : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                    ? "bg-accent/35 hover:bg-accent/55"
+                    : "bg-surface hover:bg-subtle/60"
                 }`}
               >
                 <div className="flex items-start gap-3.5">
                   {/* Category Icon */}
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${getCategoryStyle(
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${getCategoryStyle(
                       item.category,
                     )}`}
                   >
@@ -284,18 +285,18 @@ export default function RenterNotificationsView({
                   {/* Content */}
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                      <h3 className="text-foreground text-sm font-bold">
                         {item.title}
                       </h3>
                       {item.unread && (
-                        <span className="h-2 w-2 rounded-full bg-purple-600 dark:bg-purple-400" />
+                        <span className="bg-accent-foreground size-2 rounded-full" />
                       )}
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                    <p className="text-muted-foreground text-xs">
                       {item.description}
                     </p>
-                    <div className="flex items-center gap-1 text-[11px] text-zinc-400">
-                      <Clock className="h-3 w-3" />
+                    <div className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                      <Clock className="size-3" />
                       {item.time}
                     </div>
                   </div>
@@ -310,33 +311,29 @@ export default function RenterNotificationsView({
                         e.stopPropagation();
                         void markAsRead(item);
                       }}
-                      className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:outline-none"
+                      className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
                     >
                       {item.actionLabel || "View"}
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="text-accent-foreground size-3.5" />
                     </Link>
                   )}
                   <button
                     type="button"
                     title="Delete notification"
                     onClick={(e) => handleDelete(item.id, e)}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-400 shadow-2xs hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-rose-900/40 dark:hover:bg-rose-950/20 dark:hover:text-rose-400"
+                    className="border-divider bg-surface text-muted-foreground hover:border-error-text hover:bg-error-bg hover:text-error-text flex size-[34px] cursor-pointer items-center justify-center rounded-lg border transition-colors"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-3.5" />
                   </button>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed border-zinc-200 bg-white py-14 text-center dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
-              <Bell className="h-6 w-6" />
-            </div>
-            <h3 className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              {emptyContent.title}
-            </h3>
-            <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
+          <div className="border-divider bg-surface grid justify-items-center gap-2 rounded-xl border py-14 text-center">
+            <Bell className="text-accent-foreground size-7" />
+            <h3 className="text-sm font-bold">{emptyContent.title}</h3>
+            <p className="text-muted-foreground text-xs">
               {emptyContent.description}
             </p>
           </div>

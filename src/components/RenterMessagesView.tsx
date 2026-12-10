@@ -997,19 +997,21 @@ export default function RenterMessagesView({
                   key={conv.id}
                   onClick={() => handleSelectConv(conv.id)}
                   onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                  className={`group relative flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition-colors ${
-                    isSelected
-                      ? "bg-purple-50 dark:bg-purple-950/30"
-                      : "hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50"
+                  className={`group relative flex cursor-pointer items-start gap-[9px] rounded-[9px] px-2 py-[11px] transition-colors ${
+                    isSelected ? "bg-accent" : "hover:bg-subtle"
                   }`}
                 >
                   {/* Avatar */}
                   <div className="relative shrink-0">
-                    <div className="bg-primary text-primary-foreground flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold shadow-2xs">
+                    <div
+                      className={`text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750] ${
+                        isSelected ? "bg-surface" : "bg-accent"
+                      }`}
+                    >
                       {getAvatarInitials(conv.otherParty.name)}
                     </div>
                     {conv.unreadCount > 0 && (
-                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ring-2 ring-white dark:ring-zinc-900">
+                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[0.72rem] font-[750]">
                         {conv.unreadCount}
                       </span>
                     )}
@@ -1079,7 +1081,7 @@ export default function RenterMessagesView({
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold">
+                <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
                   {getAvatarInitials(newThreadListing.landlord.name)}
                 </div>
                 <div>
@@ -1164,7 +1166,7 @@ export default function RenterMessagesView({
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="bg-primary text-primary-foreground flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold">
+                <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
                   {getAvatarInitials(activeConv.otherParty.name)}
                 </div>
                 <div>
@@ -1218,10 +1220,10 @@ export default function RenterMessagesView({
             <div className="relative flex min-h-0 flex-1 overflow-hidden">
               <div
                 ref={messagesListRef}
-                className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-3 py-3 sm:px-4"
+                className="bg-background flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-[18px] max-[530px]:px-2.5 max-[530px]:py-[13px]"
               >
                 {activeConv.messages.length === 0 ? (
-                  <div className="m-auto text-center text-xs text-zinc-400">
+                  <div className="text-muted-foreground m-auto text-center text-xs">
                     No messages in this conversation yet.
                   </div>
                 ) : (
@@ -1236,15 +1238,11 @@ export default function RenterMessagesView({
                         }`}
                       >
                         <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed break-words shadow-2xs sm:max-w-[70%] ${
+                          className={`max-w-[min(85%,52ch)] border px-3 py-[9px] text-[0.9rem] leading-snug wrap-anywhere ${
                             isMe
-                              ? "bg-primary text-primary-foreground rounded-br-xs"
-                              : "rounded-bl-xs bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                          } ${
-                            m.failed
-                              ? "border border-rose-300 opacity-70 dark:border-rose-800"
-                              : ""
-                          }`}
+                              ? "bg-accent text-foreground rounded-[10px_10px_3px_10px] border-transparent"
+                              : "border-divider bg-surface text-foreground rounded-[10px_10px_10px_3px]"
+                          } ${m.failed ? "border-error-text opacity-70" : ""}`}
                         >
                           {/* Attachment rendering */}
                           {m.fileUrl ? (
