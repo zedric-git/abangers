@@ -13,7 +13,8 @@
 --   2. Wrong bills are voided, never deleted (no DELETE policy/grant).
 --   3. landlord_id and renter_id are derived from booking_id by a BEFORE
 --      INSERT trigger running as the caller, so forged IDs are replaced
---      and a booking the caller can't read fails with 23502 (not null).
+--      and a booking the caller can't read yields NULL parties and fails
+--      the RLS insert check with 42501 (before NOT NULL).
 --   4. New bills can only be added to 'reserved' or 'active' bookings,
 --      starting as 'unpaid' with null payment fields. Existing bills on
 --      a completed or cancelled booking stay editable/payable/voidable.
@@ -114,7 +115,7 @@ create index if not exists booking_bills_renter_id_idx
 -- ── 3. Derive landlord_id and renter_id on insert ───────────────────
 -- Runs as the caller (NOT security definer), so a booking the caller
 -- cannot read (e.g. another landlord's booking) yields NULL and fails
--- NOT NULL with 23502.
+-- the RLS WITH CHECK policy with 42501.
 create or replace function public.set_booking_bill_parties()
 returns trigger
 language plpgsql

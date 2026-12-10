@@ -332,7 +332,8 @@ https://github.com/users/zedric-git/projects/3
 - **Booking bills (`booking_bills`, `0029`, #383) are landlord-written, renter-read, and never deleted.**
   On insert, a `before insert` trigger (`set_booking_bill_parties`) sets
   `landlord_id` and `renter_id` from `booking_id` (whatever the app sends), and a
-  booking the caller can't read fails with `23502`. New bills must start as
+  booking the caller can't read yields null parties and fails the RLS insert
+  check with `42501`. New bills must start as
   `unpaid` with null payment fields, and can only be added while the booking is
   `reserved` or `active` (existing unpaid bills stay editable/payable/voidable
   after `completed` or `cancelled`). On update, column grants lock down

@@ -7,7 +7,7 @@
  * - Inserting: only the booking's landlord, only on 'reserved' or 'active'
  *   bookings, only as 'unpaid' with null payment fields; forged
  *   landlord_id/renter_id are replaced by the trigger; billing another
- *   landlord's booking fails with 23502; renter/admin/anon get 42501.
+ *   landlord's booking fails with 42501; renter/admin/anon get 42501.
  * - Updating: landlord1 can edit unpaid bills, mark unpaid -> paid
  *   (payment_method required, paid_at set by trigger), undo paid -> unpaid
  *   (clears payment fields), and void unpaid -> void; forbidden transitions,
@@ -368,7 +368,8 @@ describe("booking_bills: inserting, triggers, transitions, and grants", () => {
       expect(renterUpdate.error).toBeNull();
       expect(renterUpdate.data).toEqual([]);
 
-      // Landlord2 cannot bill landlord1's booking (trigger finds no booking -> 23502).
+      // Landlord2 cannot bill landlord1's booking (trigger yields NULL parties,
+      // then RLS WITH CHECK runs before NOT NULL and refuses with 42501).
       const landlordBBill = await landlordB.client.from(TABLE).insert({
         booking_id: bookingId,
         category: "rent",
@@ -376,7 +377,7 @@ describe("booking_bills: inserting, triggers, transitions, and grants", () => {
         amount: 1000,
         due_date: "2026-12-20",
       });
-      expect(landlordBBill.error?.code).toBe("23502");
+      expect(landlordBBill.error?.code).toBe("42501");
 
       // Renter, admin, and anon cannot insert (42501).
       for (const caller of [renterA.client, admin.client, newClient()]) {
