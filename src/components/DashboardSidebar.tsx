@@ -279,11 +279,7 @@ export default function DashboardSidebar({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
             {notifications && notificationsHref && (
-              <DashboardNotifications
-                key={pathname}
-                preview={notifications}
-                href={notificationsHref}
-              />
+              <DashboardNotifications key={pathname} preview={notifications} />
             )}
             {profileHref && (
               <Link

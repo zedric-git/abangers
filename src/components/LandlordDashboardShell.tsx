@@ -101,7 +101,7 @@ export default function LandlordDashboardShell({
           tabIndex={-1}
           className={`bg-background min-h-0 min-w-0 flex-1 ${
             isMessagesRoute
-              ? "overflow-hidden p-3 md:p-4"
+              ? "flex flex-col overflow-hidden p-2.5 sm:p-4 lg:px-6"
               : "overflow-y-auto px-4 py-6 md:px-8 md:py-8"
           }`}
         >

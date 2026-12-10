@@ -112,9 +112,6 @@ export default function RenterBookingsView({
     [initialBookings, activeTab],
   );
 
-  const activeTabLabel =
-    RENTER_BOOKING_TABS.find((t) => t.id === activeTab)?.label ?? "Active";
-
   async function handleConfirmCancel() {
     if (!pendingCancel) return;
 
@@ -142,22 +139,11 @@ export default function RenterBookingsView({
 
   return (
     <div className="w-full space-y-4">
-      {/* Header */}
-      <div>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="sr-only">My Bookings</h1>
-        </div>
-      </div>
+      <h1 className="sr-only">My Bookings</h1>
 
       {/* Status Filter Tabs (matching My Visits) */}
-      {!loadError && initialBookings.length > 0 && (
+      {!loadError && (
         <div className="border-divider bg-surface space-y-2 rounded-xl border p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs font-semibold">
-              Viewing: {activeTabLabel} ({filteredBookings.length})
-            </span>
-          </div>
-
           <div
             role="group"
             aria-label="Booking statuses"

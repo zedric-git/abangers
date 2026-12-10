@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, Building, MapPin, Users } from "lucide-react";
+import { AlertCircle, Building, Check, MapPin, Users } from "lucide-react";
 import type { ListingPreview } from "@/types/listing";
 import { listingStatusView } from "@/lib/listing-status-view";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ interface PublicListingCardProps {
    * Optional custom footer slot (e.g. 2-tier action buttons for favorites).
    */
   footer?: React.ReactNode;
+  selection?: { pressed: boolean; onToggle: () => void };
 }
 
 /**
@@ -45,6 +46,7 @@ export default function PublicListingCard({
   flagOccupied = false,
   onRequireAuth,
   footer,
+  selection,
 }: PublicListingCardProps) {
   const coverPhoto = listing.cover_image || listing.images?.[0] || "";
   const statusView = listingStatusView(listing.availability_status);
@@ -55,12 +57,34 @@ export default function PublicListingCard({
     <article
       className={cn(
         "group border-divider bg-surface hover:border-divider-strong focus-within:border-ring relative flex flex-col overflow-hidden rounded-xl border transition-colors",
+        selection?.pressed && "border-ring ring-ring ring-1",
         showOccupiedFlag &&
           "border-rose-200/70 opacity-90 dark:border-rose-950/50 dark:opacity-85",
       )}
     >
       {/* Clickable Overlay — Link when authenticated, or Auth Prompt button for guests (#86) */}
-      {onRequireAuth ? (
+      {selection ? (
+        <button
+          type="button"
+          aria-label={"Compare " + listing.title}
+          aria-pressed={selection.pressed}
+          onClick={selection.onToggle}
+          className="focus-visible:outline-ring absolute inset-0 z-20 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+          <span
+            className={cn(
+              "absolute top-3 right-3 grid size-8 place-items-center rounded-full border shadow-xs",
+              selection.pressed
+                ? "border-ring bg-primary text-primary-foreground"
+                : "border-divider bg-surface",
+            )}
+          >
+            {selection.pressed && (
+              <Check className="size-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+      ) : onRequireAuth ? (
         <button
           type="button"
           onClick={() => onRequireAuth(listing)}

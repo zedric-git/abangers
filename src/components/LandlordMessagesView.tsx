@@ -822,10 +822,10 @@ export default function LandlordMessagesView({
     });
 
   return (
-    <div className="border-divider bg-surface flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
+    <div className="border-divider bg-surface flex h-full min-h-0 w-full flex-1 overflow-hidden rounded-lg border">
       {/* ── Left Column: Conversation List ──────────────────────────── */}
       <div
-        className={`border-divider bg-surface flex min-h-0 w-full flex-col border-r lg:w-[clamp(15rem,27vw,20rem)] lg:shrink-0 ${
+        className={`border-divider bg-surface flex min-h-0 w-full flex-col border-r lg:w-[clamp(15rem,25vw,19rem)] lg:shrink-0 ${
           activeConvId ? "hidden lg:flex" : "flex"
         }`}
       >
@@ -956,7 +956,7 @@ export default function LandlordMessagesView({
 
       {/* ── Right Column: Chat Thread ────────────────────────────────── */}
       <div
-        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-900 ${
+        className={`bg-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
           !activeConvId ? "hidden lg:flex" : "flex"
         }`}
       >
@@ -1027,7 +1027,7 @@ export default function LandlordMessagesView({
             <div className="relative flex min-h-0 flex-1 overflow-hidden">
               <div
                 ref={messagesListRef}
-                className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto p-4"
+                className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-3 py-3 sm:px-4"
               >
                 {activeConv.messages.length === 0 ? (
                   <div className="m-auto text-center text-xs text-zinc-400">

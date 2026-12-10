@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Search, ShieldCheck, Users } from "lucide-react";
+import { AlertCircle, Search, Users } from "lucide-react";
 import type { VerificationStatus } from "@/lib/auth/submit-verification";
 import { ADMIN_VERIFICATIONS_PATH } from "@/lib/admin-review-view";
 import {
@@ -49,7 +49,7 @@ export default function AdminUserManagementView({
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="sr-only">User Management</h1>
           {users && (
-            <span className="inline-flex items-center rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
+            <span className="inline-flex items-center rounded-sm bg-purple-500/10 px-2.5 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
               {users.length} {users.length === 1 ? "user" : "users"}
             </span>
           )}
@@ -183,9 +183,8 @@ function VerificationCell({ status }: { status: VerificationStatus | null }) {
 
   const badge = (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${VERIFICATION_BADGE_CLASSES[status]}`}
+      className={`inline-flex items-center rounded-sm px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${VERIFICATION_BADGE_CLASSES[status]}`}
     >
-      {status === "verified" && <ShieldCheck className="h-3 w-3" />}
       {VERIFICATION_BADGE_LABELS[status]}
     </span>
   );
@@ -193,7 +192,7 @@ function VerificationCell({ status }: { status: VerificationStatus | null }) {
   return status === "pending" ? (
     <Link
       href={ADMIN_VERIFICATIONS_PATH}
-      className="rounded-full hover:underline focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:outline-none"
+      className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:outline-none"
     >
       {badge}
     </Link>

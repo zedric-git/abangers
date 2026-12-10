@@ -10,3 +10,7 @@ export const notificationIdSchema = z.object({
 });
 
 export type NotificationIdInput = z.infer<typeof notificationIdSchema>;
+
+export const notificationCursorSchema = notificationIdSchema.extend({
+  createdAt: z.iso.datetime({ offset: true }),
+});

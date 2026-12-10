@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { X, Home, Loader2, Eye, EyeOff, User, Building } from "lucide-react";
+import { X, Loader2, Eye, EyeOff, User, Building } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -218,29 +218,22 @@ export default function LandlordAuthModal({
           }}
           className="border-divider bg-surface fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-xl border p-5 text-left shadow-2xl outline-none sm:p-6"
         >
-          {/* Logo / Branding */}
-          <div className="mb-4 flex items-center gap-2">
-            <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg">
-              <Home className="h-5 w-5" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-purple-950 dark:text-zinc-50">
-              Abangers
-            </span>
-          </div>
-
-          {/* Title & Subtitle — DialogTitle names the dialog for screen readers */}
-          <div className="mb-4 space-y-1">
-            <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl dark:text-zinc-50">
-              {isLoginMode
-                ? "Welcome back"
-                : promptTitle || "Create an account"}
+          <header className="border-divider mb-4 border-b pr-8 pb-3">
+            <DialogTitle className="text-lg font-bold tracking-tight">
+              {isLoginMode ? "Log in" : promptTitle || "Create an account"}
             </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-              {isLoginMode
-                ? "Sign in to access your account"
-                : promptDescription || "Join Abangers as a renter or landlord"}
-            </DialogDescription>
-          </div>
+            {promptDescription && !isLoginMode ? (
+              <DialogDescription className="text-muted-foreground mt-1 text-sm">
+                {promptDescription}
+              </DialogDescription>
+            ) : (
+              <DialogDescription className="sr-only">
+                {isLoginMode
+                  ? "Log in to Abangers"
+                  : "Create an Abangers account"}
+              </DialogDescription>
+            )}
+          </header>
 
           {/* Error / Success Alerts */}
           {error && (

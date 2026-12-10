@@ -6,7 +6,6 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
-  Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -166,9 +165,6 @@ export default function LandlordVisitRequestsView({
     declined: requests.filter((r) => r.status === "declined").length,
     cancelled: requests.filter((r) => r.status === "cancelled").length,
   };
-
-  const currentTabObj =
-    VISIT_TABS.find((t) => t.value === activeTab) ?? VISIT_TABS[0];
 
   const propertyOptions = Array.from(
     new Map(
@@ -363,22 +359,8 @@ export default function LandlordVisitRequestsView({
 
   return (
     <div className="w-full space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Visit Requests
-            </h1>
-            {!loadError && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400"></span>
-                {tabCounts.pending} Pending
-              </span>
-            )}
-          </div>
-        </div>
-
+      <h1 className="sr-only">Visit requests</h1>
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={handleAvailabilityToggle}
@@ -390,7 +372,7 @@ export default function LandlordVisitRequestsView({
             <Settings className="h-4 w-4 text-purple-600 dark:text-purple-400" />
           )}
           <span>
-            {showAvailability ? "Back to Requests" : "Configure Visit Slots"}
+            {showAvailability ? "Back to requests" : "Manage availability"}
           </span>
           {!showAvailability &&
             !initialAvailability &&
@@ -432,12 +414,6 @@ export default function LandlordVisitRequestsView({
           )}
 
           <div className="border-divider bg-surface space-y-3 rounded-xl border p-2.5">
-            {!loadError && (
-              <p className="text-muted-foreground text-xs font-semibold">
-                Viewing: {currentTabObj.label} ({tabCounts[activeTab]})
-              </p>
-            )}
-
             <div
               role="group"
               aria-label="Filter visit requests by status"
@@ -541,7 +517,15 @@ export default function LandlordVisitRequestsView({
                 </p>
               </div>
             ) : (
-              <div className="space-y-3.5">
+              <div className="border-divider bg-surface divide-divider divide-y overflow-hidden rounded-xl border">
+                <div
+                  aria-hidden="true"
+                  className="bg-subtle text-muted-foreground hidden grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)_minmax(0,1.35fr)] gap-3 px-4 py-2 text-xs font-semibold xl:grid"
+                >
+                  <span>Renter</span>
+                  <span>Property and schedule</span>
+                  <span>Actions</span>
+                </div>
                 {filtered.map((req) => {
                   const allowMarkCompleted = canMarkCompleted(
                     req.status,
@@ -556,182 +540,158 @@ export default function LandlordVisitRequestsView({
                   const isSaving = savingId === req.id;
 
                   return (
-                    <div
+                    <article
                       key={req.id}
-                      onClick={() => setSelectedRequestId(req.id)}
-                      className={`cursor-pointer rounded-2xl border bg-white p-5 shadow-2xs transition-all hover:border-purple-200 dark:bg-zinc-900 dark:hover:border-zinc-700 ${
-                        selectedRequestId === req.id
-                          ? "border-purple-500 ring-2 ring-purple-500/20 dark:border-purple-500"
-                          : "border-zinc-200 dark:border-zinc-800"
-                      }`}
+                      className="grid gap-3 px-4 py-3 xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)_minmax(0,1.35fr)] xl:items-center"
                     >
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        {/* Renter & Property Details */}
-                        <div className="flex items-start gap-4">
-                          <div
-                            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white shadow-xs ${getAvatarColor(req.renterId)}`}
-                          >
-                            {getInitials(req.renterName)}
-                          </div>
-
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-                                {req.renterName}
-                              </h3>
-                              {req.renterOccupation && (
-                                <span className="text-xs text-zinc-400">
-                                  • {req.renterOccupation}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-                              <span className="flex items-center gap-1">
-                                <Building2 className="h-3.5 w-3.5 text-purple-500" />
-                                {req.listingTitle}
-                              </span>
-                              <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                                ₱{req.monthlyRent.toLocaleString()} / mo
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2 pt-1 text-xs font-semibold text-purple-700 dark:text-purple-300">
-                              <Clock className="h-3.5 w-3.5" />
-                              <span>
-                                {formatVisitDate(req.visitDate)} •{" "}
-                                {formatTime12h(req.startTime)} –{" "}
-                                {formatTime12h(req.endTime)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Actions and Status */}
-                        <div
-                          className="flex flex-wrap items-center gap-2.5 self-end lg:self-center"
-                          onClick={(e) => e.stopPropagation()}
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="bg-accent text-accent-foreground grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold"
+                          aria-hidden="true"
                         >
-                          {req.status === "pending" && (
-                            <>
-                              {noResponse ? (
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
-                                  No response
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={isSaving}
-                                  onClick={() => setConfirmingRequest(req)}
-                                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-                                >
-                                  {isSaving ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                  )}
-                                  Confirm Slot
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={isSaving}
-                                onClick={() => {
-                                  setDecliningRequest(req);
-                                  setDeclineReason("");
-                                  setDeclineError(null);
-                                }}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-                              >
-                                <XCircle className="h-3.5 w-3.5 text-rose-500" />
-                                Decline
-                              </button>
-                            </>
-                          )}
-
-                          {req.status === "confirmed" && (
-                            <>
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-bold text-purple-600 dark:text-purple-400">
-                                Confirmed
-                              </span>
-                              {allowMarkCompleted ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={isSaving}
-                                    onClick={() => setCompletingRequest(req)}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
-                                  >
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                    Mark Completed
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isSaving}
-                                    onClick={() => setNoShowRequest(req)}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
-                                  >
-                                    <UserX className="h-3.5 w-3.5 text-amber-600" />
-                                    Mark No-Show
-                                  </button>
-                                </>
-                              ) : (
-                                <span
-                                  title="Mark as Completed becomes available once the scheduled visit starts."
-                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-400"
-                                >
-                                  Scheduled (Future)
-                                </span>
-                              )}
-                            </>
-                          )}
-
-                          {req.status === "completed" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Completed
-                            </span>
-                          )}
-
-                          {req.status === "no_show" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
-                              <UserX className="h-3.5 w-3.5" />
-                              No-Show
-                            </span>
-                          )}
-
-                          {req.status === "declined" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400">
-                              <XCircle className="h-3.5 w-3.5" />
-                              Declined
-                            </span>
-                          )}
-
-                          {req.status === "cancelled" && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-                              <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                              Cancelled by Renter
-                            </span>
+                          {getInitials(req.renterName)}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold wrap-anywhere">
+                            {req.renterName}
+                          </h3>
+                          {req.renterOccupation && (
+                            <p className="text-muted-foreground text-xs wrap-anywhere">
+                              {req.renterOccupation}
+                            </p>
                           )}
                         </div>
                       </div>
+                      <div className="min-w-0 text-sm">
+                        <p className="font-semibold wrap-anywhere">
+                          {req.listingTitle}
+                        </p>
+                        <p className="text-muted-foreground text-xs tabular-nums">
+                          {formatVisitDate(req.visitDate)} {"\u00b7"}{" "}
+                          {formatTime12h(req.startTime)} {"\u2013"}{" "}
+                          {formatTime12h(req.endTime)}
+                        </p>
+                        <p className="text-muted-foreground text-xs tabular-nums">
+                          {"\u20b1"}
+                          {req.monthlyRent.toLocaleString("en-PH")} / mo
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {req.status === "pending" && (
+                          <>
+                            {noResponse ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                                No response
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() => setConfirmingRequest(req)}
+                                className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                              >
+                                {isSaving ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                )}
+                                Confirm Slot
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() => {
+                                setDecliningRequest(req);
+                                setDeclineReason("");
+                                setDeclineError(null);
+                              }}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-2xs hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+                            >
+                              <XCircle className="h-3.5 w-3.5 text-rose-500" />
+                              Decline
+                            </button>
+                          </>
+                        )}
 
-                      {req.message && (
-                        <div className="mt-3.5 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-300">
-                          <strong className="text-zinc-800 dark:text-zinc-200">
-                            Renter Note:
-                          </strong>{" "}
-                          &ldquo;{req.message}&rdquo;
-                        </div>
-                      )}
+                        {req.status === "confirmed" && (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-bold text-purple-600 dark:text-purple-400">
+                              Confirmed
+                            </span>
+                            {allowMarkCompleted ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => setCompletingRequest(req)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-purple-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-purple-300"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                  Mark Completed
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => setNoShowRequest(req)}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-zinc-700 shadow-2xs hover:bg-zinc-50 hover:text-amber-700 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:text-amber-300"
+                                >
+                                  <UserX className="h-3.5 w-3.5 text-amber-600" />
+                                  Mark No-Show
+                                </button>
+                              </>
+                            ) : (
+                              <span
+                                title="Mark as Completed becomes available once the scheduled visit starts."
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-400"
+                              >
+                                Scheduled (Future)
+                              </span>
+                            )}
+                          </>
+                        )}
 
-                      {req.declineReason && (
-                        <div className="mt-2.5 rounded-xl border border-rose-200/60 bg-rose-50/70 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
-                          <strong className="font-bold">Decline Reason:</strong>{" "}
-                          {req.declineReason}
-                        </div>
-                      )}
-                    </div>
+                        {req.status === "completed" && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Completed
+                          </span>
+                        )}
+
+                        {req.status === "no_show" && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                            <UserX className="h-3.5 w-3.5" />
+                            No-Show
+                          </span>
+                        )}
+
+                        {req.status === "declined" && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                            <XCircle className="h-3.5 w-3.5" />
+                            Declined
+                          </span>
+                        )}
+
+                        {req.status === "cancelled" && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                            <XCircle className="h-3.5 w-3.5 text-zinc-400" />
+                            Cancelled by Renter
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRequestId(req.id)}
+                          aria-label={"Details for " + req.renterName}
+                          className="border-divider bg-surface hover:bg-subtle focus-visible:outline-ring inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-3 text-xs font-semibold focus-visible:outline-2"
+                        >
+                          Details{" "}
+                          <ChevronRight
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+                    </article>
                   );
                 })}
               </div>

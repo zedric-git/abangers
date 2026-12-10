@@ -43,8 +43,6 @@ interface RenterFavoritesListProps {
 /**
  * Interactive list view for a renter's saved favorites (S2-09.1 #98, S2-09.2 #99).
  *
- * Implements the prototype layout and visual hierarchy from .Abangers UI:
- * - Breadcrumb 'Renter / Favorites' and 'Saved Favorites' title with pill badge
  * - 'Find More Places' action button leading to Find a Place
  * - In-place search filter for quickly finding saved boarding houses
  * - Responsive grid of saved listing cards with occupied status warning (#99)
@@ -138,9 +136,6 @@ export default function RenterFavoritesList({
     );
   });
 
-  const countBadgeLabel =
-    visibleItems.length === 1 ? "1 Saved" : `${visibleItems.length} Saved`;
-
   // Picking places to compare (S3-15.1, #335). Only favorites the renter
   // can still see can be picked: one that's no longer available (#278)
   // has nothing to compare.
@@ -161,11 +156,7 @@ export default function RenterFavoritesList({
   const startPicking = () => {
     setIsPicking(true);
     setShowPickLimit(false);
-    // With 2 to 4 favorites, all of them start ticked; with more, the
-    // renter picks.
-    setPickedIds(
-      comparableIds.length <= MAX_COMPARED_PLACES ? comparableIds : [],
-    );
+    setPickedIds([]);
   };
 
   const stopPicking = () => {
@@ -194,18 +185,32 @@ export default function RenterFavoritesList({
 
   return (
     <div className="w-full space-y-4">
-      {/* Header matching .Abangers UI prototype */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-              Saved Favorites
-            </h1>
-            <span className="inline-flex items-center rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-              {countBadgeLabel}
-            </span>
+      <h1 className="sr-only">Favorites</h1>
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+        {/* In-place search filter (from .Abangers UI) */}
+        {visibleItems.length > 0 && (
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search saved places"
+              placeholder="Search by name, city, or address"
+              className="border-divider bg-surface focus-visible:outline-ring h-10 w-full rounded-lg border pr-9 pl-10 text-sm focus-visible:outline-2"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear filter"
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-        </div>
+        )}
 
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
           <div className="flex items-center gap-2">
@@ -259,31 +264,6 @@ export default function RenterFavoritesList({
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <p>{removeError}</p>
-        </div>
-      )}
-
-      {/* In-place search filter (from .Abangers UI) */}
-      {visibleItems.length > 0 && (
-        <div className="relative max-w-xl">
-          <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search saved places"
-            placeholder="Search by name, city, or address"
-            className="h-10 w-full rounded-2xl border border-zinc-200 bg-white pr-9 pl-10 text-xs shadow-2xs focus:border-purple-600 focus:outline-none dark:border-zinc-800 dark:bg-zinc-900"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear filter"
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
         </div>
       )}
 
@@ -375,81 +355,73 @@ export default function RenterFavoritesList({
                 key={listing.id}
                 listing={listing}
                 href={listingPage}
+                selection={
+                  isPicking
+                    ? {
+                        pressed: picks.includes(listing.id),
+                        onToggle: () => togglePick(listing.id),
+                      }
+                    : undefined
+                }
                 flagOccupied
                 action={
-                  <div className="flex items-center gap-1.5">
-                    {/* Share (#334): /listings/<id>, which anyone can open */}
-                    <ShareListingButton listing={listing} variant="card" />
-                    <FavoriteButton
-                      listingId={listing.id}
-                      initialFavorited={true}
-                      userRole="renter"
-                      onToggle={(favorited) =>
-                        handleToggle(listing.id, favorited)
-                      }
-                    />
-                  </div>
+                  isPicking ? undefined : (
+                    <div className="flex items-center gap-1.5">
+                      {/* Share (#334): /listings/<id>, which anyone can open */}
+                      <ShareListingButton listing={listing} variant="card" />
+                      <FavoriteButton
+                        listingId={listing.id}
+                        initialFavorited={true}
+                        userRole="renter"
+                        onToggle={(favorited) =>
+                          handleToggle(listing.id, favorited)
+                        }
+                      />
+                    </div>
+                  )
                 }
                 footer={
-                  <div className="space-y-2.5">
-                    {/* Picking places to compare (#335) */}
-                    {isPicking && (
-                      <label
-                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                          picks.includes(listing.id)
-                            ? "border-purple-300 bg-purple-50 text-purple-800 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-200"
-                            : "border-zinc-200 text-zinc-700 hover:border-purple-300 dark:border-zinc-700 dark:text-zinc-300"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={picks.includes(listing.id)}
-                          onChange={() => togglePick(listing.id)}
-                          aria-label={`Compare ${listing.title}`}
-                          className="h-4 w-4 cursor-pointer accent-purple-600"
-                        />
-                        Compare
-                      </label>
-                    )}
-
-                    {/* Row 1: Remove on left, View & Inquire on right */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleRemove(listing.id)}
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-rose-500 transition-colors hover:text-rose-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Remove</span>
-                      </button>
-
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={listingPage}
-                          className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
+                  isPicking ? undefined : (
+                    <div className="space-y-2.5">
+                      {/* Row 1: Remove on left, View & Inquire on right */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleRemove(listing.id)}
+                          className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-rose-500 transition-colors hover:text-rose-600"
                         >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>View</span>
-                        </Link>
-                        <Link
-                          href={`/dashboard/renter/messages?listing=${listing.id}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          <span>Inquire</span>
-                        </Link>
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove</span>
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            href={listingPage}
+                            className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>View</span>
+                          </Link>
+                          <Link
+                            href={`/dashboard/renter/messages?listing=${listing.id}`}
+                            className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:border-purple-300 hover:text-purple-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-purple-600"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            <span>Inquire</span>
+                          </Link>
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Row 2: Schedule Visit full-width button */}
-                    <Link
-                      href="/dashboard/renter/visits"
-                      className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold shadow-xs transition-colors"
-                    >
-                      <CalendarCheck className="h-3.5 w-3.5" />
-                      <span>Schedule Visit</span>
-                    </Link>
-                  </div>
+                      {/* Row 2: Schedule Visit full-width button */}
+                      <Link
+                        href="/dashboard/renter/visits"
+                        className="bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold shadow-xs transition-colors"
+                      >
+                        <CalendarCheck className="h-3.5 w-3.5" />
+                        <span>Schedule Visit</span>
+                      </Link>
+                    </div>
+                  )
                 }
               />
             );

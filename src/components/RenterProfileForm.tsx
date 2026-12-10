@@ -262,17 +262,7 @@ export default function RenterProfileForm({
   if (isEdit) {
     return (
       <div className="w-full space-y-4">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-            Renter Profile
-          </h1>
-          <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-            Manage your personal details, contact number, and rental profile
-            preferences.
-          </p>
-        </div>
-
+        <h1 className="sr-only">Renter profile</h1>
         {/* Alerts */}
         {error && (
           <div className="rounded-xl border border-red-100 bg-red-50 p-3.5 text-sm text-red-600 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-400">
@@ -290,8 +280,13 @@ export default function RenterProfileForm({
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+          className="border-divider bg-surface space-y-4 rounded-xl border p-4 sm:p-5"
         >
+          <header className="border-divider border-b pb-3">
+            <p className="text-lg font-bold">
+              {fullName.trim() || "Renter account"}
+            </p>
+          </header>
           {/* Account Information Section */}
           <div className="space-y-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">

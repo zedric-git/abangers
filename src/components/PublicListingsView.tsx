@@ -16,6 +16,7 @@ import {
   ArrowRight,
   PanelLeft,
   ChevronDown,
+  Check,
   Loader2,
 } from "lucide-react";
 import type { ListingPreview } from "@/types/listing";
@@ -57,6 +58,7 @@ import {
   type PlaceLookupStatus,
 } from "@/lib/empty-results";
 import FavoriteButton from "@/components/FavoriteButton";
+import ShareListingButton from "@/components/ShareListingButton";
 import LandlordAuthModal from "@/components/LandlordAuthModal";
 import NearbySearch from "@/components/NearbySearch";
 import { ListingsMap } from "@/components/map";
@@ -133,10 +135,16 @@ function rentLimit(value: string): number | undefined {
 // A listing's page for whoever is browsing. Renters have their own, inside
 // their dashboard (#291); everyone else uses /listings/<id>. Linking renters
 // straight there saves the redirect from /listings/<id> (#309).
-function listingPagePath(listingId: string, userRole: string | null): string {
-  return userRole === "renter"
-    ? `/dashboard/renter/listings/${listingId}`
-    : `/listings/${listingId}`;
+function listingPagePath(
+  listingId: string,
+  userRole: string | null,
+  results: string,
+): string {
+  const path =
+    userRole === "renter" ? "/dashboard/renter/listings/" : "/listings/";
+  return (
+    path + listingId + (results ? "?" + new URLSearchParams({ results }) : "")
+  );
 }
 
 interface PublicListingsViewProps {
@@ -275,12 +283,22 @@ export default function PublicListingsView({
   );
   const [selectedPropertyTypes, setSelectedPropertyTypes] = useState<
     PropertyType[]
-  >(initialFilters.property_type ? [initialFilters.property_type] : []);
+  >(() =>
+    PROPERTY_TYPES.filter((value) =>
+      searchParams.getAll("property_type").includes(value),
+    ),
+  );
   const [selectedOccupancyTypes, setSelectedOccupancyTypes] = useState<
     OccupancyType[]
-  >(initialFilters.occupancy ? [initialFilters.occupancy] : []);
-  const [selectedGenders, setSelectedGenders] = useState<GenderPolicy[]>(
-    initialFilters.gender ? [initialFilters.gender] : [],
+  >(() =>
+    OCCUPANCY_TYPES.filter((value) =>
+      searchParams.getAll("occupancy").includes(value),
+    ),
+  );
+  const [selectedGenders, setSelectedGenders] = useState<GenderPolicy[]>(() =>
+    GENDER_POLICIES.filter((value) =>
+      searchParams.getAll("gender").includes(value),
+    ),
   );
 
   // Open/Closed state for the accordion sections in Filters, by key. A
@@ -303,7 +321,9 @@ export default function PublicListingsView({
   );
 
   // View Mode: Grid vs Map
-  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "map">(() =>
+    searchParams.get("view") === "map" ? "map" : "grid",
+  );
 
   // The listings the renter has saved. Each heart is a FavoriteButton
   // (#96), which saves on its own, shows an error and puts the heart back
@@ -348,34 +368,56 @@ export default function PublicListingsView({
   // router.replace: the filtering all happens here in the browser, so
   // there's no need to re-run the page's server query on every change,
   // like each tap on the map (S2-10).
-  useEffect(() => {
-    const params = listingFilterSearchParams({
-      q: searchQuery,
-      min_rent: minRentLimit,
-      max_rent: maxRentLimit,
-      // The URL holds one of each. With two or more ticked, they stay on
-      // this page only, as before.
-      property_type:
-        selectedPropertyTypes.length === 1
-          ? selectedPropertyTypes[0]
-          : undefined,
-      occupancy:
-        selectedOccupancyTypes.length === 1
-          ? selectedOccupancyTypes[0]
-          : undefined,
-      gender: selectedGenders.length === 1 ? selectedGenders[0] : undefined,
-      features: selectedFeatures,
-      rules: selectedHouseRules,
-      ...(searchCenter && {
-        lat: searchCenter.lat,
-        lng: searchCenter.lng,
-        radius_km: radiusKm,
-        near: searchCenter.label ?? undefined,
-      }),
-    });
-    const queryString = params.toString();
-    const url = queryString ? `${pathname}?${queryString}` : pathname;
+  const browseParams = listingFilterSearchParams({
+    q: searchQuery,
+    min_rent: minRentLimit,
+    max_rent: maxRentLimit,
+    features: selectedFeatures,
+    rules: selectedHouseRules,
+    ...(searchCenter && {
+      lat: searchCenter.lat,
+      lng: searchCenter.lng,
+      radius_km: radiusKm,
+      near: searchCenter.label ?? undefined,
+    }),
+  });
+  for (const value of selectedPropertyTypes)
+    browseParams.append("property_type", value);
+  for (const value of selectedOccupancyTypes)
+    browseParams.append("occupancy", value);
+  for (const value of selectedGenders) browseParams.append("gender", value);
+  if (viewMode === "map") browseParams.set("view", "map");
+  browseParams.sort();
+  const browseQuery = browseParams.toString();
+  const browseHref = pathname + (browseQuery ? "?" + browseQuery : "");
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const initialBrowseHref = useRef(browseHref);
 
+  function rememberResultsPosition() {
+    try {
+      sessionStorage.setItem(
+        "abangers:results:" + browseHref,
+        String(resultsRef.current?.scrollTop ?? 0),
+      );
+    } catch {
+      // Filters remain in the URL when browser storage is unavailable.
+    }
+  }
+
+  useEffect(() => {
+    try {
+      const key = "abangers:results:" + initialBrowseHref.current;
+      const saved = sessionStorage.getItem(key);
+      if (saved !== null && resultsRef.current) {
+        resultsRef.current.scrollTop = Number(saved);
+        sessionStorage.removeItem(key);
+      }
+    } catch {
+      // The results are still usable when browser storage is unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
     // Written a moment later, not straight away (#347). Next connects
     // replaceState to its router in an effect of its own, and React runs
     // this effect before that one when the page first opens. Written
@@ -387,25 +429,15 @@ export default function PublicListingsView({
     const timeout = window.setTimeout(() => {
       // The URL already says this: the usual case when the page opens,
       // since the filters came from it. Nothing to tell Next.
-      if (`${window.location.pathname}${window.location.search}` === url) {
+      if (
+        `${window.location.pathname}${window.location.search}` === browseHref
+      ) {
         return;
       }
-      window.history.replaceState(null, "", url);
+      window.history.replaceState(null, "", browseHref);
     }, 0);
     return () => window.clearTimeout(timeout);
-  }, [
-    pathname,
-    searchQuery,
-    minRentLimit,
-    maxRentLimit,
-    selectedPropertyTypes,
-    selectedOccupancyTypes,
-    selectedGenders,
-    selectedFeatures,
-    selectedHouseRules,
-    searchCenter,
-    radiusKm,
-  ]);
+  }, [browseHref]);
 
   // The radius search (S2-10, #102): the point comes from the "Near" box, a
   // tap on the map or a drag of the point, and null clears it.
@@ -616,11 +648,11 @@ export default function PublicListingsView({
         coverImage: listing.cover_image || listing.images?.[0] || null,
         distanceKm: distanceById?.get(listing.id) ?? null,
         // Guests too: the pin's View button opens the listing's page (#333).
-        href: listingPagePath(listing.id, userRole),
+        href: listingPagePath(listing.id, userRole, browseQuery),
       });
     }
     return pins;
-  }, [filteredListings, distanceById, userRole]);
+  }, [filteredListings, distanceById, userRole, browseQuery]);
 
   // What to say when nothing is left to show (plan update on #28). The
   // cards and the map get their reason from the same helper, so they agree.
@@ -661,12 +693,10 @@ export default function PublicListingsView({
   // (#316): the sidebar beside the listings from lg up, and the drawer
   // over them below lg.
   const filterControls = (
-    <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pr-3">
+    <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3.5">
       {/* Rent Section */}
       <div>
-        <p className="mb-2 text-xs font-bold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-          Monthly rent
-        </p>
+        <p className="mb-1.5 text-xs font-bold">Monthly rent</p>
         <div className="flex items-center gap-2">
           <input
             type="number"
@@ -692,9 +722,7 @@ export default function PublicListingsView({
 
       {/* Location Section: the radius search (S2-10, #102) */}
       <div className="border-t border-zinc-200/70 pt-4 dark:border-zinc-800">
-        <p className="mb-2.5 text-xs font-bold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-          Location
-        </p>
+        <p className="mb-1.5 text-xs font-bold">Location</p>
         <NearbySearch
           key={filtersResetCount}
           center={searchCenter}
@@ -704,58 +732,15 @@ export default function PublicListingsView({
         />
       </div>
 
-      {/* Amenities Section: the listing form's options (#309) */}
-      <div className="border-t border-zinc-200/70 pt-4 dark:border-zinc-800">
-        <p className="mb-2.5 text-xs font-bold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-          Amenities
+      <fieldset className="border-divider border-t pt-2.5">
+        <legend className="sr-only">Property and room</legend>
+        <p aria-hidden="true" className="mb-1 text-xs font-bold">
+          Property and room
         </p>
-
-        {/* Parking & Property: plain checkboxes */}
-        {AMENITIES_OPTIONS.map((option) => (
-          <label
-            key={option}
-            className="mb-2 flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
-          >
-            <input
-              type="checkbox"
-              checked={selectedFeatures.includes(option)}
-              onChange={() => toggleItem(setSelectedFeatures, option)}
-              className="h-4 w-4 cursor-pointer rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
-            />
-            <span>{option}</span>
-          </label>
-        ))}
-
-        {/* Accordion Categories */}
-        <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/80">
-          {/* Utilities, Room Features, Bathroom, Kitchen, Laundry,
-              Safety & Security */}
-          {FEATURE_ACCORDIONS.map((category) => (
-            <FilterAccordion
-              key={category.id}
-              label={category.title}
-              count={
-                category.options.filter((option) =>
-                  selectedFeatures.includes(option),
-                ).length
-              }
-              isOpen={Boolean(openAccordions[category.id])}
-              onToggle={() => toggleAccordion(category.id)}
-            >
-              {category.options.map((option) => (
-                <CheckboxOption
-                  key={option}
-                  label={option}
-                  checked={selectedFeatures.includes(option)}
-                  onChange={() => toggleItem(setSelectedFeatures, option)}
-                />
-              ))}
-            </FilterAccordion>
-          ))}
-
+        <div className="divide-divider divide-y">
           {/* Property Type */}
           <FilterAccordion
-            label="Property Type"
+            label="Property type"
             count={selectedPropertyTypes.length}
             isOpen={Boolean(openAccordions.propertyType)}
             onToggle={() => toggleAccordion("propertyType")}
@@ -772,7 +757,7 @@ export default function PublicListingsView({
 
           {/* Room/Occupancy Type */}
           <FilterAccordion
-            label="Room/Occupancy Type"
+            label="Room type"
             count={selectedOccupancyTypes.length}
             isOpen={Boolean(openAccordions.occupancyType)}
             onToggle={() => toggleAccordion("occupancyType")}
@@ -789,7 +774,7 @@ export default function PublicListingsView({
 
           {/* Allowed Gender */}
           <FilterAccordion
-            label="Allowed Gender"
+            label="Allowed gender"
             count={selectedGenders.length}
             isOpen={Boolean(openAccordions.allowedGender)}
             onToggle={() => toggleAccordion("allowedGender")}
@@ -803,24 +788,75 @@ export default function PublicListingsView({
               />
             ))}
           </FilterAccordion>
-
-          {/* House Rules: the ones landlords tick in the form */}
-          <FilterAccordion
-            label="House Rules"
-            count={selectedHouseRules.length}
-            isOpen={Boolean(openAccordions.houseRules)}
-            onToggle={() => toggleAccordion("houseRules")}
-          >
-            {HOUSE_RULES_OPTIONS.map((item) => (
-              <CheckboxOption
-                key={item}
-                label={item}
-                checked={selectedHouseRules.includes(item)}
-                onChange={() => toggleItem(setSelectedHouseRules, item)}
-              />
-            ))}
-          </FilterAccordion>
         </div>
+      </fieldset>
+      <div className="border-divider divide-divider divide-y border-t">
+        <FilterAccordion
+          label="Amenities"
+          count={selectedFeatures.length}
+          isOpen={Boolean(openAccordions.amenities)}
+          onToggle={() => toggleAccordion("amenities")}
+        >
+          {/* Parking & Property: plain checkboxes */}
+          {AMENITIES_OPTIONS.map((option) => (
+            <label
+              key={option}
+              className="mb-2 flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+            >
+              <input
+                type="checkbox"
+                checked={selectedFeatures.includes(option)}
+                onChange={() => toggleItem(setSelectedFeatures, option)}
+                className="h-4 w-4 cursor-pointer rounded border-zinc-300 text-purple-600 focus:ring-purple-500"
+              />
+              <span>{option}</span>
+            </label>
+          ))}
+
+          {/* Accordion Categories */}
+          <div className="divide-y divide-zinc-200/60 dark:divide-zinc-800/80">
+            {/* Utilities, Room Features, Bathroom, Kitchen, Laundry,
+              Safety & Security */}
+            {FEATURE_ACCORDIONS.map((category) => (
+              <FilterAccordion
+                key={category.id}
+                label={category.title}
+                count={
+                  category.options.filter((option) =>
+                    selectedFeatures.includes(option),
+                  ).length
+                }
+                isOpen={Boolean(openAccordions[category.id])}
+                onToggle={() => toggleAccordion(category.id)}
+              >
+                {category.options.map((option) => (
+                  <CheckboxOption
+                    key={option}
+                    label={option}
+                    checked={selectedFeatures.includes(option)}
+                    onChange={() => toggleItem(setSelectedFeatures, option)}
+                  />
+                ))}
+              </FilterAccordion>
+            ))}
+          </div>
+        </FilterAccordion>
+        {/* House Rules: the ones landlords tick in the form */}
+        <FilterAccordion
+          label="House rules"
+          count={selectedHouseRules.length}
+          isOpen={Boolean(openAccordions.houseRules)}
+          onToggle={() => toggleAccordion("houseRules")}
+        >
+          {HOUSE_RULES_OPTIONS.map((item) => (
+            <CheckboxOption
+              key={item}
+              label={item}
+              checked={selectedHouseRules.includes(item)}
+              onChange={() => toggleItem(setSelectedHouseRules, item)}
+            />
+          ))}
+        </FilterAccordion>
       </div>
 
       {/* Clear Filters Button */}
@@ -871,20 +907,7 @@ export default function PublicListingsView({
             </p>
           </div>
         ) : (
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="mt-1 flex items-center gap-3">
-                <h1 className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
-                  Find a Place
-                </h1>
-                {viewMode === "map" && (
-                  <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
-                    Map View
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <h1 className="sr-only">Find a Place</h1>
         )}
 
         {/* Search Bar + Filter Button (Left Side) */}
@@ -913,9 +936,9 @@ export default function PublicListingsView({
             type="button"
             onClick={() => setIsFilterPanelOpen((prev) => !prev)}
             aria-expanded={isFilterPanelOpen}
-            className={`hidden h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-xs font-semibold shadow-2xs transition-all lg:inline-flex ${
+            className={`hidden h-11 shrink-0 items-center gap-2 rounded-lg border px-4 text-xs font-semibold shadow-2xs transition-all lg:inline-flex ${
               isFilterPanelOpen
-                ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
+                ? "bg-accent text-accent-foreground border-transparent"
                 : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
             }`}
           >
@@ -968,7 +991,7 @@ export default function PublicListingsView({
           <button
             type="submit"
             disabled={lookupStatus === "searching"}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold shadow-xs transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-5"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-xs transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-5"
           >
             {lookupStatus === "searching" ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -978,22 +1001,24 @@ export default function PublicListingsView({
             <span>Search</span>
           </button>
 
-          {/* Below lg: toolbar Map toggle replaces floating thumbnail (#317, #126) */}
-          <button
-            type="button"
-            onClick={() =>
-              setViewMode((prev) => (prev === "map" ? "grid" : "map"))
-            }
-            aria-pressed={viewMode === "map"}
-            className={`ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold shadow-2xs transition-all sm:ml-0 sm:gap-2 sm:px-4 lg:hidden ${
-              viewMode === "map"
-                ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
-                : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
-            }`}
-          >
-            <MapIcon className="h-4 w-4" />
-            <span>{viewMode === "map" ? "List" : "Map"}</span>
-          </button>
+          {/* Guest browse keeps the prototype's compact toolbar map toggle. */}
+          {variant === "public" && (
+            <button
+              type="button"
+              onClick={() =>
+                setViewMode((prev) => (prev === "map" ? "grid" : "map"))
+              }
+              aria-pressed={viewMode === "map"}
+              className={`ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold shadow-2xs transition-all sm:ml-0 sm:gap-2 sm:px-4 lg:hidden ${
+                viewMode === "map"
+                  ? "bg-primary text-primary-foreground border-purple-600 shadow-xs"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:border-purple-300 hover:bg-purple-50/70 hover:text-purple-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-purple-800 dark:hover:bg-purple-950/20"
+              }`}
+            >
+              <MapIcon className="h-4 w-4" />
+              <span>{viewMode === "map" ? "List" : "Map"}</span>
+            </button>
+          )}
         </form>
 
         {/* 2nd Pic: This part of the UI ONLY appears if and only if there are active filters */}
@@ -1128,6 +1153,16 @@ export default function PublicListingsView({
               </div>
 
               {filterControls}
+              <div className="border-divider flex shrink-0 items-center gap-2 border-t p-3">
+                <button
+                  type="button"
+                  onClick={() => resultsRef.current?.focus()}
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold"
+                >
+                  View results
+                </button>
+                {filterResetButton}
+              </div>
             </div>
           </aside>
         )}
@@ -1188,7 +1223,10 @@ export default function PublicListingsView({
 
         {/* Area 3: Right Panel (Independent Scroll, Map View or Cards Grid + Message) */}
         <div
-          className={`flex h-full min-w-0 flex-1 flex-col gap-4 pr-0.5 ${
+          ref={resultsRef}
+          tabIndex={0}
+          aria-label="Rental results"
+          className={`focus-visible:outline-ring flex h-full min-w-0 flex-1 flex-col gap-4 pr-0.5 focus-visible:outline-2 focus-visible:-outline-offset-2 ${
             viewMode === "map"
               ? "overflow-hidden"
               : "custom-scrollbar overflow-y-auto overscroll-contain"
@@ -1237,12 +1275,17 @@ export default function PublicListingsView({
           ) : (
             /* Listing cards */
             <section aria-label="Rental results">
-              <h2 className="mb-2.5 text-lg font-bold tracking-tight">
-                <span role="status">
+              <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className="text-lg font-bold tracking-tight">
+                  {searchCenter?.label
+                    ? "Places near " + searchCenter.label
+                    : "Places in Cebu"}
+                </h2>
+                <p role="status" className="text-muted-foreground text-xs">
                   {filteredListings.length}{" "}
-                  {filteredListings.length === 1 ? "rental" : "rentals"} found
-                </span>
-              </h2>
+                  {filteredListings.length === 1 ? "place" : "places"} found
+                </p>
+              </div>
               <div
                 className={`grid grid-cols-1 gap-3.5 ${
                   isFilterPanelOpen
@@ -1270,34 +1313,23 @@ export default function PublicListingsView({
                       ? listing.images[0]
                       : null);
 
-                  // Feature tags for the card
-                  const featureTags = [
-                    listing.allowed_gender,
-                    ...(listing.utilities ?? []).slice(0, 2),
-                    ...(listing.room_features ?? []).slice(0, 1),
-                    ...(listing.amenities ?? []).slice(0, 2),
-                  ].filter(
-                    (tag, idx, self) => tag && self.indexOf(tag) === idx,
-                  );
-
                   // How far it is from the search point, if there is one.
                   const distance = distanceById?.get(listing.id);
-                  const listingPage = listingPagePath(listing.id, userRole);
+                  const listingPage = listingPagePath(
+                    listing.id,
+                    userRole,
+                    browseQuery,
+                  );
 
                   return (
                     <article
                       key={listing.id}
                       className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-colors"
                     >
-                      <div
-                        className={
-                          variant === "public"
-                            ? "bg-subtle relative aspect-[2.15] w-full overflow-hidden"
-                            : "bg-subtle relative aspect-[1.75] w-full overflow-hidden"
-                        }
-                      >
+                      <div className="bg-subtle relative aspect-[2.15] w-full overflow-hidden">
                         <Link
                           href={listingPage}
+                          onNavigate={rememberResultsPosition}
                           tabIndex={-1}
                           aria-hidden="true"
                           className="relative block size-full"
@@ -1320,7 +1352,13 @@ export default function PublicListingsView({
                             </div>
                           )}
                         </Link>
-                        <div className="absolute top-2.5 right-2.5">
+                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                          {variant === "dashboard" && (
+                            <ShareListingButton
+                              listing={listing}
+                              variant="card"
+                            />
+                          )}
                           <FavoriteButton
                             listingId={listing.id}
                             initialFavorited={savedListingIds.has(listing.id)}
@@ -1332,15 +1370,16 @@ export default function PublicListingsView({
                           />
                         </div>
                       </div>
-                      <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+                      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
                         <p className="text-muted-foreground text-xs font-semibold">
                           {[listing.property_type, listing.occupancy_type]
                             .filter(Boolean)
                             .join(" · ")}
                         </p>
-                        <h3 className="text-lg leading-tight font-bold tracking-tight wrap-anywhere">
+                        <h3 className="text-base leading-tight font-bold wrap-anywhere">
                           <Link
                             href={listingPage}
+                            onNavigate={rememberResultsPosition}
                             className="hover:text-accent-foreground focus-visible:outline-ring flex items-start justify-between gap-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
                             <span>{listing.title}</span>
@@ -1366,19 +1405,7 @@ export default function PublicListingsView({
                             )}
                           </span>
                         </p>
-                        {variant !== "public" && featureTags.length > 0 && (
-                          <ul className="flex flex-wrap gap-1.5">
-                            {featureTags.slice(0, 4).map((tag) => (
-                              <li
-                                key={tag}
-                                className="border-divider bg-background text-muted-foreground rounded-sm border px-2 py-0.5 text-xs"
-                              >
-                                {tag}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="border-divider mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-2.5">
+                        <div className="border-divider mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-2">
                           <p className="font-bold tabular-nums">
                             <span className="text-xl">
                               ₱{listing.monthly_rent.toLocaleString("en-PH")}
@@ -1390,7 +1417,11 @@ export default function PublicListingsView({
                           <span
                             className={
                               "rounded-sm px-2 py-1 text-xs font-semibold " +
-                              statusView.badgeClassName
+                              (isFull
+                                ? "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200"
+                                : isAlmostFull
+                                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                                  : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200")
                             }
                           >
                             {isFull
@@ -1405,6 +1436,16 @@ export default function PublicListingsView({
                   );
                 })}
               </div>
+              {variant === "dashboard" && (
+                <footer className="text-muted-foreground grid justify-items-center gap-1 py-8 pb-25 text-center text-sm">
+                  <p className="bg-accent text-accent-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 font-semibold">
+                    <Check aria-hidden="true" className="size-4" /> Showing all{" "}
+                    {filteredListings.length} matching{" "}
+                    {filteredListings.length === 1 ? "place" : "places"}
+                  </p>
+                  <p>You have reached the end of the results.</p>
+                </footer>
+              )}
             </section>
           )}
         </div>
@@ -1414,18 +1455,24 @@ export default function PublicListingsView({
           Mode. z-30 keeps it under the sign-up prompt (z-50); it used to sit
           on top of it (#309). */}
       {viewMode === "grid" && (
-        <div className="fixed right-6 bottom-6 z-30 hidden md:right-8 lg:block">
+        <div
+          className={
+            variant === "dashboard"
+              ? "fixed right-3 bottom-3 z-30 sm:right-6 sm:bottom-6"
+              : "fixed right-6 bottom-6 z-30 hidden md:right-8 lg:block"
+          }
+        >
           <button
             type="button"
             onClick={() => setViewMode("map")}
             aria-label="Show map view"
             title="Show map view"
-            className="group border-surface bg-brand focus-visible:outline-ring relative flex h-20 w-[110px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="group border-surface bg-brand hover:border-primary focus-visible:outline-ring relative flex h-[70px] w-[100px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-20 sm:w-[110px]"
           >
             {/* Background image preview - Philippines default or chosen location */}
             <Image
               src={getMapThumbnailPhoto(searchCenter?.label || searchQuery)}
-              alt="Map View preview"
+              alt=""
               fill
               sizes="(max-width: 768px) 180px, 180px"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -1433,7 +1480,8 @@ export default function PublicListingsView({
             />
 
             <span className="bg-brand text-on-brand relative z-10 flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-bold">
-              <MapIcon aria-hidden="true" className="text-primary size-4" /> Map
+              <MapIcon aria-hidden="true" className="text-primary size-4" />{" "}
+              View map
             </span>
           </button>
         </div>

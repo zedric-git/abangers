@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 import { AlertCircle, Info } from "lucide-react";
 import PendingVerificationList from "@/components/PendingVerificationList";
-import { loadPendingVerifications } from "@/lib/auth/review-verification";
+import RecentVerificationDecisions from "@/components/RecentVerificationDecisions";
+import {
+  loadPendingVerifications,
+  loadRecentVerificationDecisions,
+} from "@/lib/auth/review-verification";
 import {
   PENDING_LIST_LOAD_ERROR,
   REVIEW_NOTICE_TEXT,
@@ -36,30 +40,16 @@ export default async function AdminVerificationsPage({
     redirect("/");
   }
 
-  const pending = await loadPendingVerifications(supabase);
+  const [pending, decisions] = await Promise.all([
+    loadPendingVerifications(supabase),
+    loadRecentVerificationDecisions(supabase),
+  ]);
   const isOk = pending.ok;
   const pendingItems = pending.ok ? pending.items : [];
 
   return (
     <div className="space-y-4">
-      {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
-            Verification queue
-          </h1>
-          <p className="mt-1 max-w-xl text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            Landlords send a valid government ID and a live selfie to verify
-            their account. Check each submission, then approve it or reject it
-            with an explanation.
-          </p>
-        </div>
-        {pendingItems.length > 0 && (
-          <p className="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-            {pendingCountLabel(pendingItems.length)}
-          </p>
-        )}
-      </div>
+      <h1 className="sr-only">Verifications</h1>
 
       {/* Notice after review */}
       {reviewNotice && (
@@ -73,7 +63,25 @@ export default async function AdminVerificationsPage({
       )}
 
       {isOk ? (
-        <PendingVerificationList items={pendingItems} />
+        <section
+          aria-labelledby="queue-heading"
+          className="border-divider bg-surface rounded-xl border p-4"
+        >
+          <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 id="queue-heading" className="font-bold">
+                Pending verifications
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                Oldest submissions first
+              </p>
+            </div>
+            <span className="bg-accent text-accent-foreground rounded-sm px-2 py-1 text-xs font-bold">
+              {pendingCountLabel(pendingItems.length)}
+            </span>
+          </header>
+          <PendingVerificationList items={pendingItems} />
+        </section>
       ) : (
         <div
           role="alert"
@@ -83,6 +91,7 @@ export default async function AdminVerificationsPage({
           <p>{PENDING_LIST_LOAD_ERROR}</p>
         </div>
       )}
+      <RecentVerificationDecisions decisions={decisions} />
     </div>
   );
 }

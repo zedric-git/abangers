@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
-  Calendar,
   CheckCircle2,
   Clock,
   Info,
@@ -235,27 +234,12 @@ export function VisitAvailabilityForm({
       onSubmit={handleSubmit(onSubmit)}
       className="border-divider bg-surface rounded-xl border p-4 sm:p-5"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-950/70 dark:text-purple-400">
-            <Calendar className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
-              Visiting Days &amp; Hours
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Configure recurring weekly availability for physical property
-              visits
-            </p>
-          </div>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-purple-500"></span>
-          60-min whole hour slots
-        </span>
-      </div>
+      <header className="border-divider border-b pb-3">
+        <h2 className="font-bold">Visiting days and hours</h2>
+        <p className="text-muted-foreground text-sm">
+          Set recurring one-hour visits in Philippine time.
+        </p>
+      </header>
 
       {loadError ? (
         <div
