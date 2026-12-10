@@ -329,6 +329,22 @@ https://github.com/users/zedric-git/projects/3
   Seed bookings and SQL editor runs skip both triggers (`auth.uid()` is null /
   `current_user` not `authenticated`/`anon`), so they don't change the room
   count. Never update `listings` from renter app code.
+- **Booking bills (`booking_bills`, `0029`, #383) are landlord-written, renter-read, and never deleted.**
+  On insert, a `before insert` trigger (`set_booking_bill_parties`) sets
+  `landlord_id` and `renter_id` from `booking_id` (whatever the app sends), and a
+  booking the caller can't read yields null parties and fails the RLS insert
+  check with `42501`. New bills must start as
+  `unpaid` with null payment fields, and can only be added while the booking is
+  `reserved` or `active` (existing unpaid bills stay editable/payable/voidable
+  after `completed` or `cancelled`). On update, column grants lock down
+  `paid_at`, `updated_at`, `booking_id`, `landlord_id`, and `renter_id`, while a
+  `before update` trigger allows only: editing an `unpaid` bill's details,
+  `unpaid` → `paid` (`payment_method` required, `paid_at` set by the trigger),
+  `paid` → `unpaid` (undo clears `paid_at`, `payment_method`, and
+  `payment_reference`), and `unpaid` → `void` (`void` is final, paid bills can't
+  be edited, and anything else is `42501`). Nobody can delete a bill. "Overdue" is
+  not stored — an `unpaid` bill is overdue when `due_date` is before today on
+  the Philippine clock (`now() at time zone 'Asia/Manila'`).
 
 ## Plan before you build
 
