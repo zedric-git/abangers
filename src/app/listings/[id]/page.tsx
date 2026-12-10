@@ -187,9 +187,9 @@ export default async function ListingDetailPage({
     return frame(
       <div
         role="alert"
-        className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
+        className="border-divider-strong bg-error-bg text-error-text flex items-start gap-2.5 rounded-xl border p-4 text-sm"
       >
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+        <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <p>{LISTING_LOAD_ERROR_MESSAGE}</p>
       </div>,
     );

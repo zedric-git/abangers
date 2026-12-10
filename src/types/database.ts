@@ -14,6 +14,82 @@ export type Database = {
   };
   public: {
     Tables: {
+      booking_bills: {
+        Row: {
+          amount: number;
+          booking_id: string;
+          category: string;
+          created_at: string;
+          due_date: string;
+          id: string;
+          label: string;
+          landlord_id: string;
+          note: string | null;
+          paid_at: string | null;
+          payment_method: string | null;
+          payment_reference: string | null;
+          renter_id: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          amount: number;
+          booking_id: string;
+          category: string;
+          created_at?: string;
+          due_date: string;
+          id?: string;
+          label: string;
+          landlord_id: string;
+          note?: string | null;
+          paid_at?: string | null;
+          payment_method?: string | null;
+          payment_reference?: string | null;
+          renter_id: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          booking_id?: string;
+          category?: string;
+          created_at?: string;
+          due_date?: string;
+          id?: string;
+          label?: string;
+          landlord_id?: string;
+          note?: string | null;
+          paid_at?: string | null;
+          payment_method?: string | null;
+          payment_reference?: string | null;
+          renter_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_bills_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_bills_landlord_id_fkey";
+            columns: ["landlord_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_bills_renter_id_fkey";
+            columns: ["renter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       bookings: {
         Row: {
           created_at: string;

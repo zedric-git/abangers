@@ -12,16 +12,48 @@ import { createClient } from "@/lib/supabase/server";
  * layout (revalidatePath in verifications/actions.ts), so the badge
  * follows.
  */
+function initialsOf(name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  if (!trimmed) return "AD";
+  return trimmed
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const pendingVerificationCount = await countPendingVerifications(supabase);
+  const [
+    pendingVerificationCount,
+    {
+      data: { user },
+    },
+  ] = await Promise.all([
+    countPendingVerifications(supabase),
+    supabase.auth.getUser(),
+  ]);
+
+  let adminName: string | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    adminName = profile?.full_name ?? null;
+  }
 
   return (
-    <AdminDashboardShell pendingVerificationCount={pendingVerificationCount}>
+    <AdminDashboardShell
+      pendingVerificationCount={pendingVerificationCount}
+      userInitials={initialsOf(adminName)}
+      userName={adminName ?? undefined}
+    >
       {children}
     </AdminDashboardShell>
   );

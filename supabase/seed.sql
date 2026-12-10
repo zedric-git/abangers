@@ -952,4 +952,101 @@ on conflict (id) do update
       created_at = excluded.created_at;
 
 
+-- ── 12. Booking Bills (S3-18.1 #383) ─────────────────────────────────
+-- Six fixed-id bills on seed bookings 1 (active), 2 (reserved) and 4
+-- (completed), dated from the day the seed runs on the Philippine clock.
+-- Any extra bills added on the seed bookings during manual testing are
+-- deleted first so re-running stays idempotent.
+delete from public.booking_bills
+where booking_id in (
+  'd1b2c3d4-0000-4000-8000-000000000001',
+  'd1b2c3d4-0000-4000-8000-000000000002',
+  'd1b2c3d4-0000-4000-8000-000000000003',
+  'd1b2c3d4-0000-4000-8000-000000000004',
+  'd1b2c3d4-0000-4000-8000-000000000005'
+)
+  and id not in (
+    '31b2c3d4-0000-4000-8000-000000000001',
+    '31b2c3d4-0000-4000-8000-000000000002',
+    '31b2c3d4-0000-4000-8000-000000000003',
+    '31b2c3d4-0000-4000-8000-000000000004',
+    '31b2c3d4-0000-4000-8000-000000000005',
+    '31b2c3d4-0000-4000-8000-000000000006'
+  );
+
+insert into public.booking_bills (
+  id, booking_id, category, label, amount, due_date, note,
+  status, paid_at, payment_method, payment_reference
+)
+select
+  v.id::uuid,
+  v.booking_id::uuid,
+  v.category,
+  v.label,
+  v.amount,
+  (now() at time zone 'Asia/Manila')::date + v.due_days_offset,
+  v.note,
+  v.status,
+  v.paid_at,
+  v.payment_method,
+  v.payment_reference
+from (
+  values
+    -- Booking 1 (renter1, landlord1, active): paid, unpaid, overdue, void
+    ('31b2c3d4-0000-4000-8000-000000000001',
+     'd1b2c3d4-0000-4000-8000-000000000001',
+     'rent', 'Monthly Rent', 4500.00, -1, 'Monthly room rent',
+     'paid',
+     least(
+       now(),
+       (date_trunc('month', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila') + interval '10 hours'
+     ),
+     'gcash', 'GCASH-9028144'),
+
+    ('31b2c3d4-0000-4000-8000-000000000002',
+     'd1b2c3d4-0000-4000-8000-000000000001',
+     'electricity', 'Electricity (Sub-meter)', 850.00, 5, '71 kWh @ ₱12/kWh',
+     'unpaid', null::timestamptz, null::text, null::text),
+
+    ('31b2c3d4-0000-4000-8000-000000000003',
+     'd1b2c3d4-0000-4000-8000-000000000001',
+     'water', 'Water Utility', 250.00, -5, 'Shared meter reading',
+     'unpaid', null::timestamptz, null::text, null::text),
+
+    ('31b2c3d4-0000-4000-8000-000000000004',
+     'd1b2c3d4-0000-4000-8000-000000000001',
+     'internet', 'Wi-Fi Share (Duplicate)', 200.00, 5, 'Entered twice by mistake',
+     'void', null::timestamptz, null::text, null::text),
+
+    -- Booking 2 (renter2, landlord2, reserved): unpaid deposit
+    ('31b2c3d4-0000-4000-8000-000000000005',
+     'd1b2c3d4-0000-4000-8000-000000000002',
+     'deposit', 'Security Deposit', 3500.00, 3, '1 month security deposit due on move-in',
+     'unpaid', null::timestamptz, null::text, null::text),
+
+    -- Booking 4 (renter1, landlord2, completed): unpaid bill for "Ended, still owes"
+    ('31b2c3d4-0000-4000-8000-000000000006',
+     'd1b2c3d4-0000-4000-8000-000000000004',
+     'electricity', 'Final Electricity Reading', 620.00, -2, 'Final sub-meter balance after move-out',
+     'unpaid', null::timestamptz, null::text, null::text)
+) as v (
+  id, booking_id, category, label, amount, due_days_offset, note,
+  status, paid_at, payment_method, payment_reference
+)
+on conflict (id) do update
+  set booking_id        = excluded.booking_id,
+      landlord_id       = excluded.landlord_id,
+      renter_id         = excluded.renter_id,
+      category          = excluded.category,
+      label             = excluded.label,
+      amount            = excluded.amount,
+      due_date          = excluded.due_date,
+      note              = excluded.note,
+      status            = excluded.status,
+      paid_at           = excluded.paid_at,
+      payment_method    = excluded.payment_method,
+      payment_reference = excluded.payment_reference;
+
+
+
 

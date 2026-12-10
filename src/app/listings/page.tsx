@@ -91,23 +91,24 @@ export default async function PublicListingsPage({
         <div className="flex min-h-0 w-full flex-1 flex-col">
           {/* Error state if database query fails (distinct from 0 listings) */}
           {error ? (
-            <div className="mx-auto mt-8 max-w-lg rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center dark:border-rose-900/60 dark:bg-rose-950/30">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-900/50 dark:text-rose-400">
-                <AlertTriangle className="h-6 w-6" />
-              </div>
-              <h2 className="mt-4 text-base font-bold text-rose-950 dark:text-rose-100">
+            <div className="border-divider-strong bg-surface mx-auto mt-8 grid max-w-lg justify-items-center gap-2.5 rounded-xl border border-dashed p-6 text-center">
+              <AlertTriangle
+                className="text-error-text size-7"
+                aria-hidden="true"
+              />
+              <h2 className="text-lg font-[750]">
                 Unable to load listings right now
               </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-rose-700 sm:text-sm dark:text-rose-300">
+              <p className="text-muted-foreground text-sm leading-relaxed">
                 We ran into a temporary problem reaching the database. Please
                 refresh the page or try again in a moment.
               </p>
-              <div className="mt-5">
+              <div className="mt-2">
                 <Link
                   href="/listings"
-                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-rose-700"
+                  className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] items-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-colors focus-visible:outline-2"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
                   Try Again
                 </Link>
               </div>
