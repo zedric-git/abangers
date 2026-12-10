@@ -997,7 +997,10 @@ from (
      'd1b2c3d4-0000-4000-8000-000000000001',
      'rent', 'Monthly Rent', 4500.00, -1, 'Monthly room rent',
      'paid',
-     (date_trunc('month', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila') + interval '10 hours',
+     least(
+       now(),
+       (date_trunc('month', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila') + interval '10 hours'
+     ),
      'gcash', 'GCASH-9028144'),
 
     ('31b2c3d4-0000-4000-8000-000000000002',
