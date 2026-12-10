@@ -9,7 +9,8 @@ import {
   type CSSProperties,
 } from "react";
 import Link from "next/link";
-import { Home, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
+import AbangersLogo from "@/components/AbangersLogo";
 import LandlordAuthModal from "@/components/LandlordAuthModal";
 import ThemeToggle from "@/components/ThemeToggle";
 import type { PublicHomeStats } from "@/lib/home-stats";
@@ -455,7 +456,7 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
         <header className="hs-topbar" aria-label="Primary header">
           <a href="#top" className="hs-brand">
             <span className="hs-brand-mark" aria-hidden="true">
-              <Home className="size-[17px]" strokeWidth={2.2} />
+              <AbangersLogo className="size-full" />
             </span>
             <span>Abangers</span>
           </a>
@@ -1913,11 +1914,11 @@ export default function HomeShowcase({ stats }: { stats: PublicHomeStats }) {
                   className="hs-brand-mark"
                   style={{
                     backgroundColor: "var(--hs-lime-ink)",
-                    color: "var(--hs-lime)",
+                    borderColor: "transparent",
                   }}
                   aria-hidden="true"
                 >
-                  <Home className="size-4" strokeWidth={2.2} />
+                  <AbangersLogo className="size-full" />
                 </span>
                 <span>Abangers</span>
               </a>

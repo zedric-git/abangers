@@ -152,9 +152,11 @@
   justify-content: center;
   width: 30px;
   height: 30px;
+  padding: 4px;
   border-radius: 9px;
-  background-color: var(--hs-lime);
-  color: var(--hs-lime-ink);
+  background-color: #28203a;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
   flex-shrink: 0;
 }
 

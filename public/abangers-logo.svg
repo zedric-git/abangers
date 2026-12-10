@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="abangersGableAmber" x1="27" y1="20" x2="37" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Pitched Roof Chevron -->
+  <path
+    d="M9 28L32 10L55 28"
+    stroke="#FFFFFF"
+    stroke-width="5.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- "A" House Body with Arched Doorway Cutout -->
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M32 17.5L49 30.5L51.5 51.5C51.7 53.3 50.3 55 48.5 55H40.5V41C40.5 36.3 36.7 32.5 32 32.5C27.3 32.5 23.5 36.3 23.5 41V55H15.5C13.7 55 12.3 53.3 12.5 51.5L15 30.5L32 17.5Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Attic Pin Dot -->
+  <circle cx="32" cy="24.5" r="3.6" fill="url(#abangersGableAmber)" />
+</svg>

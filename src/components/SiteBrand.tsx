@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Home } from "lucide-react";
+import AbangersLogo from "@/components/AbangersLogo";
 import { cn } from "@/lib/utils";
 
 export default function SiteBrand({
@@ -22,16 +22,13 @@ export default function SiteBrand({
     >
       <span
         className={cn(
-          "bg-primary text-primary-foreground grid shrink-0 place-items-center",
+          "grid shrink-0 place-items-center border border-white/15 bg-[#28203a] p-1.5",
           square
             ? "size-[34px] rounded-sm"
-            : "size-[34px] rounded-[10px] max-[639px]:size-[31px]",
+            : "size-[34px] rounded-[10px] max-[639px]:size-[31px] max-[639px]:p-1",
         )}
       >
-        <Home
-          aria-hidden="true"
-          className={cn(square ? "size-5" : "size-5 max-[639px]:size-[18px]")}
-        />
+        <AbangersLogo className="size-full" />
       </span>
       Abangers
     </Link>
