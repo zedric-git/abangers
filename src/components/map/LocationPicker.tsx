@@ -313,7 +313,7 @@ export default function LocationPicker({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Address Search Bar - Replaced <form> with <div> to prevent nested form HTML errors */}
       <div className="relative">
         <div className="flex items-center gap-2">
@@ -330,15 +330,15 @@ export default function LocationPicker({
               }}
               aria-label="Search the map"
               placeholder="Street, barangay, city, or landmark"
-              className="w-full rounded-xl border border-zinc-300 bg-white py-2.5 pr-4 pl-10 text-xs text-zinc-900 shadow-2xs focus:border-purple-600 focus:outline-hidden dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-purple-500"
+              className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-[42px] w-full rounded-[7px] border py-2 pr-4 pl-10 text-sm font-medium focus-visible:outline-2"
             />
-            <Search className="absolute top-3 left-3 h-4 w-4 text-zinc-400" />
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           </div>
           <button
             type="button"
             onClick={handleExecuteSearch}
             disabled={isSearching || !searchQuery.trim()}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50"
+            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-lg border px-4 text-xs font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSearching ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -350,8 +350,8 @@ export default function LocationPicker({
 
         {/* Search Results Dropdown */}
         {searchResults.length > 0 && (
-          <div className="absolute z-[1000] mt-1.5 w-full rounded-2xl border border-zinc-200 bg-white p-2 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-            <p className="px-3 py-1.5 text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+          <div className="border-divider bg-surface absolute z-[1000] mt-1.5 w-full rounded-xl border p-2 shadow-xl">
+            <p className="text-muted-foreground px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase">
               Select Search Result
             </p>
             <div className="max-h-48 overflow-y-auto">
@@ -360,10 +360,10 @@ export default function LocationPicker({
                   key={res.id}
                   type="button"
                   onClick={() => selectSearchResult(res)}
-                  className="flex w-full items-start gap-2.5 rounded-xl p-2.5 text-left text-xs transition-colors hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                  className="hover:bg-subtle flex w-full cursor-pointer items-start gap-2.5 rounded-lg p-2.5 text-left text-xs transition-colors"
                 >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-purple-600 dark:text-purple-400" />
-                  <span className="line-clamp-2 text-zinc-800 dark:text-zinc-200">
+                  <MapPin className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="text-foreground line-clamp-2">
                     {res.name}
                   </span>
                 </button>
@@ -374,41 +374,43 @@ export default function LocationPicker({
 
         {/* Search Error Notice */}
         {searchError && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+          <div className="text-danger mt-2 flex items-center gap-2 text-xs">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{searchError}</span>
           </div>
         )}
       </div>
 
-      {/* Map Container */}
-      <div className="listing-location-map border-divider bg-subtle relative isolate z-0 aspect-16/10 w-full overflow-hidden rounded-lg border">
-        <MapContainer
-          center={currentPos}
-          zoom={hasValue ? 16 : 13}
-          scrollWheelZoom={true}
-          style={{ height: "100%", width: "100%" }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-
-          <MapRecenter pin={hasValue ? [latitude, longitude] : null} />
-          <MapClickHandler onSelect={updateLocationWithReverseGeocode} />
-
-          {hasValue && (
-            <Marker
-              position={[latitude, longitude]}
-              draggable={true}
-              icon={customIcon}
-              ref={markerRef}
-              eventHandlers={{
-                dragend: handleDragEnd,
-              }}
+      {/* Map Container — explicit height so Leaflet's 100%-tall canvas never collapses to 0px */}
+      <div className="listing-location-map border-divider bg-subtle relative isolate z-0 h-[340px] w-full overflow-hidden rounded-xl border sm:h-[400px]">
+        <div className="absolute inset-0">
+          <MapContainer
+            center={currentPos}
+            zoom={hasValue ? 16 : 13}
+            scrollWheelZoom={true}
+            style={{ height: "100%", width: "100%" }}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-          )}
-        </MapContainer>
+
+            <MapRecenter pin={hasValue ? [latitude, longitude] : null} />
+            <MapClickHandler onSelect={updateLocationWithReverseGeocode} />
+
+            {hasValue && (
+              <Marker
+                position={[latitude, longitude]}
+                draggable={true}
+                icon={customIcon}
+                ref={markerRef}
+                eventHandlers={{
+                  dragend: handleDragEnd,
+                }}
+              />
+            )}
+          </MapContainer>
+        </div>
 
         {/* Map Instructions Badge Overlay */}
         <div className="pointer-events-none absolute bottom-3 left-3 z-[400] rounded-xl bg-zinc-900/80 px-3 py-1.5 text-[11px] font-medium text-white shadow-md backdrop-blur-md">
@@ -420,17 +422,17 @@ export default function LocationPicker({
 
       {/* Selected Coordinates & Reverse Geocode Status */}
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div className="border-divider bg-background flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             <MapPin
-              className={`h-4 w-4 ${hasValue ? "text-purple-600 dark:text-purple-400" : "text-zinc-400"}`}
+              className={`h-4 w-4 ${hasValue ? "text-primary" : "text-muted-foreground"}`}
             />
             {hasValue ? (
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+              <span className="text-foreground font-semibold">
                 Pinned Location: {latitude.toFixed(5)}, {longitude.toFixed(5)}
               </span>
             ) : (
-              <span className="text-zinc-500 dark:text-zinc-400">
+              <span className="text-muted-foreground">
                 No location pinned yet. Search or click on the map above.
               </span>
             )}
@@ -440,7 +442,7 @@ export default function LocationPicker({
             <button
               type="button"
               onClick={removePin}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:text-purple-700 dark:text-zinc-400 dark:hover:text-purple-400"
+              className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold transition-colors"
             >
               <MapPinOff className="h-3 w-3" />
               Remove pin

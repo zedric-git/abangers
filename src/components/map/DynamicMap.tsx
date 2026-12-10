@@ -24,7 +24,12 @@ const LoadingSkeleton = ({
 
 export const LocationPickerDynamic = dynamic(() => import("./LocationPicker"), {
   ssr: false,
-  loading: () => <LoadingSkeleton label="Loading interactive map..." />,
+  loading: () => (
+    <LoadingSkeleton
+      label="Loading interactive map..."
+      shape="h-[340px] rounded-xl sm:h-[400px]"
+    />
+  ),
 });
 
 export const ReadOnlyMapDynamic = dynamic(() => import("./ReadOnlyMap"), {

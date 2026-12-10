@@ -548,101 +548,104 @@ export default function LandlordListingForm({
           className="grid gap-3.5"
         >
           {/* Section 1: Property & location */}
-          <section className="listing-property-section border-divider bg-surface grid gap-3.5 rounded-xl border p-5">
+          <section className="listing-property-section border-divider bg-surface grid gap-4 rounded-xl border p-5">
             <h2 className="text-[1.35rem] leading-[1.13] font-bold tracking-[-0.024em]">
               Property &amp; location
             </h2>
-            <div className="listing-property-grid grid gap-4">
-              <div className="grid min-w-0 content-start gap-3">
-                <div>
-                  <label htmlFor="listing-title" className={labelClass}>
-                    Listing title
-                  </label>
-                  <input
-                    id="listing-title"
-                    type="text"
-                    {...register("title")}
-                    placeholder="e.g. Santos Boarding House"
-                    className={inputClass}
-                  />
-                  {errors.title && (
-                    <p className="text-danger mt-1 text-xs">
-                      {errors.title.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="listing-address" className={labelClass}>
-                    Street or neighborhood
-                  </label>
-                  <input
-                    id="listing-address"
-                    type="text"
-                    {...register("address")}
-                    placeholder="e.g. Talamban"
-                    className={inputClass}
-                  />
-                  {errors.address && (
-                    <p className="text-danger mt-1 text-xs">
-                      {errors.address.message}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="listing-city" className={labelClass}>
-                    City
-                  </label>
-                  <input
-                    id="listing-city"
-                    type="text"
-                    {...register("city")}
-                    placeholder="e.g. Cebu City"
-                    className={inputClass}
-                  />
-                  {errors.city && (
-                    <p className="text-danger mt-1 text-xs">
-                      {errors.city.message}
-                    </p>
-                  )}
-                </div>
+            <div className="listing-property-fields grid gap-3">
+              <div className="min-w-0">
+                <label htmlFor="listing-title" className={labelClass}>
+                  Listing title
+                </label>
+                <input
+                  id="listing-title"
+                  type="text"
+                  {...register("title")}
+                  placeholder="e.g. Santos Boarding House"
+                  className={inputClass}
+                />
+                {errors.title && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.title.message}
+                  </p>
+                )}
               </div>
 
-              <div className="grid min-w-0 grid-rows-[auto_minmax(162px,1fr)] gap-1.5">
+              <div className="min-w-0">
+                <label htmlFor="listing-address" className={labelClass}>
+                  Street or neighborhood
+                </label>
+                <input
+                  id="listing-address"
+                  type="text"
+                  {...register("address")}
+                  placeholder="e.g. Talamban"
+                  className={inputClass}
+                />
+                {errors.address && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.address.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="listing-city" className={labelClass}>
+                  City
+                </label>
+                <input
+                  id="listing-city"
+                  type="text"
+                  {...register("city")}
+                  placeholder="e.g. Cebu City"
+                  className={inputClass}
+                />
+                {errors.city && (
+                  <p className="text-danger mt-1 text-xs">
+                    {errors.city.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid min-w-0 gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className={labelClass}>Map location</span>
-                <div className="min-w-0">
-                  <LocationPicker
-                    latitude={latitude}
-                    longitude={longitude}
-                    onChange={(lat, lng, addressDetails) => {
-                      setValue("latitude", lat, { shouldValidate: true });
-                      setValue("longitude", lng, { shouldValidate: true });
-                      if (addressDetails) {
-                        if (addressDetails.address) {
-                          setValue("address", addressDetails.address, {
-                            shouldValidate: true,
-                          });
-                        }
-                        if (addressDetails.city) {
-                          setValue("city", addressDetails.city, {
-                            shouldValidate: true,
-                          });
-                        }
+                <span className="text-muted-foreground text-xs">
+                  Search or click the map to pin your exact property location.
+                </span>
+              </div>
+              <div className="min-w-0">
+                <LocationPicker
+                  latitude={latitude}
+                  longitude={longitude}
+                  onChange={(lat, lng, addressDetails) => {
+                    setValue("latitude", lat, { shouldValidate: true });
+                    setValue("longitude", lng, { shouldValidate: true });
+                    if (addressDetails) {
+                      if (addressDetails.address) {
+                        setValue("address", addressDetails.address, {
+                          shouldValidate: true,
+                        });
                       }
-                    }}
-                    onClear={() => {
-                      setValue("latitude", undefined as unknown as number);
-                      setValue("longitude", undefined as unknown as number);
-                    }}
-                  />
-                  {(errors.latitude || errors.longitude) && (
-                    <p className="text-danger mt-2 flex items-center gap-1.5 text-xs font-semibold">
-                      <AlertCircle className="size-4 shrink-0" />
-                      {errors.latitude?.message || errors.longitude?.message}
-                    </p>
-                  )}
-                </div>
+                      if (addressDetails.city) {
+                        setValue("city", addressDetails.city, {
+                          shouldValidate: true,
+                        });
+                      }
+                    }
+                  }}
+                  onClear={() => {
+                    setValue("latitude", undefined as unknown as number);
+                    setValue("longitude", undefined as unknown as number);
+                  }}
+                />
+                {(errors.latitude || errors.longitude) && (
+                  <p className="text-danger mt-2 flex items-center gap-1.5 text-xs font-semibold">
+                    <AlertCircle className="size-4 shrink-0" />
+                    {errors.latitude?.message || errors.longitude?.message}
+                  </p>
+                )}
               </div>
             </div>
           </section>
