@@ -20,6 +20,10 @@ import {
   type SignUpRole,
 } from "@/lib/validations/auth";
 import { resolvePostLoginPath } from "@/lib/auth/post-login";
+import {
+  appendNextParam,
+  resolveSafeNextPath,
+} from "@/lib/auth/safe-next-path";
 import { signUpWithProfile } from "@/lib/auth/sign-up";
 import { cn } from "@/lib/utils";
 
@@ -132,13 +136,11 @@ export default function LandlordAuthModal({
             return;
           }
 
-          if (
-            redirectTo &&
-            redirectTo.startsWith("/") &&
-            !redirectTo.startsWith("//") &&
-            !result.path.includes("profile-setup")
-          ) {
-            router.push(redirectTo);
+          const safeRedirect = resolveSafeNextPath(redirectTo, "");
+          if (safeRedirect && !result.path.includes("profile-setup")) {
+            router.push(safeRedirect);
+          } else if (safeRedirect && result.path === "/renter/profile-setup") {
+            router.push(appendNextParam(result.path, safeRedirect));
           } else {
             router.push(result.path);
           }
@@ -160,10 +162,13 @@ export default function LandlordAuthModal({
         }
 
         if (result.kind === "signed-in") {
-          // Direct new users through their role-specific profile setup
-          router.push(
-            role === "landlord" ? "/profile-setup" : "/renter/profile-setup",
-          );
+          // Direct new users through their role-specific profile setup,
+          // keeping a renter's intended listing path intact (#402).
+          const setupPath =
+            role === "landlord"
+              ? "/profile-setup"
+              : appendNextParam("/renter/profile-setup", redirectTo);
+          router.push(setupPath);
           onClose();
         } else {
           setSuccess(
@@ -204,6 +209,7 @@ export default function LandlordAuthModal({
 
         {/* Modal Card */}
         <DialogPrimitive.Content
+          data-slot="dialog-content"
           // The home page mounts this popup only while it's open, so there's
           // no DialogTrigger for Radix to give focus back to. Remember the
           // button that opened it (it still has focus at this point)...
@@ -216,7 +222,7 @@ export default function LandlordAuthModal({
             event.preventDefault();
             openerRef.current?.focus();
           }}
-          className="border-divider bg-surface text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(520px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto overscroll-contain rounded-[13px] border p-0 text-left shadow-[0_16px_65px_#160d26a0] outline-none"
+          className="surface-elevated border-divider bg-surface text-foreground fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(520px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto overscroll-contain rounded-[13px] border p-0 text-left outline-none"
         >
           <header className="bg-surface sticky top-0 z-10 flex items-center justify-between gap-2 px-[19px] pt-3.5 pb-[9px] max-[432px]:px-4">
             <DialogTitle className="text-[1.35rem] leading-[1.13] font-[750] tracking-[-0.024em]">
@@ -460,7 +466,7 @@ export default function LandlordAuthModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border text-[0.82rem] font-[750] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px disabled:opacity-55"
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border text-[0.82rem] font-[750] focus-visible:outline-2 focus-visible:outline-offset-[3px] disabled:opacity-55"
               >
                 {loading ? (
                   <Loader2 className="size-5 animate-spin" />

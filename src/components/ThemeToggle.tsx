@@ -25,12 +25,15 @@ export default function ThemeToggle({ className }: { className?: string }) {
       title={label}
       onClick={() => setTheme(dark ? "light" : "dark")}
       className={cn(
-        "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border transition-[background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-[3px] active:translate-y-px",
+        "btn-surface-depth group border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-[3px]",
         "pointer-coarse:size-11",
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-[18px]" />
+      <Icon
+        aria-hidden="true"
+        className="size-[18px] transition-transform duration-300 group-hover:rotate-12"
+      />
     </button>
   );
 }

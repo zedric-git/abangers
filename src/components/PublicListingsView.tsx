@@ -44,6 +44,11 @@ import {
   matchesListingHouseRules,
 } from "@/lib/filter-listings";
 import { listingStatusView } from "@/lib/listing-status-view";
+import {
+  isListingSortKey,
+  sortListings,
+  type ListingSortKey,
+} from "@/lib/listing-sort";
 import { matchesListingSearch } from "@/lib/search-listings";
 import {
   DEFAULT_SEARCH_RADIUS_KM,
@@ -72,44 +77,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-
-function getMapThumbnailPhoto(locationText: string = ""): string {
-  const q = locationText.trim().toLowerCase();
-  if (
-    q.includes("cebu") ||
-    q.includes("lahug") ||
-    q.includes("talamban") ||
-    q.includes("apas") ||
-    q.includes("banilad") ||
-    q.includes("usc") ||
-    q.includes("mandaue") ||
-    q.includes("lapu")
-  ) {
-    return "/maps/cebu.png";
-  }
-
-  if (
-    q.includes("manila") ||
-    q.includes("ust") ||
-    q.includes("españa") ||
-    q.includes("espana") ||
-    q.includes("sampaloc") ||
-    q.includes("taft") ||
-    q.includes("malate") ||
-    q.includes("katipunan") ||
-    q.includes("ateneo") ||
-    q.includes("miriam") ||
-    q.includes("qc") ||
-    q.includes("quezon") ||
-    q.includes("u-belt") ||
-    q.includes("ubelt") ||
-    q.includes("dlsu")
-  ) {
-    return "/maps/manila.png";
-  }
-
-  return "/maps/cebu.png";
-}
 
 // The amenity groups, as accordions: the listing form's own groups and
 // options (src/lib/listing-features.ts), so every option is one a landlord
@@ -194,6 +161,7 @@ export default function PublicListingsView({
   // Each has its own open state.
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(true);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<ListingSortKey>("default");
   // The button that opened the drawer, and the toolbar's Filters button:
   // where the focus goes back to when the drawer closes.
   const filterDrawerOpenerRef = useRef<HTMLButtonElement | null>(null);
@@ -538,6 +506,7 @@ export default function PublicListingsView({
     setSelectedOccupancyTypes([]);
     setSelectedGenders([]);
     setSelectedHouseRules([]);
+    setSortBy("default");
   };
 
   // The listings that pass every filter except the radius search
@@ -614,7 +583,10 @@ export default function PublicListingsView({
   // cards and the map. Without one, nothing changes (newest first).
   const { filteredListings, distanceById } = useMemo(() => {
     if (!searchCenter) {
-      return { filteredListings: listingsMatchingFilters, distanceById: null };
+      return {
+        filteredListings: sortListings(listingsMatchingFilters, sortBy),
+        distanceById: null,
+      };
     }
     const nearby = listingsWithinRadius(
       listingsMatchingFilters,
@@ -622,12 +594,15 @@ export default function PublicListingsView({
       radiusKm,
     );
     return {
-      filteredListings: nearby.map(({ listing }) => listing),
+      filteredListings: sortListings(
+        nearby.map(({ listing }) => listing),
+        sortBy,
+      ),
       distanceById: new Map(
         nearby.map(({ listing, distanceKm }) => [listing.id, distanceKm]),
       ),
     };
-  }, [listingsMatchingFilters, searchCenter, radiusKm]);
+  }, [listingsMatchingFilters, searchCenter, radiusKm, sortBy]);
 
   // The map's pins: the same listings as the cards (#101), minus any
   // without a pin of their own, which can't be placed. (They used to be
@@ -930,7 +905,7 @@ export default function PublicListingsView({
             onClick={openFilterDrawer}
             aria-haspopup="dialog"
             aria-expanded={isFilterDrawerOpen}
-            className="border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:hidden"
+            className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] lg:hidden"
           >
             <SlidersHorizontal className="text-accent-foreground size-4" />
             <span>Filters</span>
@@ -941,7 +916,7 @@ export default function PublicListingsView({
             type="button"
             onClick={() => setIsFilterPanelOpen((prev) => !prev)}
             aria-expanded={isFilterPanelOpen}
-            className={`hidden min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:inline-flex ${
+            className={`btn-surface-depth hidden min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] lg:inline-flex ${
               isFilterPanelOpen
                 ? "border-accent bg-accent text-accent-foreground hover:border-ring"
                 : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
@@ -962,75 +937,74 @@ export default function PublicListingsView({
             )}
           </button>
 
-          {/* Search Input Bar (own full-width row below sm, centered on sm+) */}
-          <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1">
-            <Search
-              aria-hidden="true"
-              className="text-accent-foreground pointer-events-none absolute top-1/2 left-[13px] size-4 -translate-y-1/2"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                // New words: a lookup still on its way is for the old ones.
-                placeLookupIdRef.current += 1;
-                setSearchQuery(e.target.value);
-              }}
-              aria-label="Search by university, street, or boarding house name"
-              placeholder="Neighborhood, street, or rental name"
-              className="border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:outline-ring flex min-h-[46px] w-full rounded-lg border py-2 pr-10 pl-[39px] text-[0.9375rem] transition-colors focus-visible:outline-2 max-[639px]:text-base"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={clearSearchWords}
-                aria-label="Clear search query"
-                className="text-muted-foreground hover:bg-subtle hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1.5"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
+          {/* Search Input + Submit stay paired on the same row across viewports */}
+          <div className="order-first flex min-w-0 basis-full items-stretch gap-2 sm:order-none sm:flex-1">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden="true"
+                className="text-accent-foreground pointer-events-none absolute top-1/2 left-[13px] size-4 -translate-y-1/2"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  // New words: a lookup still on its way is for the old ones.
+                  placeLookupIdRef.current += 1;
+                  setSearchQuery(e.target.value);
+                }}
+                aria-label="Search by university, street, or boarding house name"
+                placeholder="Neighborhood, street, or rental name"
+                className="surface-depth border-divider bg-surface text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-ring flex min-h-[46px] w-full rounded-lg border py-2 pr-10 pl-[39px] text-[0.9375rem] focus-visible:outline-2 max-[639px]:text-base"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={clearSearchWords}
+                  aria-label="Clear search query"
+                  className="text-muted-foreground hover:bg-subtle hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1.5"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={lookupStatus === "searching"}
+              className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] disabled:cursor-wait disabled:opacity-70"
+            >
+              {lookupStatus === "searching" && (
+                <Loader2 className="size-4 animate-spin" />
+              )}
+              <span>Search</span>
+            </button>
           </div>
 
-          {/* Separate Search Button on the right side */}
+          {/* Mobile/tablet List ↔ Map toggle (replaces floating overlay) */}
           <button
-            type="submit"
-            disabled={lookupStatus === "searching"}
-            className="border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-wait disabled:opacity-70"
+            type="button"
+            onClick={() =>
+              setViewMode((prev) => (prev === "map" ? "grid" : "map"))
+            }
+            aria-pressed={viewMode === "map"}
+            className={`ml-auto inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px sm:ml-0 lg:hidden ${
+              viewMode === "map"
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
+            }`}
           >
-            {lookupStatus === "searching" && (
-              <Loader2 className="size-4 animate-spin" />
+            {viewMode === "map" ? (
+              <List className="size-4" aria-hidden="true" />
+            ) : (
+              <MapIcon className="size-4" aria-hidden="true" />
             )}
-            <span>Search</span>
+            <span>{viewMode === "map" ? "List" : "Map"}</span>
           </button>
-
-          {/* Guest browse keeps the prototype's compact toolbar map toggle. */}
-          {variant === "public" && (
-            <button
-              type="button"
-              onClick={() =>
-                setViewMode((prev) => (prev === "map" ? "grid" : "map"))
-              }
-              aria-pressed={viewMode === "map"}
-              className={`ml-auto inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-[13px] text-[0.82rem] font-[710] transition-[background-color,border-color,transform] duration-150 active:translate-y-px sm:ml-0 lg:hidden ${
-                viewMode === "map"
-                  ? "border-accent bg-accent text-accent-foreground"
-                  : "border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle"
-              }`}
-            >
-              {viewMode === "map" ? (
-                <List className="size-4" aria-hidden="true" />
-              ) : (
-                <MapIcon className="size-4" aria-hidden="true" />
-              )}
-              <span>{viewMode === "map" ? "List" : "Map"}</span>
-            </button>
-          )}
         </form>
 
         {/* Active filters bar: appears only when filters are active */}
         {activeFilterCount > 0 && (
-          <div className="public-filter-summary border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
+          <div className="surface-depth public-filter-summary border-divider bg-surface mb-3.5 flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-[9px] gap-y-[7px] rounded-xl border px-2.5 py-1.5 text-[0.8125rem] max-[639px]:mb-[11px]">
             <strong className="text-foreground">
               Filters active ({activeFilterCount})
             </strong>
@@ -1102,9 +1076,9 @@ export default function PublicListingsView({
           <aside
             id="renter-filter-sidebar"
             aria-label="Property filters"
-            className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-[clamp(202px,18vw,240px)]"
+            className="hidden h-full shrink-0 flex-col self-stretch overflow-hidden lg:flex lg:w-[clamp(248px,21vw,272px)]"
           >
-            <div className="border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
+            <div className="surface-depth border-divider bg-surface flex h-full max-h-full min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
               <div className="border-divider flex min-h-[51px] shrink-0 items-center justify-between gap-2 border-b px-[13px] py-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-foreground text-base font-[750]">
@@ -1189,7 +1163,7 @@ export default function PublicListingsView({
         >
           {/* MAIN CONTENT: MAP VIEW OR CARDS GRID */}
           {viewMode === "map" ? (
-            <div className="border-divider relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
+            <div className="surface-depth border-divider relative isolate z-0 min-h-0 w-full flex-1 overflow-hidden rounded-xl border">
               <ListingsMap
                 listings={mapPins}
                 searchCenter={searchCenter}
@@ -1205,7 +1179,7 @@ export default function PublicListingsView({
             </div>
           ) : filteredListings.length === 0 ? (
             /* Empty State */
-            <div className="border-divider-strong bg-surface grid justify-items-center gap-[9px] rounded-xl border border-dashed px-4 py-[38px] text-center">
+            <div className="surface-depth border-divider-strong bg-surface grid justify-items-center gap-[9px] rounded-xl border border-dashed px-4 py-[38px] text-center">
               <SearchX
                 className="text-accent-foreground size-7"
                 aria-hidden="true"
@@ -1230,16 +1204,53 @@ export default function PublicListingsView({
           ) : (
             /* Listing cards */
             <section aria-label="Rental results">
-              <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                <h2 className="text-lg font-bold tracking-tight">
-                  {searchCenter?.label
-                    ? "Places near " + searchCenter.label
-                    : "Places in Cebu"}
-                </h2>
-                <p role="status" className="text-muted-foreground text-xs">
-                  {filteredListings.length}{" "}
-                  {filteredListings.length === 1 ? "place" : "places"} found
-                </p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <h2 className="text-lg font-bold tracking-tight">
+                    {searchCenter?.label
+                      ? "Places near " + searchCenter.label
+                      : "Places in Cebu"}
+                  </h2>
+                  <p role="status" className="text-muted-foreground text-xs">
+                    {filteredListings.length}{" "}
+                    {filteredListings.length === 1 ? "place" : "places"} found
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
+                    <span className="sr-only sm:not-sr-only">Sort</span>
+                    <select
+                      aria-label="Sort listings"
+                      value={sortBy}
+                      onChange={(e) => {
+                        if (isListingSortKey(e.target.value)) {
+                          setSortBy(e.target.value);
+                        }
+                      }}
+                      className="border-divider bg-surface text-foreground focus-visible:outline-ring min-h-9 cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold focus-visible:outline-2 pointer-coarse:min-h-11"
+                    >
+                      <option value="default">
+                        {searchCenter ? "Nearest first" : "Newest first"}
+                      </option>
+                      <option value="rent-asc">Rent: Low to High</option>
+                      <option value="rent-desc">Rent: High to Low</option>
+                      <option value="rooms-desc">Most rooms available</option>
+                    </select>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("map")}
+                    className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-[710] transition-colors focus-visible:outline-2 lg:inline-flex"
+                  >
+                    <MapIcon
+                      aria-hidden="true"
+                      className="text-accent-foreground size-3.5"
+                    />
+                    <span>Map view</span>
+                  </button>
+                </div>
               </div>
               <div
                 className={`grid grid-cols-1 gap-3.5 ${
@@ -1282,7 +1293,7 @@ export default function PublicListingsView({
                   return (
                     <article
                       key={listing.id}
-                      className="group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border transition-[border-color,box-shadow,transform] duration-150 hover:shadow-[0_4px_12px_#2a193215] motion-safe:hover:-translate-y-0.5"
+                      className="surface-interactive group border-divider bg-surface hover:border-divider-strong flex min-w-0 flex-col overflow-hidden rounded-xl border"
                     >
                       <div className="bg-subtle relative aspect-[2.15] w-full overflow-hidden">
                         <Link
@@ -1298,7 +1309,7 @@ export default function PublicListingsView({
                               alt=""
                               fill
                               unoptimized
-                              className="object-cover motion-safe:transition-transform motion-safe:duration-180 motion-safe:group-hover:scale-[1.025]"
+                              className="object-cover duration-500 ease-out motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]"
                             />
                           ) : (
                             <div className="text-accent-foreground grid size-full place-items-center">
@@ -1404,41 +1415,6 @@ export default function PublicListingsView({
           )}
         </div>
       </div>
-
-      {/* Floating Google Maps Style Thumbnail Switcher - Shown only in Grid
-          Mode. z-30 keeps it under the sign-up prompt (z-50); it used to sit
-          on top of it (#309). */}
-      {viewMode === "grid" && filteredListings.length > 0 && (
-        <div
-          className={
-            variant === "dashboard"
-              ? "fixed right-3 bottom-3 z-30 sm:right-6 sm:bottom-6"
-              : "fixed right-6 bottom-[72px] z-30 hidden lg:block"
-          }
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode("map")}
-            aria-label="Show map view"
-            title="Show map view"
-            className="group border-surface bg-surface hover:border-primary focus-visible:outline-ring relative flex h-20 w-[110px] cursor-pointer items-end overflow-hidden rounded-xl border-2 shadow-[0_4px_14px_#130e1c44] focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {/* Background image preview - Philippines default or chosen location */}
-            <Image
-              src={getMapThumbnailPhoto(searchCenter?.label || searchQuery)}
-              alt=""
-              fill
-              sizes="(max-width: 768px) 180px, 180px"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-              unoptimized
-            />
-
-            <span className="relative z-10 flex w-full items-center justify-center gap-[5px] bg-[#28203a] py-[5px] text-[0.8rem] font-[750] text-[#faf8f5]">
-              <MapIcon aria-hidden="true" className="text-primary size-4" /> Map
-            </span>
-          </button>
-        </div>
-      )}
 
       {/* Guest sign-up prompt from a listing's heart, with Renter picked
           (#96, #309). Mounted only while open, so each opening starts with

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -42,21 +43,17 @@ export default function ConfirmReservationDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [awaitingRefresh, setAwaitingRefresh] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const busy = submitting || (awaitingRefresh && !activeBooking);
-  const isOpen = open && !(awaitingRefresh && Boolean(activeBooking));
 
   const isFullyOccupied =
     availabilityStatus === "fully_occupied" || availableRooms <= 0;
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (busy) return;
-    if (nextOpen) {
-      setAwaitingRefresh(false);
-    } else {
+    if (submitting) return;
+    if (!nextOpen) {
       setErrorMessage(null);
+      setConfirmed(false);
     }
     setOpen(nextOpen);
   };
@@ -67,7 +64,7 @@ export default function ConfirmReservationDialog({
     try {
       const res = await createBookingAction({ listing_id: listingId });
       if (res.ok) {
-        setAwaitingRefresh(true);
+        setConfirmed(true);
         router.refresh();
         return;
       }
@@ -85,106 +82,151 @@ export default function ConfirmReservationDialog({
   };
 
   // Only swap to the badge or hide the button when the dialog is closed so
-  // router.refresh() never unmounts an open dialog (and its error state).
-  // Once a successful booking's refresh brings back activeBooking, isOpen
-  // flips to false on that render so the badge replaces "Reserving..." directly.
-  if (!isOpen && activeBooking) {
+  // router.refresh() never unmounts an open confirmation or error state.
+  if (!open && activeBooking) {
     const label =
       activeBooking.status === "active" ? "You live here" : "Room Reserved";
     return (
-      <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
-        <CheckCircle2 className="h-3.5 w-3.5" />
+      <Link
+        href="/dashboard/renter/bookings"
+        className="border-divider bg-good-bg text-good focus-visible:outline-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold hover:underline focus-visible:outline-2"
+      >
+        <CheckCircle2 className="size-4" aria-hidden="true" />
         <span>{label}</span>
-      </span>
+      </Link>
     );
   }
 
-  if (!isOpen && isFullyOccupied) {
+  if (!open && isFullyOccupied) {
     return null;
   }
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-purple-200 bg-white px-3.5 text-xs font-bold text-purple-700 shadow-2xs transition-colors hover:bg-purple-50 dark:border-purple-800 dark:bg-zinc-900 dark:text-purple-300 dark:hover:bg-purple-950/50"
+          className="btn-surface-depth border-accent-foreground/30 bg-surface text-accent-foreground hover:border-accent-foreground hover:bg-accent focus-visible:outline-ring inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2"
         >
-          <BookmarkCheck className="h-3.5 w-3.5" />
+          <BookmarkCheck className="size-4" aria-hidden="true" />
           <span>Confirm Reservation</span>
         </button>
       </AlertDialogTrigger>
 
-      <AlertDialogContent className="rounded-3xl border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md dark:border-zinc-800 dark:bg-zinc-900">
+      <AlertDialogContent className="border-divider bg-surface rounded-xl border p-6 shadow-2xl sm:max-w-md">
         <AlertDialogHeader className="space-y-1.5 text-left">
-          <AlertDialogTitle className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-            Confirm Room Reservation
+          <AlertDialogTitle className="text-foreground text-lg font-bold">
+            {confirmed ? "Room Reserved" : "Confirm Room Reservation"}
           </AlertDialogTitle>
-          <AlertDialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+          <AlertDialogDescription className="text-muted-foreground text-xs">
             {listingTitle}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="space-y-4 pt-2">
-          <div
-            role="note"
-            className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
-          >
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <p>
-              <strong>Simulated Reservation:</strong> No real payment or credit
-              card is required. Confirming will reserve 1 room under your renter
-              account.
-            </p>
+        {confirmed ? (
+          <div className="space-y-4 pt-2">
+            <div className="border-divider bg-good-bg text-good flex items-start gap-2.5 rounded-xl border p-4 text-xs">
+              <CheckCircle2
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="space-y-1">
+                <p className="font-bold">1 room is now reserved for you.</p>
+                <p className="opacity-90">
+                  Coordinate your move-in date and payment directly with the
+                  landlord. You can track or cancel this reservation anytime in
+                  My Bookings.
+                </p>
+              </div>
+            </div>
+
+            <AlertDialogFooter>
+              <button
+                type="button"
+                onClick={() => handleOpenChange(false)}
+                className="border-divider bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border px-4 text-xs font-semibold focus-visible:outline-2"
+              >
+                Done
+              </button>
+              <Link
+                href="/dashboard/renter/bookings"
+                onClick={() => handleOpenChange(false)}
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 items-center justify-center rounded-lg border px-4 text-xs font-bold focus-visible:outline-2"
+              >
+                View My Bookings
+              </Link>
+            </AlertDialogFooter>
           </div>
+        ) : (
+          <>
+            <div className="space-y-4 pt-2">
+              <div
+                role="note"
+                className="border-divider bg-accent text-accent-foreground flex items-start gap-2.5 rounded-xl border p-3.5 text-xs"
+              >
+                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  <strong>No online payment required.</strong> Confirming holds
+                  1 room under your renter account while you coordinate move-in
+                  and payment directly with the landlord.
+                </p>
+              </div>
 
-          <div className="space-y-2 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
-            <div className="flex items-center justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">
-                Monthly Rent
-              </span>
-              <span className="font-bold text-zinc-900 dark:text-zinc-100">
-                ₱{monthlyRent.toLocaleString("en-PH")}/mo
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">
-                Available Rooms
-              </span>
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                {availableRooms} {availableRooms === 1 ? "room" : "rooms"}
-              </span>
-            </div>
-          </div>
+              <div className="border-divider bg-background space-y-2 rounded-xl border p-3.5 text-xs tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Monthly Rent</span>
+                  <span className="text-foreground font-bold">
+                    ₱{monthlyRent.toLocaleString("en-PH")}/mo
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Available Rooms</span>
+                  <span className="text-foreground font-semibold">
+                    {availableRooms} {availableRooms === 1 ? "room" : "rooms"}
+                  </span>
+                </div>
+              </div>
 
-          {errorMessage && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>{errorMessage}</p>
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="border-divider bg-error-bg text-error-text flex items-start gap-2 rounded-xl border p-3 text-xs"
+                >
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <p>{errorMessage}</p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <AlertDialogFooter className="pt-2">
-          <AlertDialogCancel
-            disabled={busy}
-            className="h-9 rounded-xl text-xs font-semibold"
-          >
-            Cancel
-          </AlertDialogCancel>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleConfirm}
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>{busy ? "Reserving..." : "Confirm Reservation"}</span>
-          </button>
-        </AlertDialogFooter>
+            <AlertDialogFooter className="pt-2">
+              <AlertDialogCancel
+                disabled={submitting}
+                className="min-h-10 rounded-lg text-xs font-semibold"
+              >
+                Cancel
+              </AlertDialogCancel>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleConfirm}
+                className="btn-lime-depth border-primary-border bg-primary text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-4 text-xs font-bold transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting && (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {submitting ? "Reserving..." : "Confirm Reservation"}
+                </span>
+              </button>
+            </AlertDialogFooter>
+          </>
+        )}
       </AlertDialogContent>
     </AlertDialog>
   );

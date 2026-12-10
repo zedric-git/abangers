@@ -11,7 +11,7 @@ import { NEW_LISTING_PATH } from "@/lib/verify-account";
  * page's own colours, so the button keeps its size and shape.
  */
 const LOCKED_COLOURS =
-  "border-divider bg-subtle text-muted-foreground hover:bg-subtle/80";
+  "border-divider bg-subtle text-muted-foreground shadow-none hover:translate-y-0 hover:bg-subtle/80 hover:shadow-none";
 
 interface AddListingButtonProps {
   /** The landlord can't post yet: isAddListingLocked(). */
@@ -41,7 +41,7 @@ export default function AddListingButton({
   const [showTooltip, setShowTooltip] = useState(false);
 
   const baseClassName = cn(
-    "inline-flex min-h-[41px] shrink-0 items-center justify-center gap-2 rounded-lg border border-primary-border bg-primary px-3.5 py-2 text-[0.82rem] font-bold whitespace-nowrap text-primary-foreground transition-colors hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11",
+    "btn-lime-depth inline-flex min-h-[41px] shrink-0 items-center justify-center gap-2 rounded-lg border border-primary-border bg-primary px-3.5 py-2 text-[0.82rem] font-bold whitespace-nowrap text-primary-foreground hover:border-primary-border-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11",
     className,
   );
 
@@ -72,7 +72,7 @@ export default function AddListingButton({
       {showTooltip && (
         <div
           role="tooltip"
-          className="animate-in fade-in zoom-in-95 border-divider bg-surface text-foreground pointer-events-none absolute top-full right-0 z-50 mt-2 flex w-64 items-start gap-2.5 rounded-lg border p-3 text-xs shadow-xl"
+          className="surface-elevated ab-popover-enter border-divider bg-surface text-foreground pointer-events-none absolute top-full right-0 z-50 mt-2 flex w-64 items-start gap-2.5 rounded-lg border p-3 text-xs"
         >
           <AlertCircle className="text-warn mt-0.5 size-4 shrink-0" />
           <p className="leading-snug">

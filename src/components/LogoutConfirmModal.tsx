@@ -54,7 +54,7 @@ export default function LogoutConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="logout-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#21162d8a] p-4"
+      className="ab-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-[#21162d8a] p-4 backdrop-blur-xs"
     >
       <div
         className="fixed inset-0"
@@ -63,7 +63,7 @@ export default function LogoutConfirmModal({
         }}
         aria-hidden="true"
       />
-      <div className="border-divider-strong bg-surface text-foreground relative z-10 w-[min(100%,460px)] overflow-hidden rounded-[13px] border p-5 shadow-[0_16px_65px_#160d26a0]">
+      <div className="surface-elevated ab-dialog-enter border-divider-strong bg-surface text-foreground relative z-10 w-[min(100%,460px)] overflow-hidden rounded-[13px] border p-5">
         <header className="mb-3 flex items-center justify-between gap-2">
           <h2
             id="logout-modal-title"
@@ -91,7 +91,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
+            className="btn-surface-depth border-divider-strong bg-surface text-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center rounded-lg border px-3.5 text-[0.82rem] font-[710] focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
           >
             Cancel
           </button>
@@ -99,7 +99,7 @@ export default function LogoutConfirmModal({
             type="button"
             onClick={handleConfirm}
             disabled={loading}
-            className="border-error-text/45 text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border bg-transparent px-3.5 text-[0.82rem] font-[710] transition-colors focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
+            className="btn-surface-depth border-error-text/45 text-error-text hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-[41px] cursor-pointer items-center justify-center gap-2 rounded-lg border bg-transparent px-3.5 text-[0.82rem] font-[710] focus-visible:outline-2 disabled:opacity-50 pointer-coarse:min-h-11"
           >
             {loading ? (
               <>

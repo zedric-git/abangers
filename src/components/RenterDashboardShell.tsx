@@ -113,7 +113,7 @@ export default function RenterDashboardShell({
         <main
           id="workspace-content"
           tabIndex={-1}
-          className={`bg-background min-h-0 min-w-0 flex-1 ${
+          className={`bg-background relative min-h-0 min-w-0 flex-1 ${
             isMessagesPage
               ? "flex flex-col overflow-hidden p-2.5 sm:p-4 lg:px-6"
               : isFindPlacePage
@@ -121,11 +121,16 @@ export default function RenterDashboardShell({
                 : "custom-scrollbar overflow-y-auto p-4 md:px-6 md:pt-6 md:pb-8"
           }`}
         >
+          {/* Subtle top-right ambient tint, kept clear of the left active-tab seam */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_55%_65%_at_86%_0%,rgba(95,62,135,0.055),transparent_72%)] dark:bg-[radial-gradient(ellipse_55%_65%_at_86%_0%,rgba(221,243,152,0.045),transparent_72%)]"
+          />
           <div
             className={
               isMessagesPage || isFindPlacePage
-                ? "flex h-full min-h-0 w-full flex-1 flex-col"
-                : "w-full"
+                ? "relative z-10 flex h-full min-h-0 w-full flex-1 flex-col"
+                : "workspace-enter relative z-10 w-full"
             }
           >
             {children}
