@@ -64,10 +64,10 @@ const TABLE = "visit_requests";
 const ids = VISIT_REQUEST_IDS;
 
 // Seed listings (supabase/seed.sql, section 4).
-/** landlord1's Santos Boarding House near USC Talamban: available. */
-const SANTOS_BOARDING_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
-/** landlord1's IT Park Studio Rooms: fully occupied. */
-const IT_PARK_STUDIO_ROOMS = "a1b2c3d4-0000-4000-8000-000000000003";
+/** landlord1's Abellana Bunk House near USC Talamban: available. */
+const ABELLANA_BUNK_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
+/** landlord1's Modern Studio Units near Cebu IT Park: fully occupied. */
+const IT_PARK_STUDIO_UNITS = "a1b2c3d4-0000-4000-8000-000000000003";
 
 /**
  * Today on the Philippine clock, plus `days`, as YYYY-MM-DD: the dates
@@ -81,15 +81,15 @@ function manilaDate(days: number): string {
 }
 
 /**
- * A request from `renterId` that passes every rule: landlord1's Santos
- * Boarding House, 30 days ahead at 16:00, a slot no seed request uses.
+ * A request from `renterId` that passes every rule: landlord1's Abellana
+ * Bunk House, 30 days ahead at 16:00, a slot no seed request uses.
  * Each test changes one thing about it, and every test but the 23505
  * ones adds UNSAVEABLE. Never insert it unchanged, or it would really be
  * saved.
  */
 function requestFrom(renterId: string) {
   return {
-    listing_id: SANTOS_BOARDING_HOUSE,
+    listing_id: ABELLANA_BUNK_HOUSE,
     renter_id: renterId,
     visit_date: manilaDate(30),
     start_time: "16:00",
@@ -254,7 +254,7 @@ describe("visit_requests: requesting a visit", () => {
     const error = await request(renterA.client, {
       ...requestFrom(renterA.userId),
       ...UNSAVEABLE,
-      listing_id: IT_PARK_STUDIO_ROOMS,
+      listing_id: IT_PARK_STUDIO_UNITS,
     });
     expect(error?.code).toBe("42501");
   });
@@ -278,7 +278,7 @@ describe("visit_requests: requesting a visit", () => {
 describe("visit_requests: the slot lock and one request per listing", () => {
   it("a pending request holds the landlord's slot, whatever landlord_id the app sends", async () => {
     // The slot of the seed's pending request: renter2 on landlord1's
-    // Santos Boarding House.
+    // Abellana Bunk House.
     const { data: held, error: readError } = await landlordA.client
       .from(TABLE)
       .select("visit_date, start_time, end_time")
@@ -305,7 +305,7 @@ describe("visit_requests: the slot lock and one request per listing", () => {
   });
 
   it("a renter can have only one unstarted pending or confirmed request per listing", async () => {
-    // renter2 already has the seed's upcoming pending request for Santos Boarding
+    // renter2 already has the seed's upcoming pending request for Abellana Bunk
     // House. Asking for another one there fails with 23505.
     const error = await request(renterB.client, requestFrom(renterB.userId));
     expect(error?.code).toBe("23505");
@@ -315,7 +315,7 @@ describe("visit_requests: the slot lock and one request per listing", () => {
   });
 
   it("a passed pending or confirmed request no longer blocks a new request for the same listing", async () => {
-    // renter1 has confirmedYesterday on Lahug bedspace (...0002), which has
+    // renter1 has confirmedYesterday on Banilad bedspace (...0002), which has
     // already passed. Sending an UNSAVEABLE request there clears the trigger
     // and hits the CHECK rule (23514) instead of 23505.
     const error = await request(renterA.client, {

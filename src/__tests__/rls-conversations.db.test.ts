@@ -39,7 +39,7 @@ const SEED_CONVERSATION_1 = "e1b2c3d4-0000-4000-8000-000000000001";
 const SEED_CONVERSATION_2 = "e1b2c3d4-0000-4000-8000-000000000002";
 const SEED_MESSAGE_2 = "f1b2c3d4-0000-4000-8000-000000000002";
 
-const SANTOS_BOARDING_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
+const ABELLANA_BUNK_HOUSE = "a1b2c3d4-0000-4000-8000-000000000001";
 
 let renterA: SeedUser;
 let renterB: SeedUser;
@@ -124,7 +124,7 @@ describe("conversations & messages: reading", () => {
 describe("conversations & messages: inserting", () => {
   it("landlords cannot insert into conversations (42501)", async () => {
     const { error } = await landlordA.client.from(CONVERSATIONS_TABLE).insert({
-      listing_id: SANTOS_BOARDING_HOUSE,
+      listing_id: ABELLANA_BUNK_HOUSE,
       renter_id: renterA.userId,
       landlord_id: landlordA.userId,
     });
@@ -133,7 +133,7 @@ describe("conversations & messages: inserting", () => {
 
   it("renters cannot insert conversation for someone else (42501)", async () => {
     const { error } = await renterA.client.from(CONVERSATIONS_TABLE).insert({
-      listing_id: SANTOS_BOARDING_HOUSE,
+      listing_id: ABELLANA_BUNK_HOUSE,
       renter_id: renterB.userId,
       landlord_id: landlordA.userId,
     });
@@ -209,7 +209,7 @@ describe("conversations & messages: inserting", () => {
 
   it("send_first_message with empty content rolls back atomically (23514)", async () => {
     const { error } = await renterA.client.rpc("send_first_message", {
-      p_listing_id: SANTOS_BOARDING_HOUSE,
+      p_listing_id: ABELLANA_BUNK_HOUSE,
       p_content: "",
     });
     expect(error?.code).toBe("23514");

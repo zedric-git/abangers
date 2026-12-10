@@ -662,7 +662,7 @@ describe("where a landlord stands (landlord-status.ts, #205)", () => {
       rejectionReason: null,
       profileComplete: true,
       canCreateListings: true,
-      fullName: "Maria Santos",
+      fullName: "Liza Abellana",
     } satisfies LandlordStatus);
   });
 
@@ -674,7 +674,7 @@ describe("where a landlord stands (landlord-status.ts, #205)", () => {
       rejectionReason: null,
       profileComplete: true,
       canCreateListings: false,
-      fullName: "Jun Dela Cruz",
+      fullName: "Ramon Cabahug",
     } satisfies LandlordStatus);
   });
 
@@ -687,7 +687,7 @@ describe("where a landlord stands (landlord-status.ts, #205)", () => {
       rejectionReason: null,
       profileComplete: true,
       canCreateListings: false,
-      fullName: "Rosa Villanueva",
+      fullName: "Teresa Alcoseba",
     } satisfies LandlordStatus);
   });
 });

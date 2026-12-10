@@ -608,25 +608,26 @@ next sprint instead of forcing the merge.
   all three, so try the verification flow on landlord2 and the review on
   landlord3, then have the seed re-run (`npm run db:seed`, or ask the
   PM: see Commands): it deletes every other verification the seed
-  landlords have and puts landlord3's back to pending. landlord1 and
-  landlord2 each have three published seed listings that fill in
-  everything the listing form requires, so they open in Edit and pass
-  Preview as they are (#243); `seed.sql` resets all six back to
+  landlords have and puts landlord3's back to pending. landlord1 has
+  three published seed listings and landlord2 has two (#391), and they
+  fill in everything the listing form requires, so they open in Edit and
+  pass Preview as they are (#243); `seed.sql` resets all five back to
   `visibility = 'published'` on every run. landlord1 also has an archived
   listing (`...0007`) and an incomplete draft (`...0008`, whose photos and
   description reset to `null` on every run) for testing S3-11 (#275,
   #251). SQL can't upload files, so
   `npm run db:seed` runs `supabase/seed-storage.mjs` after `seed.sql`. It
   signs in as the seed landlords with the anon key (needs `.env.local`),
-  uploads landlord1's and landlord3's sample ID photos and landlord1's
-  and landlord2's sample listing photo (to
-  `<landlord id>/seed/listing-sample.jpg`), and sets that photo as the
-  photo and cover of their published and archived seed listings (leaving
-  landlord1's draft without photos). It skips files that are
-  already there. Running the seed resets the seed listings for everyone,
-  photos included, and CI runs it after every database merge. Put only
-  placeholder images in `supabase/seed-storage/`, never a real ID or
-  photo.
+  uploads landlord1's and landlord3's sample ID photos and one photo per
+  published or archived seed listing (`listing-<n>.jpg`, to
+  `<landlord id>/seed/listing-<n>.jpg`), and sets each as that listing's
+  photo and cover (leaving landlord1's draft without photos). It skips
+  files that are already there. Running the seed resets the seed listings
+  for everyone, photos included, and CI runs it after every database
+  merge. The ID photos and selfie in `supabase/seed-storage/` must stay
+  placeholders, never a real ID or a photo of a real person. Listing
+  photos must be free to use (the current ones are Unsplash License room
+  photos, credited in `seed-storage.mjs`).
 - Supabase Auth only stores email/password. App fields (role, name)
   live in `public.profiles`, one row per `auth.users` row, same `id`.
   The roles are renter, landlord and admin. Nobody can become an admin
