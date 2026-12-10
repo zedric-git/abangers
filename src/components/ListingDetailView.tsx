@@ -403,19 +403,17 @@ export default function ListingDetailView({
     const flatAmenities = features.flatMap(({ items }) => items);
 
     return (
-      <div className="grid gap-4 max-[639px]:gap-[13px]">
-        {gallery}
-
-        <div className="grid gap-[7px]">
+      <div className="grid gap-4 max-[639px]:gap-3.5">
+        <div className="grid gap-1.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <ul
               aria-label="Rental details"
-              className="mt-1 flex flex-wrap gap-[5px]"
+              className="mt-0.5 flex flex-wrap gap-[5px]"
             >
               {guestTags.map((tag) => (
                 <li
                   key={tag}
-                  className="border-divider bg-background text-muted-foreground rounded-[5px] border px-[7px] py-0.5 text-xs font-semibold"
+                  className="border-divider bg-surface text-muted-foreground rounded-[5px] border px-[7px] py-0.5 text-xs font-semibold"
                 >
                   {tag}
                 </li>
@@ -428,148 +426,155 @@ export default function ListingDetailView({
               </div>
             )}
           </div>
-          <h1 className="text-[2.35rem] leading-[1.12] font-[750] tracking-[-0.04em] wrap-anywhere max-[639px]:text-[1.75rem] max-[639px]:leading-[1.13]">
+          <h1 className="text-[2.15rem] leading-[1.12] font-[750] tracking-[-0.035em] wrap-anywhere max-[639px]:text-[1.65rem] max-[639px]:leading-[1.15]">
             {listing.title || "Untitled property listing"}
           </h1>
           {address && (
-            <p className="text-muted-foreground flex items-start gap-1.5 text-sm">
+            <p className="text-muted-foreground flex items-start gap-1.5 text-sm text-pretty">
               <MapPin
                 className="text-accent-foreground mt-0.5 size-[15px] shrink-0"
                 aria-hidden="true"
               />
-              {address}
+              <span>{address}</span>
             </p>
           )}
         </div>
 
-        <dl className="grid grid-cols-1 gap-[9px] tabular-nums sm:grid-cols-3">
-          <div className="border-divider bg-accent min-w-0 rounded-xl border px-3.5 py-3">
-            <dt className="text-muted-foreground text-[0.8125rem] font-[650]">
-              Monthly rent
-            </dt>
-            <dd className="mt-0.5 text-[1.17rem] font-[750]">
-              <strong>
-                ₱{Number(listing.monthly_rent ?? 0).toLocaleString("en-PH")}
-              </strong>{" "}
-              <small className="text-muted-foreground text-[0.8rem] font-semibold">
-                / month
-              </small>
-            </dd>
-          </div>
-          <div className="border-divider bg-background min-w-0 rounded-xl border px-3.5 py-3">
-            <dt className="text-muted-foreground text-[0.8125rem] font-[650]">
-              Room type
-            </dt>
-            <dd className="mt-0.5 text-[1.17rem] font-[750]">
-              {listing.occupancy_type || "Bedspace"}
-            </dd>
-          </div>
-          <div className="border-divider bg-background min-w-0 rounded-xl border px-3.5 py-3">
-            <dt className="text-muted-foreground text-[0.8125rem] font-[650]">
-              Available rooms
-            </dt>
-            <dd className="mt-0.5 text-[1.17rem] font-[750]">
-              {rooms}
-              {listing.total_rooms != null
-                ? ` of ${listing.total_rooms} rooms`
-                : rooms === 1
-                  ? " room"
-                  : " rooms"}
-            </dd>
-          </div>
-        </dl>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.44fr)]">
+          <div className="grid min-w-0 gap-4">
+            {gallery}
 
-        <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
-          <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
-            Location
-          </h2>
-          {address && (
-            <p className="text-muted-foreground max-w-[70ch] text-sm">
-              {address}
-            </p>
-          )}
-          {listing.latitude != null && listing.longitude != null && (
-            <div className="border-divider relative isolate mt-2.5 overflow-hidden rounded-xl border">
-              <ReadOnlyMap
-                latitude={listing.latitude}
-                longitude={listing.longitude}
-                title={listing.title}
-                address={listing.address}
-              />
-            </div>
-          )}
-        </section>
+            <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4 sm:p-5">
+              <h2 className="mb-1.5 text-lg font-[750] tracking-[-0.015em]">
+                Description
+              </h2>
+              <p className="text-muted-foreground max-w-[70ch] text-sm leading-relaxed text-pretty wrap-anywhere whitespace-pre-line">
+                {listing.description || "No description provided."}
+              </p>
+            </section>
 
-        <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
-          <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
-            Amenities
-          </h2>
-          {flatAmenities.length > 0 ? (
-            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-x-3.5 gap-y-[7px]">
-              {flatAmenities.map((feature, index) => (
-                <li
-                  key={`${feature}-${index}`}
-                  className="flex items-baseline gap-1.5 text-[0.9rem]"
-                >
-                  <Check
-                    className="text-accent-foreground size-[15px] shrink-0 self-center"
-                    aria-hidden="true"
+            <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4 sm:p-5">
+              <h2 className="mb-2 text-lg font-[750] tracking-[-0.015em]">
+                Amenities
+              </h2>
+              {flatAmenities.length > 0 ? (
+                <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-x-3.5 gap-y-2">
+                  {flatAmenities.map((feature, index) => (
+                    <li
+                      key={`${feature}-${index}`}
+                      className="flex items-baseline gap-1.5 text-[0.9rem]"
+                    >
+                      <Check
+                        className="text-accent-foreground size-[15px] shrink-0 self-center"
+                        aria-hidden="true"
+                      />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  No amenities listed.
+                </p>
+              )}
+            </section>
+
+            <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4 sm:p-5">
+              <h2 className="mb-2 text-lg font-[750] tracking-[-0.015em]">
+                House rules
+              </h2>
+              {rules.rules.length > 0 && (
+                <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-x-3.5 gap-y-2">
+                  {rules.rules.map((rule) => (
+                    <li
+                      key={rule}
+                      className="flex items-baseline gap-1.5 text-[0.9rem]"
+                    >
+                      <Check
+                        className="text-accent-foreground size-[15px] shrink-0 self-center"
+                        aria-hidden="true"
+                      />
+                      <span>{rule}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rules.notes && (
+                <p className="text-muted-foreground mt-2 max-w-[70ch] text-sm text-pretty wrap-anywhere whitespace-pre-line">
+                  {rules.notes}
+                </p>
+              )}
+              {!rules.rules.length && !rules.notes && (
+                <p className="text-muted-foreground text-sm">
+                  No house rules listed.
+                </p>
+              )}
+            </section>
+
+            <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4 sm:p-5">
+              <h2 className="mb-1 text-lg font-[750] tracking-[-0.015em]">
+                Location
+              </h2>
+              {address && (
+                <p className="text-muted-foreground max-w-[70ch] text-sm text-pretty">
+                  {address}
+                </p>
+              )}
+              {listing.latitude != null && listing.longitude != null && (
+                <div className="mt-3">
+                  <ReadOnlyMap
+                    latitude={listing.latitude}
+                    longitude={listing.longitude}
+                    title={listing.title}
+                    address={listing.address}
                   />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              No amenities listed.
-            </p>
-          )}
-        </section>
+                </div>
+              )}
+            </section>
+          </div>
 
-        <div className="grid gap-2.5 md:grid-cols-2">
-          <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
-            <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
-              Description
-            </h2>
-            <p className="text-muted-foreground max-w-[70ch] text-sm leading-relaxed wrap-anywhere whitespace-pre-line">
-              {listing.description || "No description provided."}
-            </p>
-          </section>
+          <aside
+            aria-label="Rent summary and contact"
+            className="surface-depth border-divider bg-surface grid gap-4 self-start rounded-xl border p-4 sm:p-5 lg:sticky lg:top-20"
+          >
+            <dl className="divide-divider divide-y tabular-nums">
+              <div className="pb-3">
+                <dt className="text-muted-foreground text-xs font-semibold">
+                  Monthly rent
+                </dt>
+                <dd className="mt-0.5 text-2xl font-[750] tracking-tight">
+                  <strong>
+                    ₱{Number(listing.monthly_rent ?? 0).toLocaleString("en-PH")}
+                  </strong>{" "}
+                  <small className="text-muted-foreground text-sm font-medium">
+                    / month
+                  </small>
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+                <dt className="text-muted-foreground font-medium">Room type</dt>
+                <dd className="text-foreground font-semibold">
+                  {listing.occupancy_type || "Bedspace"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 pt-2.5 text-sm">
+                <dt className="text-muted-foreground font-medium">
+                  Available rooms
+                </dt>
+                <dd className="text-foreground font-semibold">
+                  {rooms}
+                  {listing.total_rooms != null
+                    ? ` of ${listing.total_rooms} rooms`
+                    : rooms === 1
+                      ? " room"
+                      : " rooms"}
+                </dd>
+              </div>
+            </dl>
 
-          <section className="surface-depth border-divider bg-surface min-w-0 rounded-xl border p-4">
-            <h2 className="mb-[5px] text-lg font-[750] tracking-[-0.015em]">
-              House rules
-            </h2>
-            {rules.rules.length > 0 && (
-              <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-x-3.5 gap-y-[7px]">
-                {rules.rules.map((rule) => (
-                  <li
-                    key={rule}
-                    className="flex items-baseline gap-1.5 text-[0.9rem]"
-                  >
-                    <Check
-                      className="text-accent-foreground size-[15px] shrink-0 self-center"
-                      aria-hidden="true"
-                    />
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {rules.notes && (
-              <p className="text-muted-foreground mt-2 max-w-[70ch] text-sm wrap-anywhere whitespace-pre-line">
-                {rules.notes}
-              </p>
-            )}
-            {!rules.rules.length && !rules.notes && (
-              <p className="text-muted-foreground text-sm">
-                No house rules listed.
-              </p>
-            )}
-          </section>
+            {contactPrompt}
+          </aside>
         </div>
-
-        {contactPrompt}
       </div>
     );
   }
@@ -600,7 +605,7 @@ export default function ListingDetailView({
       <div className="grid gap-4">
         {title}
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(14rem,0.43fr)] xl:grid-cols-[minmax(0,1fr)_minmax(17rem,0.43fr)]">
-          <div className="order-last grid min-w-0 gap-3 md:order-first">
+          <div className="grid min-w-0 gap-3">
             {gallery}
             {listingSections}
           </div>

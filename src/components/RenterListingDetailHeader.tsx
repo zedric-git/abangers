@@ -68,7 +68,7 @@ export default function RenterListingDetailHeader({
       )}
       <Link
         href={chatHref}
-        className="border-divider bg-surface hover:bg-subtle focus-visible:outline-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold focus-visible:outline-2"
+        className="btn-surface-depth border-divider bg-surface text-foreground hover:border-accent-foreground hover:bg-subtle focus-visible:outline-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-2"
       >
         <MessageSquare aria-hidden="true" className="size-4" />
         Chat landlord

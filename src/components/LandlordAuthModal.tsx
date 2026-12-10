@@ -20,6 +20,10 @@ import {
   type SignUpRole,
 } from "@/lib/validations/auth";
 import { resolvePostLoginPath } from "@/lib/auth/post-login";
+import {
+  appendNextParam,
+  resolveSafeNextPath,
+} from "@/lib/auth/safe-next-path";
 import { signUpWithProfile } from "@/lib/auth/sign-up";
 import { cn } from "@/lib/utils";
 
@@ -132,13 +136,11 @@ export default function LandlordAuthModal({
             return;
           }
 
-          if (
-            redirectTo &&
-            redirectTo.startsWith("/") &&
-            !redirectTo.startsWith("//") &&
-            !result.path.includes("profile-setup")
-          ) {
-            router.push(redirectTo);
+          const safeRedirect = resolveSafeNextPath(redirectTo, "");
+          if (safeRedirect && !result.path.includes("profile-setup")) {
+            router.push(safeRedirect);
+          } else if (safeRedirect && result.path === "/renter/profile-setup") {
+            router.push(appendNextParam(result.path, safeRedirect));
           } else {
             router.push(result.path);
           }
@@ -160,10 +162,13 @@ export default function LandlordAuthModal({
         }
 
         if (result.kind === "signed-in") {
-          // Direct new users through their role-specific profile setup
-          router.push(
-            role === "landlord" ? "/profile-setup" : "/renter/profile-setup",
-          );
+          // Direct new users through their role-specific profile setup,
+          // keeping a renter's intended listing path intact (#402).
+          const setupPath =
+            role === "landlord"
+              ? "/profile-setup"
+              : appendNextParam("/renter/profile-setup", redirectTo);
+          router.push(setupPath);
           onClose();
         } else {
           setSuccess(

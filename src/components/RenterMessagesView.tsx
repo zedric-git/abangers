@@ -19,7 +19,23 @@ import {
   Paperclip,
   FileText,
   Download,
+  MoreVertical,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type {
   ConversationItem,
   NewThreadListing,
@@ -951,9 +967,13 @@ export default function RenterMessagesView({
           </div>
 
           <div className="relative">
-            <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+            <Search
+              aria-hidden="true"
+              className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400"
+            />
             <input
               type="text"
+              aria-label="Search conversations"
               placeholder="Search conversations..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -995,66 +1015,105 @@ export default function RenterMessagesView({
               return (
                 <div
                   key={conv.id}
-                  onClick={() => handleSelectConv(conv.id)}
                   onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                  className={`group relative flex cursor-pointer items-start gap-[9px] rounded-[9px] px-2 py-[11px] transition-colors ${
+                  className={`group relative flex items-start gap-1 rounded-[9px] pr-1 transition-colors ${
                     isSelected ? "bg-accent" : "hover:bg-subtle"
                   }`}
                 >
-                  {/* Avatar */}
-                  <div className="relative shrink-0">
-                    <div
-                      className={`text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750] ${
-                        isSelected ? "bg-surface" : "bg-accent"
-                      }`}
-                    >
-                      {getAvatarInitials(conv.otherParty.name)}
-                    </div>
-                    {conv.unreadCount > 0 && (
-                      <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[0.72rem] font-[750]">
-                        {conv.unreadCount}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                          {conv.otherParty.name}
-                        </span>
-                        {isPinned && (
-                          <Pin className="h-3 w-3 shrink-0 rotate-45 text-purple-600 dark:text-purple-400" />
-                        )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectConv(conv.id)}
+                    aria-current={isSelected ? "true" : undefined}
+                    className="focus-visible:outline-ring flex min-w-0 flex-1 cursor-pointer items-start gap-[9px] rounded-[9px] px-2 py-[11px] text-left focus-visible:outline-2"
+                  >
+                    {/* Avatar */}
+                    <div className="relative shrink-0">
+                      <div
+                        className={`text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750] ${
+                          isSelected ? "bg-surface" : "bg-accent"
+                        }`}
+                      >
+                        {getAvatarInitials(conv.otherParty.name)}
                       </div>
-                      {conv.lastMessageTime && (
-                        <span
-                          suppressHydrationWarning
-                          className="shrink-0 text-[10px] text-zinc-400"
-                        >
-                          {formatRelativeTime(conv.lastMessageTime)}
+                      {conv.unreadCount > 0 && (
+                        <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 grid min-h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[0.72rem] font-[750]">
+                          {conv.unreadCount}
                         </span>
                       )}
                     </div>
 
-                    {conv.listing && (
-                      <p className="flex items-center gap-1 truncate text-[11px] font-medium text-purple-600 dark:text-purple-400">
-                        <Building className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{conv.listing.title}</span>
-                      </p>
-                    )}
+                    {/* Info */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <span className="text-foreground truncate text-xs font-bold">
+                            {conv.otherParty.name}
+                          </span>
+                          {isPinned && (
+                            <Pin
+                              aria-label="Pinned conversation"
+                              className="text-accent-foreground h-3 w-3 shrink-0 rotate-45"
+                            />
+                          )}
+                        </div>
+                        {conv.lastMessageTime && (
+                          <span
+                            suppressHydrationWarning
+                            className="text-muted-foreground shrink-0 text-[10px]"
+                          >
+                            {formatRelativeTime(conv.lastMessageTime)}
+                          </span>
+                        )}
+                      </div>
 
-                    <p
-                      className={`truncate text-xs ${
-                        conv.unreadCount > 0
-                          ? "font-bold text-zinc-900 dark:text-zinc-100"
-                          : "text-zinc-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {conv.lastMessage || "No messages yet"}
-                    </p>
-                  </div>
+                      {conv.listing && (
+                        <p className="text-accent-foreground flex items-center gap-1 truncate text-[11px] font-medium">
+                          <Building
+                            className="h-3 w-3 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{conv.listing.title}</span>
+                        </p>
+                      )}
+
+                      <p
+                        className={`truncate text-xs ${
+                          conv.unreadCount > 0
+                            ? "text-foreground font-bold"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {conv.lastMessage || "No messages yet"}
+                      </p>
+                    </div>
+                  </button>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Conversation options for ${conv.otherParty.name}`}
+                        className="text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-ring mt-2 inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg opacity-80 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 pointer-coarse:size-10"
+                      >
+                        <MoreVertical className="size-4" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem
+                        onSelect={() => handleTogglePin(conv.id)}
+                      >
+                        <Pin className="size-3.5" aria-hidden="true" />
+                        {isPinned ? "Unpin" : "Pin to top"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => handleDeleteClick(conv)}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        Delete chat
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               );
             })
@@ -1076,10 +1135,11 @@ export default function RenterMessagesView({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
+                  aria-label="Back to conversations"
                   onClick={() => setNewThreadListing(null)}
                   className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
                   {getAvatarInitials(newThreadListing.landlord.name)}
@@ -1137,6 +1197,7 @@ export default function RenterMessagesView({
               >
                 <input
                   type="text"
+                  aria-label="Message text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Type your message..."
@@ -1145,10 +1206,11 @@ export default function RenterMessagesView({
                 />
                 <button
                   type="submit"
+                  aria-label="Send message"
                   disabled={!inputText.trim() || isSending}
                   className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 </button>
               </form>
             </div>
@@ -1161,10 +1223,11 @@ export default function RenterMessagesView({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
+                  aria-label="Back to conversations"
                   onClick={() => setActiveConvId(null)}
                   className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <div className="bg-accent text-accent-foreground grid size-[38px] place-items-center rounded-full text-[0.77rem] font-[750]">
                   {getAvatarInitials(activeConv.otherParty.name)}
@@ -1187,31 +1250,37 @@ export default function RenterMessagesView({
 
               <button
                 type="button"
+                aria-label="Toggle conversation details"
+                aria-expanded={isInfoOpen}
                 onClick={() => setIsInfoOpen(!isInfoOpen)}
                 className={`rounded-lg p-2 transition-colors ${
                   isInfoOpen
-                    ? "bg-purple-100 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
-                    : "text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-subtle hover:text-foreground"
                 }`}
                 title="Conversation details"
               >
-                <Info className="h-5 w-5" />
+                <Info className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
             {/* Notice Banner */}
             {displayNotice && (
-              <div className="flex shrink-0 items-center justify-between bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="bg-warn-bg text-warn flex shrink-0 items-center justify-between px-4 py-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <AlertCircle
+                    className="h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{displayNotice}</span>
                 </div>
                 <button
                   type="button"
+                  aria-label="Dismiss notice"
                   onClick={() => setNotice(null)}
                   className="hover:opacity-75"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1366,10 +1435,11 @@ export default function RenterMessagesView({
                     </h4>
                     <button
                       type="button"
+                      aria-label="Close conversation details"
                       onClick={() => setIsInfoOpen(false)}
-                      className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      className="text-muted-foreground hover:bg-subtle hover:text-foreground rounded-lg p-1"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -1455,18 +1525,17 @@ export default function RenterMessagesView({
                   </div>
                   <button
                     type="button"
+                    aria-label="Remove attachment"
                     onClick={handleRemoveFile}
-                    className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-purple-100 hover:text-zinc-700 dark:hover:bg-purple-900/40 dark:hover:text-zinc-200"
+                    className="text-muted-foreground hover:bg-accent hover:text-foreground shrink-0 rounded-lg p-1"
                     title="Remove attachment"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               )}
               {fileError && (
-                <div className="mb-2 text-xs text-rose-600 dark:text-rose-400">
-                  {fileError}
-                </div>
+                <div className="text-error-text mb-2 text-xs">{fileError}</div>
               )}
               <form
                 onSubmit={handleSendMessage}
@@ -1481,15 +1550,17 @@ export default function RenterMessagesView({
                 />
                 <button
                   type="button"
+                  aria-label="Attach photo or PDF document"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isSending}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  className="text-muted-foreground hover:bg-subtle hover:text-foreground inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:opacity-40"
                   title="Attach photo or PDF document"
                 >
-                  <Paperclip className="h-4 w-4" />
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <input
                   type="text"
+                  aria-label="Message text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder={
@@ -1498,14 +1569,15 @@ export default function RenterMessagesView({
                       : "Type your message..."
                   }
                   disabled={isSending}
-                  className="border-divider bg-background min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:ring-2 focus:ring-purple-600/30 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                  className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-ring min-h-10 min-w-0 flex-1 rounded-lg border px-4 text-xs focus-visible:outline-2"
                 />
                 <button
                   type="submit"
+                  aria-label="Send message"
                   disabled={(!inputText.trim() && !selectedFile) || isSending}
-                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
+                  className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-2xs transition-colors disabled:opacity-40"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 </button>
               </form>
             </div>
@@ -1576,43 +1648,44 @@ export default function RenterMessagesView({
         </div>
       )}
 
-      {/* ── Delete Confirmation Modal ─────────────────────────────────── */}
-      {deleteModalConv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-              <AlertTriangle className="h-6 w-6" />
+      {/* ── Delete Confirmation Modal (accessible shadcn AlertDialog) ── */}
+      <AlertDialog
+        open={Boolean(deleteModalConv)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteModalConv(null);
+        }}
+      >
+        <AlertDialogContent className="border-divider bg-surface rounded-xl border p-6 shadow-2xl sm:max-w-sm">
+          <AlertDialogHeader className="text-left">
+            <div className="bg-danger-bg text-danger mb-2 flex h-11 w-11 items-center justify-center rounded-xl">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h3 className="mt-4 text-base font-bold text-zinc-900 dark:text-zinc-100">
+            <AlertDialogTitle className="text-foreground text-base font-bold">
               Delete Chat
-            </h3>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground text-xs leading-relaxed">
               Are you sure you want to delete this chat with{" "}
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                {deleteModalConv.otherParty.name}
+              <span className="text-foreground font-semibold">
+                {deleteModalConv?.otherParty.name}
               </span>
               ? This will remove the conversation from your inbox on this
               browser.
-            </p>
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteModalConv(null)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-2">
+            <AlertDialogCancel className="min-h-10 rounded-lg text-xs font-semibold">
+              Cancel
+            </AlertDialogCancel>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              className="bg-danger-bg text-danger hover:bg-error-bg focus-visible:outline-ring inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-4 text-xs font-bold transition-colors focus-visible:outline-2"
+            >
+              Delete
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

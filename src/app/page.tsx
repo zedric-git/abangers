@@ -9,6 +9,9 @@ export default async function HomePage() {
   const supabase = await createClient();
   const { data, error } = await loadBrowsableListings(supabase);
   const stats = summarizePublicHomeStats(data, Boolean(error));
+  const previewListings = (data ?? [])
+    .filter((listing) => listing.available_rooms > 0)
+    .slice(0, 3);
 
-  return <HomeShowcase stats={stats} />;
+  return <HomeShowcase stats={stats} previewListings={previewListings} />;
 }

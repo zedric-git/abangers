@@ -94,7 +94,7 @@ export default function NearbySearch({
                 void findPlaces();
               }
             }}
-            placeholder="University, street, landmark..."
+            placeholder="University, street, area..."
             className="border-divider bg-background text-foreground placeholder:text-muted-foreground focus-visible:outline-ring min-h-10 w-full min-w-0 rounded-lg border px-2.5 py-2 text-sm focus-visible:outline-2 max-[1023px]:min-h-11 max-[1023px]:text-base"
           />
           <button
@@ -196,9 +196,8 @@ export default function NearbySearch({
           </button>
         </div>
       ) : (
-        <p className="text-muted-foreground text-xs leading-relaxed">
-          Find a place above, or open the map and tap a spot, to see what&apos;s
-          within reach.
+        <p className="text-muted-foreground text-xs leading-relaxed text-pretty">
+          Search a place above, or tap a spot on the map to filter nearby.
         </p>
       )}
     </div>

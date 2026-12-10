@@ -467,6 +467,24 @@ export default function VerifyAccountForm({
         </div>
       )}
 
+      {/* Upfront privacy & turnaround reassurance before asking for ID photos (#402) */}
+      <div
+        role="note"
+        className="border-divider bg-accent text-accent-foreground flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px]"
+      >
+        <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="space-y-0.5">
+          <p className="font-semibold">
+            Private &amp; admin-only — never shown to renters
+          </p>
+          <p className="text-muted-foreground leading-relaxed">
+            Your ID photos and selfie stay in private storage and are viewed
+            only by Abangers admins to verify your account. Most submissions are
+            reviewed within 24–48 hours.
+          </p>
+        </div>
+      </div>
+
       {/* 1. The type of ID */}
       <section aria-labelledby={STEP_HEADING_IDS.form} className={sectionClass}>
         <h2 id={STEP_HEADING_IDS.form} tabIndex={-1} className={CARD_TITLE}>
